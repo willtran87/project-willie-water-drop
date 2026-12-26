@@ -2,7 +2,16 @@
 
 An educational side-scrolling runner game built to celebrate [Drinking Water Week](https://www.awwa.org/communications-and-outreach/drinking-water-week/). Players guide Willie the Water Drop through 30 levels across 5 days, dodging obstacles and answering water conservation trivia.
 
+**Play in your browser:** [https://willtran87.github.io/project-willie-water-drop/](https://willtran87.github.io/project-willie-water-drop/)
+
 Originally created for the City of Bloomington, MN as a Water Week engagement tool.
+
+![Willie Water Drop landing screen with pixel-art Willie next to the Bloomington water tower](docs/screenshots/title.png)
+
+| Level Select | Runner Gameplay |
+| :---: | :---: |
+| ![Willie Water Drop level select screen showing Day 1 Drip Training and level cards](docs/screenshots/levels.png) | ![Willie Water Drop Day 1 gameplay with Willie approaching fire hydrants, utility vehicles, and the water tower](docs/screenshots/gameplay.png) |
+| *5 themed days and 30 levels with progressive mechanics* | *Dodge hydrants and utility vehicles to hit the score target* |
 
 ## Tech Stack
 
@@ -21,11 +30,12 @@ npm run dev
 
 Open `http://localhost:5173` in your browser.
 
-### Build for Production
+### Build & Test
 
 ```bash
 npm run build
 npm run preview
+npm test
 ```
 
 ## Project Structure
