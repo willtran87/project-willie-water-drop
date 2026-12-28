@@ -2,11 +2,11 @@ import type { LevelConfig } from '../types'
 
 // Day-specific defaults
 const DAY_DEFAULTS: Record<number, Partial<LevelConfig>> = {
-  1: { speedIncrement: 0.01, spawnRateMultiplier: 0.08, backgroundColor: '#DEE8F3', canDoubleJump: false, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-2', obstaclePattern: 'random' },
-  2: { speedIncrement: 0.01, spawnRateMultiplier: 0.08, backgroundColor: '#EDEDED', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-1', obstaclePattern: 'random' },
-  3: { speedIncrement: 0.01, spawnRateMultiplier: 0.08, backgroundColor: '#EDEDED', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-2', obstaclePattern: 'random' },
-  4: { speedIncrement: 0.008, spawnRateMultiplier: 0.015, backgroundColor: '#EDEDED', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-1', obstaclePattern: 'grouped' },
-  5: { speedIncrement: 0.005, spawnRateMultiplier: 0.02, backgroundColor: '#EDEDED', canDoubleJump: false, jumpVelocity: -800, playerType: 'jet-willie', canvasSize: [1200, 420], waterTower: 'water-tower-2', obstaclePattern: 'random' },
+  1: { speedIncrement: 0.01, spawnRateMultiplier: 0.08, backgroundColor: '#8CC1D6', canDoubleJump: false, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-2', obstaclePattern: 'random' },
+  2: { speedIncrement: 0.01, spawnRateMultiplier: 0.08, backgroundColor: '#4D9CC8', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-1', obstaclePattern: 'random' },
+  3: { speedIncrement: 0.01, spawnRateMultiplier: 0.08, backgroundColor: '#7EAFB5', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-2', obstaclePattern: 'random' },
+  4: { speedIncrement: 0.008, spawnRateMultiplier: 0.015, backgroundColor: '#5D5F95', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-1', obstaclePattern: 'grouped' },
+  5: { speedIncrement: 0.005, spawnRateMultiplier: 0.02, backgroundColor: '#1E2B4F', canDoubleJump: false, jumpVelocity: -800, playerType: 'jet-willie', canvasSize: [1200, 420], waterTower: 'water-tower-2', obstaclePattern: 'random' },
 }
 
 const OBSTACLE_TYPES = ['obsticle-1', 'obsticle-2', 'obsticle-3', 'obsticle-4', 'obsticle-5', 'obsticle-6', 'water-meter']
@@ -18,6 +18,11 @@ const SPAWN_RANGES: Record<number, [number, number]> = {
 }
 
 const OBJECTIVES = [400, 800, 1200, 1600, 2000]
+
+export const LEVEL_NAMES: Record<number, string> = {
+  1: 'Drip Start', 2: 'Puddle Jump', 3: 'Stream Run',
+  4: 'Rapids', 5: 'Waterfall', 6: 'Free Flow',
+}
 
 function makeLevels(): LevelConfig[] {
   const result: LevelConfig[] = []
@@ -47,6 +52,11 @@ export const levels: LevelConfig[] = makeLevels()
 
 export function getLevelById(id: number): LevelConfig | undefined {
   return levels.find(l => l.id === id)
+}
+
+/** Where to go after clearing a level: on to the next one, then the next day, and finally the last bonus run. */
+export function getNextLevel({ id, day, levelInDay }: LevelConfig): LevelConfig | undefined {
+  return getLevelById(levelInDay === 5 && day < 5 ? (day + 1) * 10 + 1 : id + 1)
 }
 
 export function getLevelsByDay(day: number): LevelConfig[] {

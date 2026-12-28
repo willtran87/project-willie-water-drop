@@ -1,64 +1,94 @@
 @import "tailwindcss";
 
-/* Game canvas responsive scaling — CSS handles sizing, not Phaser's scale manager */
-#phaser-game-container {
-  max-width: 1000px;
-  width: 100%;
+/* Phones, and windows about that size: the game fills the screen */
+@custom-variant immersive {
+  @media (width < 900px), (height < 520px) {
+    @slot;
+  }
 }
 
+@theme {
+  --color-ink: #16324f;
+  --color-water: #2b66bd;
+  --color-water-deep: #214f94;
+  --color-mist: #eaf2f1;
+  --color-pipe: #c5d5d5;
+  --color-leaf: #2f6b57;
+  --color-hydrant: #b9372f;
+  --color-brass: #e3b264;
+
+  /* Gill Sans has been the voice of public notices for a century; the rest are its closest system
+     relatives. Its 1 looks like a capital I, so set scores and level numbers in the body font. */
+  --font-display: "Gill Sans Nova", "Gill Sans", "Gill Sans MT", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-water);
+    outline-offset: 3px;
+  }
+}
+
+/* CSS sizes the game, not Phaser: the canvas may hold more pixels than it is shown at */
 #phaser-game-container canvas {
+  display: block;
   width: 100% !important;
-  height: auto !important;
+  height: 100% !important;
+  object-fit: contain;
 }
 
-/* Smooth overlay transitions */
-.game-overlay-enter {
-  animation: fadeIn 0.3s ease-out;
+.button {
+  display: inline-block;
+  border-radius: 10px;
+  padding: 0.75rem 1.5rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
 }
 
-.pixel-art {
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+.button-primary {
+  background: var(--color-water);
+  color: white;
 }
 
-.pixel-panel {
-  border: 2px solid rgb(56 189 248 / 0.32);
-  background:
-    linear-gradient(180deg, rgb(14 42 66 / 0.9), rgb(10 24 42 / 0.95)),
-    rgb(15 23 42);
-  box-shadow:
-    0 0 0 2px rgb(255 255 255 / 0.04) inset,
-    0 18px 0 rgb(0 0 0 / 0.16);
+.button-primary:hover {
+  background: var(--color-water-deep);
 }
 
-.pixel-card {
-  background: rgb(15 23 42 / 0.84);
-  box-shadow:
-    0 0 0 2px rgb(255 255 255 / 0.03) inset,
-    0 10px 0 rgb(0 0 0 / 0.16);
+.button-secondary {
+  border: 1.5px solid rgb(22 50 79 / 0.35);
+  color: var(--color-ink);
 }
 
-.pixel-button {
-  box-shadow:
-    0 4px 0 rgb(2 132 199),
-    0 0 0 2px rgb(255 255 255 / 0.12) inset;
+.button-secondary:hover {
+  border-color: var(--color-ink);
 }
 
-.pixel-button:active {
-  transform: translateY(2px);
-  box-shadow:
-    0 2px 0 rgb(2 132 199),
-    0 0 0 2px rgb(255 255 255 / 0.12) inset;
+/* A landscape comes into view in one piece, once all of it has been drawn */
+.landscape {
+  transition: opacity 0.4s ease-out;
 }
 
-.scanline-field {
-  background-image:
-    linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.025) 1px, transparent 1px);
-  background-size: 24px 24px;
+.dialog {
+  animation: rise 0.25s ease-out;
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog {
+    animation: none;
+  }
+
+  .landscape {
+    transition: none;
+  }
 }

@@ -1,0 +1,335 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { existsSync } from 'node:fs'
+import Phaser from 'phaser'
+import { PlayScene } from '../../src/game/scenes/PlayScene'
+import { PreloadScene } from '../../src/game/scenes/PreloadScene'
+import { gameEventEmitter, GameEvents } from '../../src/game/events'
+import { addSpriteTexture } from '../../src/game/textures'
+import { getLevelById } from '../../src/data/levels'
+
+// These tests run the real Phaser engine in headless mode, stepping it by hand.
+// jsdom has no canvas or image loading, so stub just enough for Phaser to boot.
+vi.hoisted(() => {
+  const context = new Proxy({}, {
+    get: (_target, key) => {
+      if (key === 'getImageData') return () => ({ data: new Uint8ClampedArray(4) })
+      if (key === 'createImageData') return (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) })
+      return () => ({})
+    },
+    set: () => true,
+  })
+  HTMLCanvasElement.prototype.getContext = (() => context) as never
+  Object.defineProperty(HTMLImageElement.prototype, 'src', {
+    configurable: true,
+    set(this: HTMLImageElement) { queueMicrotask(() => this.onload?.(new Event('load'))) },
+  })
+  window.focus = () => {}
+})
+
+// Phaser's source entry point needs an optional debugging package; the bundle doesn't.
+vi.mock('phaser', () => import('phaser/dist/phaser.js' as string))
+
+// Tests reach into private scene state
+type Internals = any
+
+let game: Phaser.Game | undefined
+let scene: Internals
+let now = 0
+
+function step(hz: number, frames: number) {
+  const delta = 1000 / hz
+  for (let i = 0; i < frames; i++) {
+    now += delta
+    game?.headlessStep(now, delta)
+  }
+}
+
+function startLevel(levelId: number) {
+  gameEventEmitter.emit(GameEvents.START_LEVEL, levelId)
+  scene.collider.active = false // keep runs from ending early
+}
+
+function restart() {
+  gameEventEmitter.emit(GameEvents.RESTART)
+  scene.collider.active = false
+}
+
+function sendSpace(type: 'keydown' | 'keyup', repeat = false) {
+  window.dispatchEvent(new KeyboardEvent(type, { key: ' ', code: 'Space', keyCode: 32, repeat }))
+}
+
+async function boot(scenes: Phaser.Types.Scenes.SceneType[]) {
+  const booted = new Phaser.Game({
+    type: Phaser.HEADLESS,
+    width: 1000,
+    height: 340,
+    banner: false,
+    audio: { noAudio: true },
+    physics: { default: 'arcade' },
+    scene: scenes,
+  })
+  game = booted
+  await new Promise<void>(resolve => booted.events.once('ready', () => resolve()))
+  booted.loop.stop()
+  now = 0
+  step(60, 2)
+  scene = booted.scene.getScene('PlayScene')
+}
+
+afterEach(() => {
+  game?.destroy(true)
+  step(60, 1) // Phaser tears down on the next step
+  game = undefined
+  vi.restoreAllMocks()
+})
+
+describe('PlayScene', () => {
+  beforeEach(async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {}) // animations aren't loaded here
+    await boot([PlayScene])
+  })
+
+  it('moves obstacles and ground at the same speed on every refresh rate', () => {
+    startLevel(11)
+    const travelled = [30, 60, 144].map(hz => {
+      restart()
+      const obstacle = scene.obstacleSpawner.getInactive()
+      obstacle.spawn(50000, 340, 'obsticle-1')
+      const groundStart = scene.ground.tilePositionX
+      step(hz, hz * 2)
+      return { obstacle: 50000 - obstacle.x, ground: scene.ground.tilePositionX - groundStart }
+    })
+
+    // Level 11 starts at 10px per 60fps frame, so about 1200px in two seconds
+    travelled.forEach(({ obstacle, ground }) => {
+      expect(obstacle).toBeGreaterThan(1190)
+      expect(obstacle).toBeLessThan(1230)
+      expect(ground).toBeCloseTo(obstacle, 0)
+    })
+  })
+
+  it.each([[0, 0], [1, 0.4], [2, 0.9]])('spawns two separate meters for Day 4 pattern %i', (_pattern, random) => {
+    startLevel(41)
+    vi.spyOn(Math, 'random').mockReturnValue(random)
+    scene.obstacleSpawner.spawnGrouped()
+
+    const active = scene.obstacleSpawner.pool.filter((o: Internals) => o.active)
+    expect(active).toHaveLength(2)
+    expect(active[0].x).not.toBe(active[1].x)
+  })
+
+  it('jumps once per key press, even while Space is held', () => {
+    startLevel(21) // Day 2 has double jump
+    step(60, 30)
+    sendSpace('keydown')
+    for (let i = 0; i < 60; i++) {
+      step(60, 2)
+      sendSpace('keydown', true)
+    }
+    expect(scene.player.getJumpCount()).toBe(1)
+
+    sendSpace('keyup')
+    sendSpace('keydown')
+    expect(scene.player.getJumpCount()).toBe(2)
+  })
+
+  it('keeps the truck wheels in view without moving its collision box', () => {
+    Object.assign(game!.canvas, { width: 1200, height: 420 })
+    startLevel(51)
+    step(60, 60)
+    const wheels = () => scene.player.y + 232 // lowest pixel of the truck in its frame
+    expect(wheels()).toBeCloseTo(420, 0)
+    expect(scene.player.body.bottom).toBeCloseTo(420, 0)
+
+    scene.handleJump() // into the background lane, up on the road
+    step(60, 90)
+    expect(wheels()).toBeCloseTo(384, 0)
+    expect(scene.player.body.bottom).toBeCloseTo(420, 0)
+
+    scene.handleJump()
+    step(60, 90)
+    expect(wheels()).toBeCloseTo(420, 0)
+    expect(scene.player.body.bottom).toBeCloseTo(420, 0)
+  })
+
+  it('moves only the picture of a far-lane obstacle, not its collision box', () => {
+    startLevel(51)
+    const [near, far] = [false, true].map(isBackground => {
+      const obstacle = scene.obstacleSpawner.getInactive()
+      obstacle.spawn(600, 420, 'obsticle-4')
+      obstacle.setLane(isBackground)
+      step(60, 1)
+      return { picture: obstacle.y, top: obstacle.body.top, bottom: obstacle.body.bottom }
+    })
+    expect(far.picture).toBeLessThan(near.picture)
+    expect(far.top).toBeCloseTo(near.top)
+    expect(far.bottom).toBeCloseTo(near.bottom)
+  })
+
+  it('sends vehicles along the road one at a time', () => {
+    startLevel(11)
+    scene.obstacleSpawner.update = () => {}
+    const seen = new Set<Internals>()
+    for (let i = 0; i < 60 * 38; i++) {
+      step(60, 1)
+      const driving = scene.traffic.filter((t: Internals) => t.vehicle.visible)
+      expect(driving.length).toBeLessThanOrEqual(1)
+      driving.forEach((t: Internals) => seen.add(t))
+    }
+    expect(seen.size).toBe(scene.traffic.length)
+
+    startLevel(51) // the truck has the road to itself on Day 5
+    step(60, 120)
+    expect(scene.traffic.some((t: Internals) => t.vehicle.visible)).toBe(false)
+  })
+
+  it.each([11, 51])('moves everything on a strip of ground together in level %i', levelId => {
+    startLevel(levelId)
+    scene.obstacleSpawner.update = () => {}
+    step(60, 1)
+    const lawnStrip = scene.strips.at(-1)
+    const places = () => lawnStrip.items.map(({ object }: Internals) => object.x)
+    const [before, lawn, road] = [places(), scene.lawn.tilePositionX, scene.road.tilePositionX]
+    step(60, 6)
+    const ground = levelId === 51 ? scene.road.tilePositionX - road : scene.lawn.tilePositionX - lawn
+    expect(ground).toBeGreaterThan(20)
+    places().forEach((x: number, i: number) => {
+      // Something that has just gone round to the start of its strip has moved by its whole length too
+      const moved = (before[i] - x + lawnStrip.loop) % lawnStrip.loop
+      expect(moved).toBeCloseTo(ground, 3)
+    })
+  })
+
+  it('lets Willie land and stop before asking the question', () => {
+    startLevel(11)
+    step(60, 30)
+    const reached = vi.fn()
+    gameEventEmitter.on(GameEvents.OBJECTIVE_REACHED, reached)
+    const obstacle = scene.obstacleSpawner.getInactive()
+    obstacle.spawn(700, 340, 'obsticle-4')
+    scene.collider.active = true
+    scene.handleJump()
+    step(60, 10)
+
+    scene.score = 399
+    scene.incrementScore()
+    step(60, 20)
+    expect(reached).not.toHaveBeenCalled()
+    step(60, 80)
+    gameEventEmitter.off(GameEvents.OBJECTIVE_REACHED, reached)
+
+    expect(reached).toHaveBeenCalledExactlyOnceWith({ score: 400, jumps: 1, levelId: 11 })
+    expect(scene.isDead).toBe(false)
+    expect(scene.player.onGround()).toBe(true)
+    expect(scene.player.texture.key).toBe('willie-professor')
+    expect(obstacle.alpha).toBe(0)
+
+    restart()
+    step(60, 30)
+    expect(scene.isGameRunning).toBe(true)
+    expect(scene.obstacleSpawner.pool.every((o: Internals) => o.alpha === 1)).toBe(true)
+  })
+
+  it('shows more sky and ground on a tall screen without changing the level', () => {
+    startLevel(11)
+    const level = () => ({ bounds: scene.physics.world.bounds.height, floor: scene.player.body.bottom, width: scene.scale.width })
+    step(60, 30)
+    const before = level()
+    // Headless mode has no renderer to resize, so only the camera is checked
+    scene.scale.resize = vi.fn()
+    game!.registry.set('aspect', 2.5)
+    game!.registry.set('aspect', 375 / 700)
+    expect(scene.scale.resize).toHaveBeenLastCalledWith(1000, 1867)
+    expect(scene.cameras.main.scrollY).toBeLessThan(-1000)
+    step(60, 30)
+    expect(level()).toEqual(before)
+  })
+
+  it('does not accumulate obstacles across restarts', () => {
+    startLevel(11)
+    const group = scene.data.get('obstacleGroup')
+    const initial = group.getLength()
+    for (let i = 0; i < 5; i++) restart()
+    expect(group.getLength()).toBe(initial)
+  })
+
+  it('shows Willie jumping in the air and running on the ground', () => {
+    startLevel(11)
+    step(60, 30)
+    const setTexture = vi.spyOn(scene.player, 'setTexture')
+    const play = vi.spyOn(scene.player, 'play')
+    scene.handleJump()
+    step(60, 5)
+    expect(setTexture).toHaveBeenLastCalledWith('willie-jump')
+    step(60, 25)
+    expect(setTexture).toHaveBeenLastCalledWith('willie-fall')
+
+    play.mockClear()
+    step(60, 40)
+    expect(play).toHaveBeenNthCalledWith(1, 'willie-land')
+    expect(play).toHaveBeenLastCalledWith('willie-run', true)
+
+    // Once he has crashed he should stay that way
+    scene.player.hurt()
+    play.mockClear()
+    step(60, 2)
+    expect(setTexture).toHaveBeenLastCalledWith('willie-hurt')
+    expect(play).not.toHaveBeenCalled()
+  })
+})
+
+describe('sprites', () => {
+  it('draws every texture and animation the game uses', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await boot([PreloadScene, PlayScene])
+    for (let i = 0; i < 500 && !scene.sys.isActive(); i++) step(60, 1)
+
+    for (const levelId of [11, 21, 31, 41, 51]) {
+      // Match the level's canvas up front: headless mode has no renderer to resize
+      const [width, height] = getLevelById(levelId)!.canvasSize
+      Object.assign(game!.canvas, { width, height })
+      startLevel(levelId)
+      step(60, 2)
+
+      const shown = [...scene.children.list]
+      for (const type of [...getLevelById(levelId)!.obstacleTypes, 'root-ball']) {
+        const obstacle = scene.obstacleSpawner.getInactive()
+        obstacle.spawn(500, 300, type)
+        shown.push(obstacle)
+      }
+      const textures = shown.filter(object => object.texture).map(object => object.texture.key)
+      for (const pose of ['hurt', 'reachObjective', 'celebrate', 'sob']) {
+        scene.player[pose]()
+        textures.push(scene.player.texture.key)
+      }
+      expect(textures).not.toContain('__MISSING')
+      expect(textures).not.toContain('__DEFAULT')
+    }
+    expect(warn.mock.calls.filter(([message]) => /animation|texture|frame/i.test(String(message)))).toEqual([])
+  }, 30000)
+
+  it.each([1, 2])('keeps hitbox sizes the same when drawn at %ix resolution', async density => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await boot([PlayScene])
+    const sizes = {
+      'willie': [88, 94], 'willie-jump': [88, 94], 'jet-willie': [400, 250], 'water-meter': [90, 90],
+      'obsticle-1': [34, 70], 'obsticle-2': [68, 70], 'obsticle-3': [102, 70],
+      'obsticle-4': [50, 96], 'obsticle-5': [100, 96], 'obsticle-6': [150, 98],
+    }
+    for (const [name, size] of Object.entries(sizes)) {
+      if (game!.textures.exists(name)) game!.textures.remove(name)
+      addSpriteTexture(game!.textures, name, density)
+      const frame = game!.textures.getFrame(name, 0)
+      expect([name, frame.width, frame.height]).toEqual([name, ...size])
+    }
+  })
+
+  it('has a file for every sound', () => {
+    const paths: string[] = []
+    PreloadScene.prototype.preload.call({
+      load: { audio: (_key: string, path: string) => paths.push(path) },
+    } as unknown as PreloadScene)
+    expect(paths).not.toHaveLength(0)
+    expect(paths.filter(path => !existsSync(`public/${path}`))).toEqual([])
+  })
+})

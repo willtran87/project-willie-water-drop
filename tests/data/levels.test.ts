@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { levels } from '../../src/data/levels'
+import { getLevelById, getNextLevel, levels } from '../../src/data/levels'
 
 describe('levels', () => {
   it('has 30 levels', () => {
@@ -11,6 +11,10 @@ describe('levels', () => {
       const dayLevels = levels.filter(l => l.day === day)
       expect(dayLevels).toHaveLength(6)
     }
+  })
+
+  it.each([[11, 12], [14, 15], [15, 21], [45, 51], [55, 56], [56, undefined]])('leads from level %i to %s', (from, to) => {
+    expect(getNextLevel(getLevelById(from)!)?.id).toBe(to)
   })
 
   it('has unique IDs', () => {

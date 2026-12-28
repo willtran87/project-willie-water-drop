@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { Obstacle } from './Obstacle'
+import { toReferenceFrames } from '../timing'
 import type { LevelConfig } from '../../types'
 
 const ANIMATED_OBSTACLES: Record<string, { animKey: string }> = {
@@ -8,10 +9,12 @@ const ANIMATED_OBSTACLES: Record<string, { animKey: string }> = {
 }
 
 const POOL_SIZE = 8
+const FADE_MS = 300
 
 export class ObstacleSpawner {
   private pool: Obstacle[] = []
   private respawnTime = 0
+  private isStopped = false
   private config: LevelConfig
 
   constructor(
@@ -29,11 +32,15 @@ export class ObstacleSpawner {
   }
 
   update(gameSpeed: number, delta: number) {
+    const distance = gameSpeed * toReferenceFrames(delta)
     this.pool.forEach(obstacle => {
       if (!obstacle.active) return
-      obstacle.moveLeft(gameSpeed)
+      if (this.isStopped) obstacle.setAlpha(Math.max(0, obstacle.alpha - delta / FADE_MS))
+      obstacle.moveLeft(distance)
       if (obstacle.isOffScreen()) { obstacle.recycle() }
     })
+
+    if (this.isStopped) return
 
     // Delta-based spawn timer matching original:
     // respawnTime += delta * gameSpeed * spawnRateMultiplier; spawn when >= 1500
@@ -50,16 +57,14 @@ export class ObstacleSpawner {
 
   private spawnSingle() {
     const obstacle = this.getInactive()
-    if (!obstacle) return
     const typeIndex = Math.floor(Math.random() * this.config.obstacleTypes.length)
     const type = this.config.obstacleTypes[typeIndex]
     const animated = ANIMATED_OBSTACLES[type]
 
-    const width = this.scene.scale.width
-    const height = this.scene.scale.height
+    const [width, height] = this.config.canvasSize
     const distance = Phaser.Math.Between(600, 900)
 
-    // Obstacles spawn at canvas bottom (height), matching original
+    // Obstacles stand on the path, at the bottom of the play area
     let y = height
     if (type === 'water-meter') {
       // Original: height - enemyHeight where enemyHeight = [22, 104]
@@ -69,14 +74,11 @@ export class ObstacleSpawner {
       y -= 60
     }
 
-    obstacle.spawn(width + distance, y, type, animated?.animKey)
+    obstacle.spawn(width + distance, y, type, animated?.animKey, height)
 
     // Day 5: randomly assign obstacle to foreground or background lane
     if (this.config.playerType === 'jet-willie') {
-      const isBackground = Math.random() < 0.5
-      obstacle.setDepth(isBackground ? 5 : 101)
-      obstacle.setAlpha(isBackground ? 0.62 : 1)
-      obstacle.setData('isBackground', isBackground)
+      obstacle.setLane(Math.random() < 0.5)
     }
   }
 
@@ -88,18 +90,15 @@ export class ObstacleSpawner {
     const heights2 = [0, 0, 50]
     const distances2 = [100, 600, 400]
 
-    const obs1 = this.getInactive()
-    const obs2 = this.getInactive()
-    if (!obs1 || !obs2) return
+    const [width, height] = this.config.canvasSize
 
-    const width = this.scene.scale.width
-    const height = this.scene.scale.height
-
-    obs1.spawn(width + distances1[pattern], height - heights1[pattern], 'water-meter', 'floating-water-meter')
-    obs2.spawn(width + distances2[pattern], height - heights2[pattern], 'water-meter', 'floating-water-meter')
+    // Spawn each meter before fetching the next: getInactive() returns the same
+    // obstacle until it is activated.
+    this.getInactive().spawn(width + distances1[pattern], height - heights1[pattern], 'water-meter', 'floating-water-meter', height)
+    this.getInactive().spawn(width + distances2[pattern], height - heights2[pattern], 'water-meter', 'floating-water-meter', height)
   }
 
-  private getInactive(): Obstacle | null {
+  private getInactive(): Obstacle {
     const inactive = this.pool.find(o => !o.active)
     if (inactive) return inactive
     const obstacle = new Obstacle(this.scene, -100, -100, this.config.obstacleTypes[0])
@@ -108,8 +107,14 @@ export class ObstacleSpawner {
     return obstacle
   }
 
-  reset() {
-    this.pool.forEach(o => o.recycle())
-    this.respawnTime = 0
+  /** Clears the way ahead: nothing new appears, and what is already there fades out. */
+  stop() {
+    this.isStopped = true
+  }
+
+  /** Destroys the pooled obstacles, which also removes them from the physics group. */
+  destroy() {
+    this.pool.forEach(o => o.destroy())
+    this.pool = []
   }
 }

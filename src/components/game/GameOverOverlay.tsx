@@ -1,48 +1,35 @@
 import { gameEventEmitter, GameEvents } from '../../game/events'
+import { Sprite } from '../ui/Sprite'
 
 interface GameOverOverlayProps {
   score: number
+  target: number | null
+  /** The best score before this run. */
+  best: number
   onRestart: () => void
   onExit: () => void
 }
 
-const asset = (path: string) => `${import.meta.env.BASE_URL}${path}`
-
-export function GameOverOverlay({ score, onRestart, onExit }: GameOverOverlayProps) {
+export function GameOverOverlay({ score, target, best, onRestart, onExit }: GameOverOverlayProps) {
   const handleRestart = () => {
     gameEventEmitter.emit(GameEvents.RESTART)
     onRestart()
   }
 
   return (
-    <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/88 px-4">
-      <div className="pixel-panel game-overlay-enter w-full max-w-xl rounded-lg p-6 text-center">
-        <img
-          src={asset('assets/ui/game-over.png')}
-          alt="Game Over"
-          className="pixel-art mx-auto mb-5 h-auto w-full max-w-[380px]"
-        />
-        <img
-          src={asset('assets/sprites/willie-hurt.png')}
-          alt=""
-          className="pixel-art mx-auto mb-4 h-24 w-auto"
-        />
-        <p className="text-lg text-white/70">
-          Score: <span className="font-bold text-sky-400">{score}</span>
-        </p>
-        <div className="mt-8 flex flex-wrap justify-center gap-4">
-          <button
-            onClick={handleRestart}
-            className="pixel-button rounded-lg bg-sky-400 px-8 py-3 font-bold text-slate-950 transition-colors cursor-pointer hover:bg-sky-300"
-          >
-            TRY AGAIN
-          </button>
-          <button
-            onClick={onExit}
-            className="rounded-lg border-2 border-white/30 px-8 py-3 font-semibold text-white transition-colors cursor-pointer hover:border-white/60"
-          >
-            LEVEL SELECT
-          </button>
+    <div className="fixed inset-0 z-20 flex items-center justify-center overflow-y-auto bg-ink/45 p-4">
+      <div role="dialog" aria-labelledby="game-over-title" className="dialog flex w-full max-w-md items-center gap-6 rounded-2xl bg-white p-6 sm:p-8">
+        <Sprite name="willie-hurt" scale={1.1} className="hidden shrink-0 sm:block" />
+        <div>
+          <h2 id="game-over-title" className="text-3xl font-semibold">Game over</h2>
+          <p className="mt-1 text-ink/80">
+            You scored <strong className="font-semibold text-ink">{score}</strong>
+            {target ? ` of the ${target} you need.` : score > best ? ', your best yet.' : `. Your best is ${best}.`}
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button onClick={handleRestart} className="button button-primary">Try again</button>
+            <button onClick={onExit} className="button button-secondary">Level select</button>
+          </div>
         </div>
       </div>
     </div>

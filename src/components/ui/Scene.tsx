@@ -1,0 +1,174 @@
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { DAY_INKS } from '../../art/palette'
+import { PLACES } from '../../art/places'
+import { daySprite, isDaySprite } from '../../art/sprites'
+import type { RGB } from '../../art/raster'
+import { FOREGROUND, LANDSCAPE, townLine } from '../../game/layout'
+import { useSpriteImage } from '../../hooks/useSpriteImage'
+
+// Scenes are laid out in the game's own units, measured up from the bottom edge.
+// The --u custom property says how large a unit is, so CSS can resize a whole scene.
+const units = (count: number) => `calc(var(--u) * ${count})`
+const css = ([r, g, b]: RGB, alpha = 1) => `rgb(${r} ${g} ${b} / ${alpha})`
+
+// Pixels drawn per unit. Ordinary screens can't show more than this, and it takes longer to draw.
+const SHARP = window.devicePixelRatio > 1.25 ? 2 : 1.5
+
+const SceneContext = createContext({ day: 1, density: SHARP, waiting: new Set<object>() })
+
+/** Fetches a sprite for a scene, and holds the scene back until it has been drawn. */
+function useSceneImage(name: string) {
+  const { day, density, waiting } = useContext(SceneContext)
+  const colored = daySprite(name, day)
+  const image = useSpriteImage(isDaySprite(colored) ? colored : name, density)
+  const isReady = Boolean(image)
+  useEffect(() => {
+    if (isReady) return
+    const ticket = {}
+    waiting.add(ticket)
+    return () => { waiting.delete(ticket) }
+  }, [isReady, waiting])
+  return image
+}
+
+/** Whether text on this day's sky should be white. */
+export const hasDarkSky = (day: number) => day >= 4
+
+function Layer({ name, bottom }: { name: string; bottom: number }) {
+  const image = useSceneImage(name)
+  if (!image) return null
+  return (
+    <div
+      className="absolute inset-x-0 bg-repeat-x"
+      style={{
+        bottom: units(bottom),
+        height: units(image.height),
+        backgroundImage: `url(${image.url})`,
+        backgroundSize: `${units(image.width)} 100%`,
+      }}
+    />
+  )
+}
+
+interface PropProps {
+  name: string
+  /** Distance from the left edge, as a CSS length. */
+  left?: string
+  right?: string
+  /** Height above the path. */
+  above?: number
+  scale?: number
+  shadow?: boolean
+  className?: string
+}
+
+/** Something standing in a scene. Day-coloured sprites pick up the scene's own day. */
+export function Prop({ name, left, right, above = 0, scale = 1, shadow = false, className = '' }: PropProps) {
+  const image = useSceneImage(name)
+  if (!image) return null
+  const width = image.width * scale
+  const place: CSSProperties = { left, right, width: units(width) }
+  return (
+    <>
+      {shadow && (
+        <div
+          className={`absolute ${className}`}
+          style={{
+            ...place,
+            bottom: units(FOREGROUND - 7),
+            height: units(14),
+            background: 'radial-gradient(closest-side, rgb(31 44 68 / 0.38), transparent)',
+            transform: `scaleX(${above > 0 ? 0.8 : 1.25})`,
+          }}
+        />
+      )}
+      <img
+        src={image.url}
+        alt=""
+        className={`absolute max-w-none ${className}`}
+        style={{ ...place, bottom: units(FOREGROUND + above) }}
+      />
+    </>
+  )
+}
+
+/** The day's sky, from the horizon up. */
+export function skyGradient(day: number, [low, middle, high]: readonly [string, string, string]) {
+  const { sky } = DAY_INKS[day]
+  return `linear-gradient(to top, ${css(sky[2])} ${low}, ${css(sky[1])} ${middle}, ${css(sky[0])} ${high})`
+}
+
+function Sky({ day, sunLeft }: { day: number; sunLeft: string }) {
+  const { sun } = DAY_INKS[day]
+  return (
+    <div
+      className="absolute inset-0"
+      style={{ background: skyGradient(day, [units(130), units(265), units(420)]) }}
+    >
+      <div
+        className="absolute aspect-square -translate-x-1/2 translate-y-1/2"
+        style={{
+          left: sunLeft,
+          bottom: units(400 - sun.y),
+          width: units(sun.r * 12),
+          background: `radial-gradient(closest-side, ${css(sun.color)} 16.4%, ${css(sun.color, 0.32)} 17%, ${css(sun.color, 0.1)} 50%, transparent)`,
+        }}
+      />
+    </div>
+  )
+}
+
+interface SceneProps {
+  day: number
+  sunLeft?: string
+  /** Pixels drawn per unit; small scenes need fewer. */
+  density?: number
+  className?: string
+  /** Where the day's landmark stands, from the left edge. */
+  landmark?: string
+  /** Stands behind the edge of town, like the water towers. */
+  distant?: ReactNode
+  /** Stands on the lawn. */
+  lawn?: ReactNode
+  /** Stands on the path. */
+  children?: ReactNode
+}
+
+/** A view of Bloomington on one of the game's five days. Decorative, so hidden from screen readers. */
+export function Scene({ day, sunLeft = '24%', density = SHARP, className = '', landmark, distant, lawn, children }: SceneProps) {
+  const waiting = useRef(new Set<object>()).current
+  const [isDrawn, setDrawn] = useState(false)
+  const context = useMemo(() => ({ day, density, waiting }), [day, density, waiting])
+
+  // Sprites are drawn one at a time, so look again whenever the page has had a chance to catch up
+  useEffect(() => {
+    if (isDrawn) return
+    const check = () => { if (waiting.size === 0) setDrawn(true) }
+    const timer = setInterval(check, 50)
+    check()
+    return () => clearInterval(timer)
+  }, [isDrawn, waiting])
+
+  const { river, distantLandmark } = PLACES[day]
+  const building = landmark && <Prop name="landmark" left={landmark} above={LANDSCAPE.landmark} />
+  return (
+    <SceneContext value={context}>
+      <div aria-hidden="true" className={`absolute inset-0 overflow-hidden ${className}`}>
+        <Sky day={day} sunLeft={sunLeft} />
+        <div className={`landscape absolute inset-0 ${isDrawn ? '' : 'opacity-0'}`}>
+          <Layer name="hills" bottom={FOREGROUND + LANDSCAPE.hills} />
+          {distant}
+          {distantLandmark && building}
+          <Layer name="town" bottom={FOREGROUND + townLine(day)} />
+          {river && <Layer name="river" bottom={FOREGROUND + LANDSCAPE.river} />}
+          {!distantLandmark && building}
+          <Layer name="road" bottom={FOREGROUND + LANDSCAPE.road} />
+          {lawn}
+          <Layer name="lawn" bottom={FOREGROUND + LANDSCAPE.lawn} />
+          <Layer name="ground" bottom={0} />
+          {children}
+        </div>
+      </div>
+    </SceneContext>
+  )
+}

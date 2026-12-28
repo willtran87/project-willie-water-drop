@@ -1,22 +1,40 @@
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useCallback, useRef, type CSSProperties } from 'react'
 import { useParams, useNavigate } from 'react-router'
 import { PhaserGame } from '../components/game/PhaserGame'
 import { HudOverlay } from '../components/game/HudOverlay'
 import { TriviaModal } from '../components/game/TriviaModal'
 import { GameOverOverlay } from '../components/game/GameOverOverlay'
+import { LevelClearedOverlay } from '../components/game/LevelClearedOverlay'
+import { LevelIntro } from '../components/game/LevelIntro'
 import { useScores } from '../hooks/useScores'
 import { saveLevelAttemptSnapshot, useGameProgress } from '../hooks/useGameProgress'
 import { gameEventEmitter, GameEvents, setPendingLevel } from '../game/events'
 import { getLevelById } from '../data/levels'
 import { trivia } from '../data/trivia'
+import type { LevelConfig } from '../types'
+import { NotFoundPage } from './NotFoundPage'
+
+// How long the answer stays up before the game moves on
+const RIGHT_ANSWER_MS = 1300
+const WRONG_ANSWER_MS = 2000
 
 export function GamePage() {
   const { levelId } = useParams<{ levelId: string }>()
+  const level = getLevelById(Number(levelId))
+  if (!level) return <NotFoundPage message="There is no level with that number." />
+  // Each level starts afresh, with its own title card while it is drawn
+  return <LevelView key={level.id} level={level} />
+}
+
+function LevelView({ level }: { level: LevelConfig }) {
   const navigate = useNavigate()
-  const { isDead, objectiveReached, score, jumps, target, isRunning } = useScores()
-  const { completeLevel, recordLevelAttempt, addDeath } = useGameProgress()
+  const { isDead, objectiveReached, score, jumps, isRunning } = useScores()
+  const { completeLevel, recordLevelAttempt, addDeath, getProgress } = useGameProgress()
 
   const [showTrivia, setShowTrivia] = useState(false)
+  const [cleared, setCleared] = useState(false)
+  // Kept from before the run, so a new best can be told apart
+  const [best, setBest] = useState(() => getProgress(level.id)?.bestScore ?? 0)
   const attemptRecordedRef = useRef(false)
   const triviaTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latestAttemptRef = useRef({
@@ -26,12 +44,10 @@ export function GamePage() {
     shouldRecord: false,
   })
 
-  const level = getLevelById(Number(levelId))
-  const triviaQuestion = level ? trivia[level.id] : null
-  const levelSelectUrl = level ? `/levels?day=${level.day}` : '/levels'
+  const triviaQuestion = trivia[level.id]
+  const levelSelectUrl = `/levels?day=${level.day}`
 
   useEffect(() => {
-    if (!level) return
     setPendingLevel(level.id)
     gameEventEmitter.emit(GameEvents.START_LEVEL, level.id)
     return () => {
@@ -43,12 +59,12 @@ export function GamePage() {
     if (isRunning) {
       attemptRecordedRef.current = false
     }
-  }, [isRunning, level?.id])
+  }, [isRunning])
 
-  const canRecordCurrentAttempt = Boolean(level && (isRunning || objectiveReached))
+  const canRecordCurrentAttempt = isRunning || objectiveReached
 
   const recordCurrentAttempt = useCallback(() => {
-    if (!level || attemptRecordedRef.current || !canRecordCurrentAttempt) return
+    if (attemptRecordedRef.current || !canRecordCurrentAttempt) return
     attemptRecordedRef.current = true
     latestAttemptRef.current.shouldRecord = false
     recordLevelAttempt(level.id, score, jumps)
@@ -56,7 +72,7 @@ export function GamePage() {
 
   useEffect(() => {
     latestAttemptRef.current = {
-      levelId: level?.id ?? null,
+      levelId: level.id,
       score,
       jumps,
       shouldRecord: canRecordCurrentAttempt && !attemptRecordedRef.current,
@@ -80,16 +96,14 @@ export function GamePage() {
     if (objectiveReached && triviaQuestion) {
       setShowTrivia(true)
     } else if (objectiveReached && !triviaQuestion) {
-      if (level) {
-        attemptRecordedRef.current = true
-        latestAttemptRef.current.shouldRecord = false
-        completeLevel(level.id, score, true, jumps)
-      }
+      attemptRecordedRef.current = true
+      latestAttemptRef.current.shouldRecord = false
+      completeLevel(level.id, score, true, jumps)
     }
   }, [objectiveReached, triviaQuestion, level, score, jumps, completeLevel])
 
   useEffect(() => {
-    if (isDead && level && !attemptRecordedRef.current) {
+    if (isDead && !attemptRecordedRef.current) {
       attemptRecordedRef.current = true
       latestAttemptRef.current.shouldRecord = false
       recordLevelAttempt(level.id, score, jumps)
@@ -98,7 +112,6 @@ export function GamePage() {
   }, [isDead, level, score, jumps, recordLevelAttempt, addDeath])
 
   const handleTriviaAnswer = useCallback((correct: boolean) => {
-    if (!level) return
     gameEventEmitter.emit(GameEvents.TRIVIA_ANSWERED, correct)
     attemptRecordedRef.current = true
     latestAttemptRef.current.shouldRecord = false
@@ -112,55 +125,48 @@ export function GamePage() {
       triviaTimeoutRef.current = null
       setShowTrivia(false)
       if (correct) {
-        navigate(levelSelectUrl)
+        setCleared(true)
       } else {
         gameEventEmitter.emit(GameEvents.RESTART)
       }
-    }, 2000)
-  }, [level, levelSelectUrl, score, jumps, completeLevel, navigate])
+    }, correct ? RIGHT_ANSWER_MS : WRONG_ANSWER_MS)
+  }, [level, score, jumps, completeLevel])
 
   const handleRestart = useCallback(() => {
     setShowTrivia(false)
-  }, [])
+    setBest(getProgress(level.id)?.bestScore ?? 0)
+  }, [getProgress, level.id])
 
   const handleExitToLevels = useCallback(() => {
     recordCurrentAttempt()
     navigate(levelSelectUrl)
   }, [recordCurrentAttempt, levelSelectUrl, navigate])
 
-  if (!level) {
-    return (
-      <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center">
-        <p>Level not found</p>
-      </div>
-    )
-  }
-
   return (
-    <div className="min-h-screen bg-slate-900 scanline-field flex flex-col">
-      <HudOverlay dayNumber={level.day} levelInDay={level.levelInDay} score={score} target={target} jumps={jumps} />
-      <div className="flex-1 flex items-center justify-center relative">
-        <PhaserGame className="w-full max-w-[1200px]" />
-        {showTrivia && triviaQuestion && (
-          <TriviaModal question={triviaQuestion} onAnswer={handleTriviaAnswer} />
-        )}
-        {isDead && (
-          <GameOverOverlay
-            score={score}
-            onRestart={handleRestart}
-            onExit={handleExitToLevels}
-          />
-        )}
+    <div className="flex min-h-dvh flex-col justify-center bg-mist px-4 py-6 text-ink immersive:p-0">
+      <div
+        className="relative mx-auto w-full max-w-(--column) immersive:max-w-none"
+        style={{ '--column': `min(${level.canvasSize[0]}px, (100dvh - 10rem) * 2.5)` } as CSSProperties}
+      >
+        <HudOverlay level={level} score={score} jumps={jumps} best={best} onExit={handleExitToLevels} />
+        <div className="relative aspect-5/2 overflow-hidden rounded-[14px] immersive:aspect-auto immersive:h-dvh immersive:rounded-none">
+          <PhaserGame className="h-full w-full" />
+          <p className="pointer-events-none absolute inset-x-0 bottom-0 hidden px-4 pb-3 text-center text-sm text-balance text-white/85 immersive:portrait:block">
+            Tap anywhere to jump. Turn your phone sideways for a bigger picture.
+          </p>
+          <LevelIntro level={level} best={best} started={isRunning} />
+        </div>
+        <p className="mt-3 text-ink/75 immersive:hidden">Press Space or click the picture to jump</p>
       </div>
-      <div className="flex justify-between px-6 py-3 bg-slate-950/70 border-t border-sky-400/10 text-sm text-white/50">
-        <span>Press SPACE or tap to jump</span>
-        <button
-          onClick={handleExitToLevels}
-          className="hover:text-white/80 transition-colors cursor-pointer"
-        >
-          &larr; Level Select
-        </button>
-      </div>
+      {showTrivia && triviaQuestion && (
+        <TriviaModal question={triviaQuestion} onAnswer={handleTriviaAnswer} />
+      )}
+      {cleared && (
+        <LevelClearedOverlay level={level} score={score} jumps={jumps} onNext={id => navigate(`/game/${id}`)} onExit={handleExitToLevels} />
+      )}
+      {isDead && (
+        <GameOverOverlay score={score} target={level.objective} best={best} onRestart={handleRestart} onExit={handleExitToLevels} />
+      )}
     </div>
   )
 }
