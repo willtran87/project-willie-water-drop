@@ -107,11 +107,7 @@ public/
   favicon.svg              # Tab icon
   apple-touch-icon.png     # Home screen icon on phones
   link-preview.png         # Picture shown when the site is shared
-  assets/
-    sprites/               # Character and obstacle spritesheets
-    environment/           # Ground, clouds, trees, etc.
-    audio/                 # Jump, hit, reach sound effects
-    ui/                    # Game over, restart, etc.
+  assets/audio/            # Jump, hit, reach sound effects
 ```
 
 ## Gameplay
