@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { Player } from '../objects/Player'
 import { ObstacleSpawner } from '../objects/ObstacleSpawner'
 import { gameEventEmitter, GameEvents, pendingLevelId, setPendingLevel } from '../events'
+import { toReferenceFrames } from '../timing'
 import { getLevelById } from '../../data/levels'
 import type { LevelConfig } from '../../types'
 
@@ -139,7 +140,10 @@ export class PlayScene extends Phaser.Scene {
 
     // Input
     if (this.input.keyboard) {
-      this.input.keyboard.on('keydown-SPACE', () => this.handleJump())
+      this.input.keyboard.on('keydown-SPACE', (event: KeyboardEvent) => {
+        // Holding the key auto-repeats keydown; one press should be one jump
+        if (!event.repeat) this.handleJump()
+      })
     }
     this.input.on('pointerdown', () => this.handleJump())
 
@@ -241,8 +245,9 @@ export class PlayScene extends Phaser.Scene {
       playerType: config.playerType,
     })
 
-    // Set up spawner
+    // Set up spawner — destroy the previous one so its obstacles don't pile up on restart
     const obstacleGroup = this.data.get('obstacleGroup') as Phaser.Physics.Arcade.Group
+    this.obstacleSpawner?.destroy()
     this.obstacleSpawner = new ObstacleSpawner(this, config, obstacleGroup)
 
     // Collision — destroy previous collider to avoid accumulation on restart
@@ -283,7 +288,6 @@ export class PlayScene extends Phaser.Scene {
 
   private restartLevel() {
     if (!this.config) return
-    this.obstacleSpawner.reset()
     this.scoreTimer?.remove()
     this.physics.resume()
     this.startLevel(this.config.id)
@@ -372,16 +376,17 @@ export class PlayScene extends Phaser.Scene {
     if (!this.isGameRunning || this.isDead) return
 
     const width = this.scale.width
+    const frames = toReferenceFrames(delta)
 
     // Scroll ground at full gameSpeed (matching original)
-    this.ground.tilePositionX += this.gameSpeed
+    this.ground.tilePositionX += this.gameSpeed * frames
 
     // Water tower — very slow drift matching original (velocityX: -0.5 px/sec)
     this.waterTower.x -= 0.5 * (delta / 1000)
 
     // Parallax clouds (matching original: IncX -0.5)
     this.clouds.forEach(cloud => {
-      cloud.x -= 0.5
+      cloud.x -= 0.5 * frames
       if (cloud.getBounds().right < 0) {
         cloud.x = width + 30
       }
@@ -426,9 +431,10 @@ export class PlayScene extends Phaser.Scene {
   private updateVehicles(delta: number) {
     const width = this.scale.width
     const dt = delta / 1000
+    const frames = toReferenceFrames(delta)
 
     // vroom (small van moving right, decelerates)
-    this.vroomVelocity -= 0.015
+    this.vroomVelocity -= 0.015 * frames
     this.vroom.x += this.vroomVelocity * dt
 
     // When vroom exits right, reset it and spawn vroomBig from right
@@ -438,11 +444,11 @@ export class PlayScene extends Phaser.Scene {
     }
 
     // vroomBig (large van zooming left, accelerates left)
-    this.vroomBigVelocity -= 0.25
+    this.vroomBigVelocity -= 0.25 * frames
     this.vroomBig.x += this.vroomBigVelocity * dt
 
     // jetSmall (small jet moving right, decelerates)
-    this.jetSmallVelocity -= 0.025
+    this.jetSmallVelocity -= 0.025 * frames
     this.jetSmall.x += this.jetSmallVelocity * dt
 
     // When jetSmall exits right, reset it and spawn jetBig from right
@@ -455,14 +461,14 @@ export class PlayScene extends Phaser.Scene {
     this.jetBig.x += this.vroomBigVelocity * dt
 
     // meterVan (moves right independently, decelerates)
-    this.meterVanVelocity -= 0.015
+    this.meterVanVelocity -= 0.015 * frames
     this.meterVan.x += this.meterVanVelocity * dt
     if (this.meterVan.getBounds().right > width + 400) {
       this.meterVan.x = -1500
     }
 
     // utilityTruck (moves right independently, decelerates)
-    this.utilityTruckVelocity -= 0.025
+    this.utilityTruckVelocity -= 0.025 * frames
     this.utilityTruck.x += this.utilityTruckVelocity * dt
     if (this.utilityTruck.getBounds().right > width + 200) {
       this.utilityTruck.x = -5000

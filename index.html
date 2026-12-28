@@ -6,11 +6,13 @@
     <meta name="description" content="Willie Water Drop - An educational water awareness game" />
     <title>Willie Water Drop</title>
     <script>
-      // Handle SPA redirect from 404.html on GitHub Pages
+      // Handle SPA redirect from 404.html on GitHub Pages.
+      // 404.html strips the base path, so put it back or the router matches nothing.
       (function() {
         var redirect = new URLSearchParams(window.location.search).get('p');
         if (redirect) {
-          window.history.replaceState(null, '', redirect);
+          var base = '%BASE_URL%'.replace(/\/$/, '');
+          window.history.replaceState(null, '', base + redirect);
         }
       })();
     </script>

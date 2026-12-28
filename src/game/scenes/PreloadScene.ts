@@ -24,6 +24,9 @@ export class PreloadScene extends Phaser.Scene {
     this.load.image('willie-sobbing', 'assets/sprites/willie-sobbing.png')
     this.load.image('willie-cool-and-hydrated', 'assets/sprites/cool-and-hydrated.png')
     this.load.image('willie-professor', 'assets/sprites/willie-professor.png')
+    this.load.image('jet-willie-idle', 'assets/sprites/jet-willie-idle.png')
+    this.load.image('jet-willie-hurt', 'assets/sprites/jet-willie-hurt.png')
+    this.load.image('jet-willie-cool', 'assets/sprites/jet-willie-cool.png')
     this.load.image('jet-willie-professor', 'assets/sprites/jet-willie-professor.png')
 
     // Obstacle images (hydrants)

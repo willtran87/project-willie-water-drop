@@ -45,6 +45,7 @@ src/
   game/
     config.ts              # Phaser game configuration
     events.ts              # React <-> Phaser event bridge
+    timing.ts              # Refresh-rate independent movement
     scenes/
       PreloadScene.ts      # Asset loading and animation setup
       PlayScene.ts         # Main gameplay loop

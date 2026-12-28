@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { Obstacle } from './Obstacle'
+import { toReferenceFrames } from '../timing'
 import type { LevelConfig } from '../../types'
 
 const ANIMATED_OBSTACLES: Record<string, { animKey: string }> = {
@@ -29,9 +30,10 @@ export class ObstacleSpawner {
   }
 
   update(gameSpeed: number, delta: number) {
+    const distance = gameSpeed * toReferenceFrames(delta)
     this.pool.forEach(obstacle => {
       if (!obstacle.active) return
-      obstacle.moveLeft(gameSpeed)
+      obstacle.moveLeft(distance)
       if (obstacle.isOffScreen()) { obstacle.recycle() }
     })
 
@@ -50,7 +52,6 @@ export class ObstacleSpawner {
 
   private spawnSingle() {
     const obstacle = this.getInactive()
-    if (!obstacle) return
     const typeIndex = Math.floor(Math.random() * this.config.obstacleTypes.length)
     const type = this.config.obstacleTypes[typeIndex]
     const animated = ANIMATED_OBSTACLES[type]
@@ -88,18 +89,16 @@ export class ObstacleSpawner {
     const heights2 = [0, 0, 50]
     const distances2 = [100, 600, 400]
 
-    const obs1 = this.getInactive()
-    const obs2 = this.getInactive()
-    if (!obs1 || !obs2) return
-
     const width = this.scene.scale.width
     const height = this.scene.scale.height
 
-    obs1.spawn(width + distances1[pattern], height - heights1[pattern], 'water-meter', 'floating-water-meter')
-    obs2.spawn(width + distances2[pattern], height - heights2[pattern], 'water-meter', 'floating-water-meter')
+    // Spawn each meter before fetching the next: getInactive() returns the same
+    // obstacle until it is activated.
+    this.getInactive().spawn(width + distances1[pattern], height - heights1[pattern], 'water-meter', 'floating-water-meter')
+    this.getInactive().spawn(width + distances2[pattern], height - heights2[pattern], 'water-meter', 'floating-water-meter')
   }
 
-  private getInactive(): Obstacle | null {
+  private getInactive(): Obstacle {
     const inactive = this.pool.find(o => !o.active)
     if (inactive) return inactive
     const obstacle = new Obstacle(this.scene, -100, -100, this.config.obstacleTypes[0])
@@ -108,8 +107,9 @@ export class ObstacleSpawner {
     return obstacle
   }
 
-  reset() {
-    this.pool.forEach(o => o.recycle())
-    this.respawnTime = 0
+  /** Destroys the pooled obstacles, which also removes them from the physics group. */
+  destroy() {
+    this.pool.forEach(o => o.destroy())
+    this.pool = []
   }
 }
