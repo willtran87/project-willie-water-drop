@@ -1,7 +1,9 @@
+import { atDensity } from './raster'
 import { SPRITES } from './sprites'
 
 export interface SpriteImage {
   url: string
+  /** Size at which to show it, however many pixels it holds. */
   width: number
   height: number
 }
@@ -9,16 +11,20 @@ export interface SpriteImage {
 const sheets = new Map<string, HTMLCanvasElement>()
 const images = new Map<string, SpriteImage>()
 
-/** Draws a sprite's frames side by side. Drawn once, then reused by the game and the menus. */
-export function spriteSheet(name: string): HTMLCanvasElement {
-  const cached = sheets.get(name)
+/**
+ * Draws a sprite's frames side by side, with `density` pixels per unit.
+ * Drawn once, then reused by the game and the menus.
+ */
+export function spriteSheet(name: string, density = 1): HTMLCanvasElement {
+  const key = `${name}@${density}`
+  const cached = sheets.get(key)
   if (cached) return cached
 
   const { frames, render } = SPRITES[name]
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('2d')
   for (let frame = 0; frame < frames; frame++) {
-    const { data, width, height } = render(frame)
+    const { data, width, height } = atDensity(density, () => render(frame))
     if (frame === 0) {
       canvas.width = width * frames
       canvas.height = height
@@ -28,15 +34,15 @@ export function spriteSheet(name: string): HTMLCanvasElement {
     pixels.data.set(data)
     context.putImageData(pixels, frame * width, 0)
   }
-  sheets.set(name, canvas)
+  sheets.set(key, canvas)
   return canvas
 }
 
-export const getSpriteImage = (name: string) => images.get(name)
+export const getSpriteImage = (name: string, density: number) => images.get(`${name}@${density}`)
 
 /** A sprite's first frame for use in HTML, trimmed to what is actually drawn. */
-export function createSpriteImage(name: string): SpriteImage | undefined {
-  const sheet = spriteSheet(name)
+export function createSpriteImage(name: string, density: number): SpriteImage | undefined {
+  const sheet = spriteSheet(name, density)
   const source = sheet.getContext('2d')
   const trimmed = document.createElement('canvas')
   const target = trimmed.getContext('2d')
@@ -59,7 +65,7 @@ export function createSpriteImage(name: string): SpriteImage | undefined {
   trimmed.height = height
   target.drawImage(sheet, left, top, width, height, 0, 0, width, height)
 
-  const image = { url: trimmed.toDataURL(), width, height }
-  images.set(name, image)
+  const image = { url: trimmed.toDataURL(), width: width / density, height: height / density }
+  images.set(`${name}@${density}`, image)
   return image
 }

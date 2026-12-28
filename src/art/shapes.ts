@@ -126,6 +126,18 @@ export function union(...shapes: Shape[]): Shape {
   }
 }
 
+/** Joins shapes with soft inner corners, as if they had melted together by `k`. */
+export function meld(k: number, ...shapes: Shape[]): Shape {
+  const whole = union(...shapes)
+  return {
+    d: (x, y) => shapes.map(s => s.d(x, y)).reduce((a, b) => {
+      const h = Math.max(k - Math.abs(a - b), 0) / k
+      return Math.min(a, b) - h * h * k * 0.25
+    }),
+    box: [whole.box[0] - k / 4, whole.box[1] - k / 4, whole.box[2] + k / 4, whole.box[3] + k / 4],
+  }
+}
+
 export function intersect(a: Shape, b: Shape): Shape {
   return {
     d: (x, y) => Math.max(a.d(x, y), b.d(x, y)),

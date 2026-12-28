@@ -5,7 +5,9 @@ type PlayerType = 'willie' | 'jet-willie'
 // The truck's picture extends this far below its collision box
 const TRUCK_OVERHANG = 32
 // Day 5's background lane is drawn higher up, on the road
-export const ROAD_LIFT = 24
+export const ROAD_LIFT = 36
+// Cooler and darker, so whatever is in the background lane looks further away
+export const FAR_LANE_TINT = 0x9fa8cf
 
 export class Player extends Phaser.Physics.Arcade.Sprite {
   private jumpSound: Phaser.Sound.BaseSound
@@ -43,6 +45,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.inBackground = false
     this.lift = 0
     this.setVisible(true)
+    this.clearTint()
 
     if (options.playerType === 'jet-willie') {
       this.setTexture('jet-willie-idle')
@@ -74,6 +77,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       if (this.currentType === 'jet-willie') {
         this.inBackground = !this.inBackground
         this.setDepth(this.inBackground ? 5 : 100)
+        if (this.inBackground) this.setTint(FAR_LANE_TINT)
+        else this.clearTint()
       }
 
       return true
@@ -91,6 +96,18 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   isInBackground(): boolean { return this.inBackground }
+
+  /** Where the shadow falls: the ground under the player, and the height above it. */
+  getFooting(ground: number) {
+    const isTruck = this.currentType === 'jet-willie'
+    const body = this.body as Phaser.Physics.Arcade.Body
+    return {
+      floor: ground - this.lift,
+      height: ground - body.bottom,
+      center: this.x + (isTruck ? 206 : 48),
+      width: isTruck ? 380 : 62,
+    }
+  }
 
   preUpdate(time: number, delta: number) {
     super.preUpdate(time, delta)
@@ -111,7 +128,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private easeToLane() {
     const remaining = (this.inBackground ? ROAD_LIFT : 0) - this.lift
     if (remaining === 0) return
-    const change = Phaser.Math.Clamp(remaining, -2, 2)
+    const change = Phaser.Math.Clamp(remaining, -3, 3)
     this.lift += change
     this.y -= change
     this.body?.setOffset(0, TRUCK_OVERHANG + this.lift)

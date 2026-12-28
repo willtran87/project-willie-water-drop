@@ -4,6 +4,7 @@ import Phaser from 'phaser'
 import { PlayScene } from '../../src/game/scenes/PlayScene'
 import { PreloadScene } from '../../src/game/scenes/PreloadScene'
 import { gameEventEmitter, GameEvents } from '../../src/game/events'
+import { addSpriteTexture } from '../../src/game/textures'
 import { getLevelById } from '../../src/data/levels'
 
 // These tests run the real Phaser engine in headless mode, stepping it by hand.
@@ -142,13 +143,44 @@ describe('PlayScene', () => {
 
     scene.handleJump() // into the background lane, up on the road
     step(60, 90)
-    expect(wheels()).toBeCloseTo(396, 0)
+    expect(wheels()).toBeCloseTo(384, 0)
     expect(scene.player.body.bottom).toBeCloseTo(420, 0)
 
     scene.handleJump()
     step(60, 90)
     expect(wheels()).toBeCloseTo(420, 0)
     expect(scene.player.body.bottom).toBeCloseTo(420, 0)
+  })
+
+  it('moves only the picture of a far-lane obstacle, not its collision box', () => {
+    startLevel(51)
+    const [near, far] = [false, true].map(isBackground => {
+      const obstacle = scene.obstacleSpawner.getInactive()
+      obstacle.spawn(600, 420, 'obsticle-4')
+      obstacle.setLane(isBackground)
+      step(60, 1)
+      return { picture: obstacle.y, top: obstacle.body.top, bottom: obstacle.body.bottom }
+    })
+    expect(far.picture).toBeLessThan(near.picture)
+    expect(far.top).toBeCloseTo(near.top)
+    expect(far.bottom).toBeCloseTo(near.bottom)
+  })
+
+  it('sends vehicles along the road one at a time', () => {
+    startLevel(11)
+    scene.obstacleSpawner.update = () => {}
+    const seen = new Set<Internals>()
+    for (let i = 0; i < 60 * 38; i++) {
+      step(60, 1)
+      const driving = scene.traffic.filter((t: Internals) => t.vehicle.visible)
+      expect(driving.length).toBeLessThanOrEqual(1)
+      driving.forEach((t: Internals) => seen.add(t))
+    }
+    expect(seen.size).toBe(scene.traffic.length)
+
+    startLevel(51) // the truck has the road to itself on Day 5
+    step(60, 120)
+    expect(scene.traffic.some((t: Internals) => t.vehicle.visible)).toBe(false)
   })
 
   it('does not accumulate obstacles across restarts', () => {
@@ -210,6 +242,22 @@ describe('sprites', () => {
     }
     expect(warn.mock.calls.filter(([message]) => /animation|texture|frame/i.test(String(message)))).toEqual([])
   }, 30000)
+
+  it.each([1, 2])('keeps hitbox sizes the same when drawn at %ix resolution', async density => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await boot([PlayScene])
+    const sizes = {
+      'willie': [88, 94], 'willie-jump': [88, 94], 'jet-willie': [400, 250], 'water-meter': [90, 90],
+      'obsticle-1': [34, 70], 'obsticle-2': [68, 70], 'obsticle-3': [102, 70],
+      'obsticle-4': [50, 96], 'obsticle-5': [100, 96], 'obsticle-6': [150, 98],
+    }
+    for (const [name, size] of Object.entries(sizes)) {
+      if (game!.textures.exists(name)) game!.textures.remove(name)
+      addSpriteTexture(game!.textures, name, density)
+      const frame = game!.textures.getFrame(name, 0)
+      expect([name, frame.width, frame.height]).toEqual([name, ...size])
+    }
+  })
 
   it('has a file for every sound', () => {
     const paths: string[] = []

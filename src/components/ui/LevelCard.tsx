@@ -13,63 +13,51 @@ const LEVEL_NAMES: Record<number, string> = {
   4: 'Rapids', 5: 'Waterfall', 6: 'Free Flow',
 }
 
-function LevelIcon({ level, muted = false }: { level: LevelConfig; muted?: boolean }) {
-  const isJet = level.playerType === 'jet-willie'
-  const icon = level.isBonus ? 'water-medallion' : isJet ? 'jet-willie-idle' : 'willie-idle'
-
-  return (
-    <div className="flex h-[88px] items-center justify-center">
-      <Sprite name={icon} scale={isJet && !level.isBonus ? 0.4 : 1} className={muted ? 'opacity-35 grayscale' : ''} />
-    </div>
-  )
-}
-
+/** One valve on the day's water main. Clearing a level lets the water through to the next. */
 export function LevelCard({ level, progress, unlocked }: LevelCardProps) {
-  const name = LEVEL_NAMES[level.levelInDay] ?? `Level ${level.levelInDay}`
-  const completed = progress?.completed && progress?.triviaCorrect
+  const { levelInDay, isBonus, objective } = level
+  const name = LEVEL_NAMES[levelInDay] ?? `Level ${levelInDay}`
+  const completed = Boolean(progress?.completed && progress?.triviaCorrect)
   const bestScore = progress?.bestScore ?? 0
   const hasBestScore = (progress?.attempts ?? 0) > 0 || bestScore > 0 || completed
 
-  if (!unlocked) {
-    return (
-      <div className="pixel-card rounded-lg border-2 border-white/10 p-5 text-center opacity-40">
-        <div className="mb-3 flex items-center justify-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-yellow-400/70" />
-          <div className="text-xs uppercase text-white/50">Level {level.levelInDay}</div>
-        </div>
-        <LevelIcon level={level} muted />
-        <div className="mt-3 text-xl font-bold">{name}</div>
-        <div className="mt-2 text-sm text-white/50">
-          {level.objective ? `Score ${level.objective} pts` : 'No objective'}
-        </div>
-      </div>
-    )
-  }
+  const valve = !unlocked
+    ? 'border-pipe bg-mist text-ink/60'
+    : isBonus
+      ? 'border-brass bg-white'
+      : completed
+        ? 'border-water bg-water text-white'
+        : 'border-water bg-white text-ink'
 
-  const borderClass = level.isBonus
-    ? 'border-yellow-400/40 bg-yellow-400/10'
-    : completed
-      ? 'border-sky-400 bg-sky-400/15'
-      : 'border-white/15 bg-white/5'
+  const content = (
+    <>
+      <span className={`relative z-10 flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-4 text-2xl font-semibold transition-transform group-hover:scale-105 ${valve}`}>
+        {isBonus ? <Sprite name="logo" scale={0.75} /> : levelInDay}
+      </span>
+      <span className="md:mt-3">
+        <span className="block font-display text-lg font-semibold leading-tight">{name}</span>
+        <span className="mt-1 block text-sm text-ink/75">
+          {!unlocked ? `Clear level ${levelInDay - 1} first` : objective ? `Score ${objective}` : 'Bonus run, no target'}
+        </span>
+        {unlocked && hasBestScore && (
+          <span className={`mt-1 block text-sm font-semibold ${completed ? 'text-leaf' : 'text-water'}`}>Best: {bestScore}</span>
+        )}
+      </span>
+    </>
+  )
+  const layout = 'group flex items-center gap-4 rounded-xl md:flex-col md:gap-0 md:text-center'
 
   return (
-    <Link
-      to={`/game/${level.id}`}
-      className={`pixel-card block rounded-lg border-2 p-5 text-center transition-transform hover:scale-[1.03] ${borderClass}`}
-    >
-      <div className={`mb-1 text-xs uppercase ${level.isBonus ? 'text-yellow-400' : 'text-white/50'}`}>
-        {level.isBonus ? 'Bonus' : `Level ${level.levelInDay}`}
-      </div>
-      <LevelIcon level={level} />
-      <div className="mt-3 text-xl font-bold">{name}</div>
-      <div className="mt-2 text-sm text-white/50">
-        {level.objective ? `Score ${level.objective} pts` : 'No objective'}
-      </div>
-      {hasBestScore && (
-        <div className="mt-4 text-xs font-semibold text-green-400">
-          Best: {bestScore}
-        </div>
+    <li className="relative pb-6 last:pb-0 md:pb-0">
+      {!isBonus && (
+        <span
+          aria-hidden="true"
+          className={`absolute left-[27px] top-8 h-full w-2.5 md:left-1/2 md:top-[27px] md:h-2.5 md:w-full ${completed ? 'bg-water' : 'bg-pipe'}`}
+        />
       )}
-    </Link>
+      {unlocked
+        ? <Link to={`/game/${level.id}`} className={layout}>{content}</Link>
+        : <div className={layout}>{content}</div>}
+    </li>
   )
 }

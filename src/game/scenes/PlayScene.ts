@@ -2,20 +2,24 @@ import Phaser from 'phaser'
 import { Player } from '../objects/Player'
 import { ObstacleSpawner } from '../objects/ObstacleSpawner'
 import { gameEventEmitter, GameEvents, pendingLevelId, setPendingLevel } from '../events'
-import { addSpriteTexture, backdropSprites } from '../textures'
+import { levelSprites, prepareSprite } from '../textures'
 import { toReferenceFrames } from '../timing'
-import { DAY_SKIES } from '../../art/backdrop'
+import { FOREGROUND, pictureSize } from '../layout'
+import { GROUND_HEIGHT } from '../../art/backdrop'
+import { DAY_INKS } from '../../art/palette'
+import { daySprite } from '../../art/sprites'
 import { getLevelById } from '../../data/levels'
 import type { LevelConfig } from '../../types'
 
 // The landscape is stacked behind everything that moves at Willie's depth or closer
 const DEPTH = { sky: -20, clouds: -19, hills: -18, waterTower: -17, town: -16, road: -15, traffic: -14 }
 
-const GROUND_HEIGHT = 32
-// Height of the road's visible strip above the lawn
-const ROAD_HEIGHT = 20
-// Distance from the bottom of the canvas to the wheels of passing vehicles
-const TRAFFIC_BOTTOM = GROUND_HEIGHT + 2
+// How far above the path each part of the landscape sits
+const LANDSCAPE = { hills: 40, town: 38, road: 12, props: 27, traffic: 33 }
+// Seconds between one vehicle leaving and the next arriving
+const TRAFFIC_GAP = 2.5
+const TRAFFIC_SPEED = 190
+const PASSING_SPEED = 1600
 
 export class PlayScene extends Phaser.Scene {
   private player!: Player
@@ -33,18 +37,12 @@ export class PlayScene extends Phaser.Scene {
   private signpost!: Phaser.GameObjects.Image
   private trafficCone!: Phaser.GameObjects.Image
 
-  // Decorative vehicles (Days 1-4 only, matching reference)
-  private vroom!: Phaser.GameObjects.Sprite
-  private vroomBig!: Phaser.GameObjects.Sprite
-  private jetSmall!: Phaser.GameObjects.Sprite
-  private jetBig!: Phaser.GameObjects.Sprite
-  private meterVan!: Phaser.GameObjects.Sprite
-  private utilityTruck!: Phaser.GameObjects.Sprite
-  private vroomVelocity = 0
-  private vroomBigVelocity = 0
-  private jetSmallVelocity = 0
-  private meterVanVelocity = 0
-  private utilityTruckVelocity = 0
+  // Decorative vehicles (Days 1-4 only). One at a time drives along the road, and
+  // after some of them a large one rushes back past the camera.
+  private traffic: { vehicle: Phaser.GameObjects.Sprite; passing?: Phaser.GameObjects.Sprite }[] = []
+  private trafficTurn = 0
+  private trafficWait = 0
+  private shadow!: Phaser.GameObjects.Image
 
   private config!: LevelConfig
   private gameSpeed = 0
@@ -65,34 +63,34 @@ export class PlayScene extends Phaser.Scene {
   }
 
   create() {
-    const { width, height } = this.scale
+    const { width, height } = pictureSize({ canvasSize: [1000, 340] })
 
     // Landscape, from back to front. startLevel() picks the day's textures.
     this.sky = this.add.image(0, height, '__DEFAULT').setOrigin(0, 1).setDepth(DEPTH.sky)
     this.hills = this.add.tileSprite(0, height, width, 128, '__DEFAULT').setOrigin(0, 1).setDepth(DEPTH.hills)
     this.town = this.add.tileSprite(0, height, width, 64, '__DEFAULT').setOrigin(0, 1).setDepth(DEPTH.town)
-    this.road = this.add.tileSprite(0, height, width, 32, 'road').setOrigin(0, 1).setDepth(DEPTH.road)
-    this.ground = this.add.tileSprite(0, height, width, GROUND_HEIGHT, 'ground')
+    this.road = this.add.tileSprite(0, height, width, 32, '__DEFAULT').setOrigin(0, 1).setDepth(DEPTH.road)
+    this.ground = this.add.tileSprite(0, height, width, GROUND_HEIGHT, '__DEFAULT')
       .setOrigin(0, 1)
       .setDepth(10)
 
     // Clouds (parallax layer)
     this.clouds = [
-      this.add.image(width / 2, 130, 'cloud-1').setDepth(DEPTH.clouds),
-      this.add.image(width - 80, 60, 'cloud-2').setDepth(DEPTH.clouds),
-      this.add.image(width / 4, 85, 'cloud-3').setDepth(DEPTH.clouds),
+      this.add.image(width / 2, 130, '__DEFAULT').setDepth(DEPTH.clouds),
+      this.add.image(width - 80, 60, '__DEFAULT').setDepth(DEPTH.clouds),
+      this.add.image(width / 4, 85, '__DEFAULT').setDepth(DEPTH.clouds),
     ]
 
     // Water tower (slow-drifting background decoration)
-    this.waterTower = this.add.image(650, height + 85, 'water-tower-2')
+    this.waterTower = this.add.image(650, height + 85, '__DEFAULT')
       .setOrigin(0, 1)
       .setDepth(DEPTH.waterTower)
 
     // Background trees (matching reference positions)
     this.trees = [
-      this.add.image(700, 335, 'tree-maple').setOrigin(0, 1).setDepth(2),
-      this.add.image(1000, 355, 'tree-pine').setOrigin(0, 1).setDepth(1),
-      this.add.image(600, 380, 'tree-oak').setOrigin(0, 1).setDepth(1),
+      this.add.image(700, 335, '__DEFAULT').setOrigin(0, 1).setDepth(2),
+      this.add.image(1000, 355, '__DEFAULT').setOrigin(0, 1).setDepth(1),
+      this.add.image(600, 380, '__DEFAULT').setOrigin(0, 1).setDepth(1),
     ]
 
     // Background props (matching reference)
@@ -105,37 +103,19 @@ export class PlayScene extends Phaser.Scene {
     this.trafficCone = this.add.image(1850, 330, 'traffic-cone')
       .setOrigin(0, 1).setDepth(4)
 
-    // Decorative vehicles (animated, non-colliding, matching reference)
-    this.vroom = this.add.sprite(-200, 0, 'vroom-vroom_small').setDepth(DEPTH.traffic).setVisible(false)
-    this.vroom.play('vroom-vroom')
-
-    this.vroomBig = this.add.sprite(-200, 250, 'vroom-vroom_big').setDepth(200).setVisible(false)
-    this.vroomBig.play('anim-vroom-big')
-
-    this.jetSmall = this.add.sprite(-500, 0, 'jet-small').setDepth(DEPTH.traffic).setVisible(false)
-    this.jetSmall.play('anim-jet-small')
-
-    this.jetBig = this.add.sprite(-200, 245, 'jet-big').setDepth(200).setVisible(false)
-    this.jetBig.play('anim-jet-big')
-
-    this.meterVan = this.add.sprite(-1000, 0, 'meter-van').setDepth(DEPTH.traffic).setVisible(false)
-    this.meterVan.play('anim-meter-van')
-
-    this.utilityTruck = this.add.sprite(-3000, 0, 'utility-truck').setDepth(DEPTH.traffic).setVisible(false)
-    this.utilityTruck.play('anim-utility-truck')
-
-    // Player — positioned at canvas bottom, gravity + collideWorldBounds settles it
+    // Player — gravity and collideWorldBounds settle it on the path
+    this.shadow = this.add.image(0, 0, 'shadow').setVisible(false)
     this.player = new Player(this, 50, height)
 
     // Jump splash particles
     this.jumpParticles = this.add.particles(0, 0, 'droplet', {
       speed: { min: 80, max: 200 },
       angle: { min: 210, max: 330 },
-      scale: { start: 0.9, end: 0.2 },
+      scale: { start: 0.8, end: 0.2 },
       gravityY: 500,
-      lifespan: 450,
+      lifespan: 420,
       emitting: false,
-      quantity: 8,
+      quantity: 6,
     })
     this.jumpParticles.setDepth(98)
 
@@ -143,10 +123,10 @@ export class PlayScene extends Phaser.Scene {
     this.trailParticles = this.add.particles(0, 0, 'droplet', {
       speed: { min: 60, max: 130 },
       angle: { min: 190, max: 235 },
-      scale: { start: 0.55, end: 0.1 },
+      scale: { start: 0.45, end: 0.1 },
       gravityY: 400,
-      lifespan: 320,
-      frequency: 90,
+      lifespan: 300,
+      frequency: 130,
       follow: this.player,
       emitting: false,
     })
@@ -186,6 +166,17 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
+  private createTraffic() {
+    const vehicle = (texture: string, animation: string, depth = DEPTH.traffic) =>
+      this.add.sprite(0, 0, texture).setOrigin(0, 1).setDepth(depth).setVisible(false).play(animation)
+    return [
+      { vehicle: vehicle('vroom-vroom_small', 'vroom-vroom'), passing: vehicle('vroom-vroom_big', 'anim-vroom-big', 200) },
+      { vehicle: vehicle('meter-van', 'anim-meter-van') },
+      { vehicle: vehicle('jet-small', 'anim-jet-small'), passing: vehicle('jet-big', 'anim-jet-big', 200) },
+      { vehicle: vehicle('utility-truck', 'anim-utility-truck') },
+    ]
+  }
+
   private startLevel(levelId: number) {
     // Guard: ignore if game was destroyed (stale listener from React StrictMode)
     if (!this.scene || !this.game?.canvas) return
@@ -199,77 +190,54 @@ export class PlayScene extends Phaser.Scene {
     this.isGameRunning = true
     this.isDead = false
 
-    // Resize game to match this day's dimensions (only if changed)
+    // Usually all drawn already, while the progress bar was showing
+    levelSprites(config).forEach(name => prepareSprite(this, name))
+
+    // Fit the picture to this day's dimensions. Everything is laid out in game units;
+    // the camera scales them up when the canvas has more pixels than that.
     const [canvasW, canvasH] = config.canvasSize
-    if (this.game.canvas.width !== canvasW || this.game.canvas.height !== canvasH) {
-      this.game.canvas.width = canvasW
-      this.game.canvas.height = canvasH
-      const renderer = this.game.renderer as Phaser.Renderer.WebGL.WebGLRenderer
-      if ('gl' in renderer && renderer.gl) {
-        renderer.resize(canvasW, canvasH)
-      }
+    const { width, height } = pictureSize(config)
+    const { density } = this
+    if (this.scale.width !== width * density || this.scale.height !== height * density) {
+      this.scale.resize(width * density, height * density)
     }
-    this.cameras.main.setSize(canvasW, canvasH)
+    this.cameras.main.setSize(width * density, height * density).setOrigin(0, 0).setZoom(density)
     this.physics.world.setBounds(0, 0, canvasW, canvasH)
 
-    // Landscape for the day, fitted to the new canvas size
-    const backdrop = backdropSprites(config.day)
-    backdrop.forEach(name => addSpriteTexture(this.textures, name))
-    const [skyTexture, hillsTexture, townTexture] = backdrop
-    this.sky.setTexture(skyTexture).setPosition(0, canvasH)
-    this.hills.setTexture(hillsTexture).setPosition(0, canvasH - GROUND_HEIGHT - ROAD_HEIGHT)
-    this.town.setTexture(townTexture).setPosition(0, canvasH - GROUND_HEIGHT - ROAD_HEIGHT + 4)
-    this.road.setPosition(0, canvasH - GROUND_HEIGHT + 32 - ROAD_HEIGHT)
-    this.ground.setPosition(0, canvasH)
-    for (const layer of [this.hills, this.town, this.road, this.ground]) layer.width = canvasW
-
-    // Scenery takes on the colour of the day's light; obstacles stay bright so they stand out
-    const { ambient } = DAY_SKIES[config.day]
-    const scenery = [
-      ...this.clouds, ...this.trees, this.waterTower, this.fountain, this.bench, this.signpost, this.trafficCone,
-      this.vroom, this.jetSmall, this.meterVan, this.utilityTruck, this.road, this.ground,
+    // Landscape, in the colours of the day
+    const { day } = config
+    this.sky.setTexture(daySprite('sky', day)).setPosition(0, height)
+    const layers = [
+      { layer: this.hills, name: 'hills', y: canvasH - LANDSCAPE.hills },
+      { layer: this.town, name: 'town', y: canvasH - LANDSCAPE.town },
+      { layer: this.road, name: 'road', y: canvasH - LANDSCAPE.road },
+      { layer: this.ground, name: 'ground', y: canvasH + FOREGROUND },
     ]
-    scenery.forEach(object => object.setTint(ambient))
+    for (const { layer, name, y } of layers) {
+      layer.setTexture(daySprite(name, day)).setPosition(0, y).setTileScale(1 / density)
+      layer.width = canvasW
+    }
+    this.clouds.forEach((cloud, i) => cloud.setTexture(daySprite(['cloud-a', 'cloud-b', 'cloud-c'][i], day)))
+    this.waterTower.setTexture(daySprite(config.waterTower, day)).setPosition(650, canvasH + 90)
 
-    // Water tower — swap texture per day and reposition for canvas height
-    this.waterTower.setTexture(config.waterTower)
-    this.waterTower.setPosition(650, canvasH + 85)
+    // Trees and street furniture stand on the lawn
+    const trees = [['tree-maple', 700, 18], ['tree-pine', 1000, 12], ['tree-oak', 600, 16]] as const
+    trees.forEach(([name, x, above], i) => this.trees[i].setTexture(daySprite(name, day)).setPosition(x, canvasH - above))
+    this.fountain.setPosition(1500, canvasH - LANDSCAPE.props)
+    this.bench.setPosition(1200, canvasH - LANDSCAPE.props)
+    this.signpost.setPosition(900, canvasH - LANDSCAPE.props)
+    this.trafficCone.setPosition(1850, canvasH - LANDSCAPE.props)
 
-    // Reposition trees and background props for canvas height
-    // Day 5 adds +80 to y positions (1200x420 vs 1000x340)
-    const yOff = config.playerType === 'jet-willie' ? 80 : 0
-    this.trees[0].setPosition(700, 335 + yOff)
-    this.trees[1].setPosition(1000, 355 + yOff)
-    this.trees[2].setPosition(600, 380 + yOff)
-    this.fountain.setPosition(1500, 330 + yOff)
-    this.bench.setPosition(1200, 330 + yOff)
-    this.signpost.setPosition(900, 330 + yOff)
-    this.trafficCone.setPosition(1850, 330 + yOff)
+    // Vehicles and furniture take on the colour of the day's light; obstacles stay bright so they stand out
+    const { ambient } = DAY_INKS[day]
+    if (config.playerType !== 'jet-willie' && this.traffic.length === 0) this.traffic = this.createTraffic()
+    const vehicles = this.traffic.flatMap(({ vehicle, passing }) => passing ? [vehicle, passing] : [vehicle])
+    const tinted = [this.fountain, this.bench, this.signpost, this.trafficCone, ...vehicles]
+    tinted.forEach(object => object.setTint(ambient))
 
-    // Show/hide vehicles — Day 5 has none (reference PlayScene_51 has no vehicles)
-    const showVehicles = config.playerType !== 'jet-willie'
-    this.vroom.setVisible(showVehicles)
-    this.vroomBig.setVisible(showVehicles)
-    this.jetSmall.setVisible(showVehicles)
-    this.jetBig.setVisible(showVehicles)
-    this.meterVan.setVisible(showVehicles)
-    this.utilityTruck.setVisible(showVehicles)
-
-    // Reset vehicle velocities (matching reference reset on death/restart)
-    this.vroomVelocity = 160
-    this.vroomBigVelocity = -1600
-    this.jetSmallVelocity = 250
-    this.meterVanVelocity = 300
-    this.utilityTruckVelocity = 400
-
-    // Reset vehicle positions
-    const trafficY = canvasH - TRAFFIC_BOTTOM
-    this.vroom.setPosition(-200, trafficY - 45)
-    this.vroomBig.setPosition(-200, 250)
-    this.jetSmall.setPosition(-500, trafficY - 45)
-    this.jetBig.setPosition(-200, 245)
-    this.meterVan.setPosition(-1000, trafficY - 36)
-    this.utilityTruck.setPosition(-3000, trafficY - 36)
+    vehicles.forEach(vehicle => vehicle.setVisible(false))
+    this.trafficTurn = 0
+    this.trafficWait = 0.5
 
     // Apply per-day settings
     this.cameras.main.setBackgroundColor(config.backgroundColor)
@@ -357,7 +325,6 @@ export class PlayScene extends Phaser.Scene {
 
     if (this.score % 100 === 0 && this.score > 0) {
       this.reachSound.play()
-      this.cameras.main.flash(200, 56, 189, 248, true)
     }
 
     // Check objective
@@ -391,8 +358,9 @@ export class PlayScene extends Phaser.Scene {
     this.trailParticles.stop()
     this.hitSound.play()
 
-    // Screen shake
-    this.cameras.main.shake(200, 0.01)
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      this.cameras.main.shake(160, 0.004)
+    }
 
     gameEventEmitter.emit(GameEvents.PLAYER_DIED, {
       score: this.score,
@@ -412,17 +380,17 @@ export class PlayScene extends Phaser.Scene {
   update(_time: number, delta: number) {
     if (!this.isGameRunning || this.isDead) return
 
-    const width = this.scale.width
+    const width = this.config.canvasSize[0]
     const frames = toReferenceFrames(delta)
 
     // Scroll ground at full gameSpeed (matching original)
-    this.ground.tilePositionX += this.gameSpeed * frames
+    this.scroll(this.ground, this.gameSpeed * frames)
 
     // Water tower and hills — very slow drift matching original (velocityX: -0.5 px/sec)
     this.waterTower.x -= 0.5 * (delta / 1000)
-    this.hills.tilePositionX += 0.5 * (delta / 1000)
-    this.town.tilePositionX += this.gameSpeed * 3 * (delta / 1000)
-    this.road.tilePositionX += this.gameSpeed * 12 * (delta / 1000)
+    this.scroll(this.hills, 0.5 * (delta / 1000))
+    this.scroll(this.town, this.gameSpeed * 3 * (delta / 1000))
+    this.scroll(this.road, this.gameSpeed * 12 * (delta / 1000))
 
     // Parallax clouds (matching original: IncX -0.5)
     this.clouds.forEach(cloud => {
@@ -460,59 +428,56 @@ export class PlayScene extends Phaser.Scene {
     }
 
     // Decorative vehicles (Days 1-4 only, matching reference behavior)
-    if (this.vroom.visible) {
-      this.updateVehicles(delta)
-    }
+    if (this.config.playerType !== 'jet-willie') this.updateTraffic(delta / 1000)
+    this.placeShadow()
 
     // Update obstacles (pass delta for timer-based spawning)
     this.obstacleSpawner.update(this.gameSpeed, delta)
   }
 
-  private updateVehicles(delta: number) {
-    const width = this.scale.width
-    const dt = delta / 1000
-    const frames = toReferenceFrames(delta)
+  /** Canvas pixels per game unit. */
+  private get density(): number { return this.registry.get('density') ?? 1 }
 
-    // vroom (small van moving right, decelerates)
-    this.vroomVelocity -= 0.015 * frames
-    this.vroom.x += this.vroomVelocity * dt
+  private scroll(layer: Phaser.GameObjects.TileSprite, distance: number) {
+    // Tile positions count the texture's own pixels
+    layer.tilePositionX += distance * this.density
+  }
 
-    // When vroom exits right, reset it and spawn vroomBig from right
-    if (this.vroom.getBounds().right > width + 400) {
-      this.vroom.x = -200
-      this.vroomBig.x = width + 400
+  private updateTraffic(seconds: number) {
+    const [canvasW, canvasH] = this.config.canvasSize
+
+    for (const { passing } of this.traffic) {
+      if (!passing?.visible) continue
+      passing.x -= PASSING_SPEED * seconds
+      if (passing.x < -passing.width) passing.setVisible(false)
     }
 
-    // vroomBig (large van zooming left, accelerates left)
-    this.vroomBigVelocity -= 0.25 * frames
-    this.vroomBig.x += this.vroomBigVelocity * dt
-
-    // jetSmall (small jet moving right, decelerates)
-    this.jetSmallVelocity -= 0.025 * frames
-    this.jetSmall.x += this.jetSmallVelocity * dt
-
-    // When jetSmall exits right, reset it and spawn jetBig from right
-    if (this.jetSmall.getBounds().right > width + 400) {
-      this.jetSmall.x = -400
-      this.jetBig.x = width + 600
+    const { vehicle, passing } = this.traffic[this.trafficTurn]
+    if (!vehicle.visible) {
+      this.trafficWait -= seconds
+      if (this.trafficWait <= 0) vehicle.setPosition(-vehicle.width, canvasH - LANDSCAPE.traffic).setVisible(true)
+      return
     }
+    vehicle.x += TRAFFIC_SPEED * seconds
+    if (vehicle.x < canvasW) return
 
-    // jetBig (zooms left, linked to vroomBig velocity)
-    this.jetBig.x += this.vroomBigVelocity * dt
+    vehicle.setVisible(false)
+    // Close to the camera, so its wheels are just out of the picture
+    passing?.setPosition(canvasW + 400, canvasH + FOREGROUND + 25).setVisible(true)
+    this.trafficTurn = (this.trafficTurn + 1) % this.traffic.length
+    this.trafficWait = TRAFFIC_GAP
+  }
 
-    // meterVan (moves right independently, decelerates)
-    this.meterVanVelocity -= 0.015 * frames
-    this.meterVan.x += this.meterVanVelocity * dt
-    if (this.meterVan.getBounds().right > width + 400) {
-      this.meterVan.x = -1500
-    }
-
-    // utilityTruck (moves right independently, decelerates)
-    this.utilityTruckVelocity -= 0.025 * frames
-    this.utilityTruck.x += this.utilityTruckVelocity * dt
-    if (this.utilityTruck.getBounds().right > width + 200) {
-      this.utilityTruck.x = -5000
-    }
+  /** Willie's shadow stays on the path and shrinks as he jumps. */
+  private placeShadow() {
+    const { floor, height, center, width } = this.player.getFooting(this.config.canvasSize[1])
+    const size = 1 - Phaser.Math.Clamp(height / 260, 0, 0.6)
+    this.shadow
+      .setPosition(center, floor)
+      .setDisplaySize(width * size, 14 * size)
+      .setAlpha(size)
+      .setDepth(this.player.depth - 1)
+      .setVisible(true)
   }
 
   private cleanupListeners() {

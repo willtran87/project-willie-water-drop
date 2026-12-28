@@ -1,5 +1,4 @@
-import { clamp, length, type Shape } from './shapes'
-import { noise } from './noise'
+import { clamp, grow, length, type Shape } from './shapes'
 
 export type RGB = readonly [r: number, g: number, b: number]
 /** Colours from darkest to lightest. */
@@ -12,16 +11,28 @@ export function rgb(hex: string): RGB {
 
 export const ramp = (...hex: string[]): Ramp => hex.map(rgb)
 
-// Light comes from the upper left, towards the viewer, for every sprite.
-const LIGHT = normalize(-0.5, -0.62, 0.6)
+export const mix = (a: RGB, b: RGB, t: number): RGB =>
+  [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
 
-function normalize(x: number, y: number, z: number): [number, number, number] {
-  const size = Math.hypot(x, y, z)
-  return [x / size, y / size, z / size]
+const STEPS = 255
+const blends = new WeakMap<Ramp, Ramp>()
+
+/** Every step from the first colour of a ramp to the last, worked out once per ramp. */
+function blended(colors: Ramp): Ramp {
+  let steps = blends.get(colors)
+  if (!steps) {
+    steps = Array.from({ length: STEPS + 1 }, (_, step) => {
+      const at = (step / STEPS) * (colors.length - 1)
+      const i = Math.min(Math.floor(at), colors.length - 2)
+      return i < 0 ? colors[0] : mix(colors[i], colors[i + 1], at - i)
+    })
+    blends.set(colors, steps)
+  }
+  return steps
 }
 
-// Ordered dithering: blends neighbouring ramp colours in a regular pixel pattern.
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16 - 0.5)
+// Light comes from the upper left, towards the viewer, for every sprite.
+const LIGHT = [-0.5, -0.62, 0.6] as const
 
 interface Surface {
   shape: Shape
@@ -29,13 +40,13 @@ interface Surface {
   light: readonly [number, number, number]
 }
 
-/** Returns brightness from 0 (first ramp colour) to 1 (last). */
+/** Returns a level from 0 (first ramp colour) to 1 (last). */
 export type Shade = (x: number, y: number, d: number, surface: Surface) => number
 
 export const flat = (value: number): Shade => () => value
 
 const lit = (nx: number, ny: number, nz: number, light: Surface['light']) =>
-  0.22 + 0.78 * Math.max(0, nx * light[0] + ny * light[1] + nz * light[2])
+  0.2 + 0.8 * Math.max(0, nx * light[0] + ny * light[1] + nz * light[2])
 
 /** Shades a shape as if it were inflated, with edges rounded over `radius`. */
 export const rounded = (radius: number): Shade => (x, y, d, { shape, light }) => {
@@ -64,12 +75,45 @@ export const ball = (cx: number, cy: number, rx: number, ry: number): Shade => (
 export const vertical = (y0: number, y1: number, from: number, to: number): Shade => (_x, y) =>
   from + (to - from) * clamp((y - y0) / (y1 - y0))
 
-export const textured = (shade: Shade, amount: number, scaleX: number, scaleY = scaleX, seed = 0): Shade =>
-  (x, y, d, surface) => shade(x, y, d, surface) + (noise(x / scaleX, y / scaleY, seed) - 0.5) * amount
+export class Raster {
+  readonly data: Uint8ClampedArray
+
+  constructor(readonly width: number, readonly height: number) {
+    this.data = new Uint8ClampedArray(width * height * 4)
+  }
+
+  blend(x: number, y: number, color: RGB, alpha: number) {
+    if (alpha <= 0) return
+    const { data } = this
+    const i = (y * this.width + x) * 4
+    const under = alpha >= 1 ? 0 : (data[i + 3] / 255) * (1 - alpha)
+    const total = alpha + under
+    data[i] = (color[0] * alpha + data[i] * under) / total
+    data[i + 1] = (color[1] * alpha + data[i + 1] * under) / total
+    data[i + 2] = (color[2] * alpha + data[i + 2] * under) / total
+    data[i + 3] = total * 255
+  }
+
+  /** Lays another raster of the same size over this one, moved down by `dy` pixels. */
+  overlay({ data }: Raster, dy = 0) {
+    const { width, height } = this
+    for (let y = Math.max(0, -dy); y < Math.min(height, height - dy); y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4
+        const to = ((y + dy) * width + x) * 4
+        if (data[i + 3] === 0) continue
+        if (data[i + 3] === 255 || this.data[to + 3] === 0) {
+          for (let c = 0; c < 4; c++) this.data[to + c] = data[i + c]
+        } else {
+          this.blend(x, y + dy, [data[i], data[i + 1], data[i + 2]], data[i + 3] / 255)
+        }
+      }
+    }
+  }
+}
 
 interface PaintOptions {
-  dither?: number
-  alpha?: number
+  alpha?: number | Shade
   /** Only paint where this shape is too. */
   clip?: Shape
 }
@@ -82,98 +126,15 @@ interface Placement {
   rotate?: number
 }
 
-export class Raster {
-  readonly data: Uint8ClampedArray
-
-  constructor(readonly width: number, readonly height: number) {
-    this.data = new Uint8ClampedArray(width * height * 4)
-  }
-
-  alphaAt(x: number, y: number): number {
-    if (x < 0 || y < 0 || x >= this.width || y >= this.height) return 0
-    return this.data[(y * this.width + x) * 4 + 3]
-  }
-
-  blend(x: number, y: number, color: RGB, alpha = 1) {
-    if (x < 0 || y < 0 || x >= this.width || y >= this.height || alpha <= 0) return
-    const i = (y * this.width + x) * 4
-    const under = (this.data[i + 3] / 255) * (1 - alpha)
-    const total = alpha + under
-    for (let c = 0; c < 3; c++) this.data[i + c] = (color[c] * alpha + this.data[i + c] * under) / total
-    this.data[i + 3] = total * 255
-  }
-
-  /** Fills the raster with dithered bands of colour from top to bottom. */
-  fillVertical(colors: Ramp, bottom: number) {
-    const steps = colors.length - 1
-    for (let y = 0; y < this.height; y++) {
-      const level = clamp(y / bottom) * steps
-      for (let x = 0; x < this.width; x++) {
-        const color = colors[clamp(Math.round(level + BAYER[(y & 3) * 4 + (x & 3)]), 0, steps)]
-        const i = (y * this.width + x) * 4
-        this.data[i] = color[0]
-        this.data[i + 1] = color[1]
-        this.data[i + 2] = color[2]
-        this.data[i + 3] = 255
-      }
-    }
-  }
-
-  /** Draws another raster on top, optionally only inside `clip`. */
-  draw(source: Raster, dx: number, dy: number, clip?: Shape) {
-    for (let y = 0; y < source.height; y++) {
-      for (let x = 0; x < source.width; x++) {
-        const i = (y * source.width + x) * 4
-        const alpha = source.data[i + 3]
-        if (!alpha || (clip && clip.d(x + dx + 0.5, y + dy + 0.5) > 0)) continue
-        this.blend(x + dx, y + dy, [source.data[i], source.data[i + 1], source.data[i + 2]], alpha / 255)
-      }
-    }
-  }
-
-  /** Surrounds everything drawn so far with a dark edge tinted by the colour beside it. */
-  outline(darken = 0.32) {
-    this.addEdge(false, i => [
-      this.data[i] * darken, this.data[i + 1] * darken, this.data[i + 2] * darken + 8,
-    ])
-  }
-
-  /** The white rim that marks things the player should watch, as in the original art. */
-  halo() {
-    const white: RGB = [255, 255, 255]
-    this.addEdge(true, () => white)
-    this.addEdge(false, () => white)
-  }
-
-  private addEdge(diagonals: boolean, colorOf: (neighbour: number) => RGB) {
-    const { width, height, data } = this
-    const edge = new Map<number, RGB>()
-    // Look outwards from solid pixels, since most of a sprite's frame is empty
-    const visit = (x: number, y: number, from: number) => {
-      if (x < 0 || y < 0 || x >= width || y >= height) return
-      const at = y * width + x
-      if (data[at * 4 + 3] <= 127 && !edge.has(at)) edge.set(at, colorOf(from))
-    }
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const i = (y * width + x) * 4
-        if (data[i + 3] <= 127) continue
-        const enclosed = x > 0 && x < width - 1 && y > 0 && y < height - 1
-          && data[i - 1] > 127 && data[i + 7] > 127 && data[i - width * 4 + 3] > 127 && data[i + width * 4 + 3] > 127
-        if (enclosed && !diagonals) continue
-        visit(x, y + 1, i)
-        visit(x + 1, y, i)
-        visit(x - 1, y, i)
-        visit(x, y - 1, i)
-        if (!diagonals) continue
-        visit(x - 1, y - 1, i)
-        visit(x + 1, y - 1, i)
-        visit(x - 1, y + 1, i)
-        visit(x + 1, y + 1, i)
-      }
-    }
-    edge.forEach((color, at) => this.blend(at % width, Math.floor(at / width), color))
-  }
+/** How much of the pixel at (x, y) a shape covers, which is what makes edges smooth. */
+function coverage(shape: Shape, x: number, y: number, d: number, scale: number): number {
+  const pixels = d * scale
+  if (pixels < -3) return 1
+  if (pixels > 3) return 0
+  // Not every distance function is exact near its edge, so measure its slope
+  const h = 0.5 / scale
+  const slope = length(shape.d(x + h, y) - shape.d(x - h, y), shape.d(x, y + h) - shape.d(x, y - h)) * scale
+  return clamp(0.5 - pixels / Math.max(slope, 0.2))
 }
 
 /** Paints shapes onto a raster through a placement, keeping the light direction fixed. */
@@ -186,7 +147,11 @@ export class Painter {
   private readonly originY: number
   private readonly light: readonly [number, number, number]
 
-  constructor(readonly raster: Raster, { x = 0, y = 0, scale = 1, flipX = false, rotate = 0 }: Placement = {}) {
+  constructor(
+    private readonly raster: Raster,
+    { x = 0, y = 0, scale = 1, flipX = false, rotate = 0 }: Placement = {},
+    private readonly within?: Shape,
+  ) {
     this.originX = x
     this.originY = y
     this.scale = scale
@@ -200,20 +165,40 @@ export class Painter {
     ]
   }
 
-  paint(shape: Shape, colors: Ramp, shade: Shade = flat(0), { dither = 0.5, alpha = 1, clip }: PaintOptions = {}): this {
-    const [left, top, right, bottom] = this.pixelBounds(shape)
+  /** Adds a picture painted earlier at the same size, moved down by a whole number of pixels. */
+  overlay(picture: Raster, dy = 0) {
+    this.raster.overlay(picture, dy)
+  }
+
+  /** A painter whose origin sits at (x, y) here, optionally confined to a shape. Upright painters only. */
+  at(x: number, y: number, scale = 1, within?: Shape): Painter {
+    const inner = within && { box: within.box, d: (px: number, py: number) => within.d(px * scale + x, py * scale + y) / scale }
+    return new Painter(this.raster, {
+      x: this.originX + x * this.scale * this.flip,
+      y: this.originY + y * this.scale,
+      scale: this.scale * scale,
+      flipX: this.flip < 0,
+    }, inner)
+  }
+
+  paint(shape: Shape, colors: Ramp, shade: Shade = flat(0), { alpha = 1, clip }: PaintOptions = {}): this {
+    const { scale, within } = this
+    const [left, top, right, bottom] = this.pixelBounds(grow(shape, 1 / scale))
     const surface: Surface = { shape, light: this.light }
-    const steps = colors.length - 1
+    const steps = blended(colors)
     for (let py = top; py < bottom; py++) {
       for (let px = left; px < right; px++) {
-        const wx = (px + 0.5 - this.originX) / this.scale
-        const wy = (py + 0.5 - this.originY) / this.scale
+        const wx = (px + 0.5 - this.originX) / scale
+        const wy = (py + 0.5 - this.originY) / scale
         const x = (wx * this.cos + wy * this.sin) * this.flip
         const y = -wx * this.sin + wy * this.cos
         const d = shape.d(x, y)
-        if (d > 0 || (clip && clip.d(x, y) > 0)) continue
-        const level = clamp(shade(x, y, d, surface)) * steps + BAYER[(py & 3) * 4 + (px & 3)] * dither
-        this.raster.blend(px, py, colors[clamp(Math.round(level), 0, steps)], alpha)
+        let cover = coverage(shape, x, y, d, scale)
+        if (cover > 0 && clip) cover *= coverage(clip, x, y, clip.d(x, y), scale)
+        if (cover > 0 && within) cover *= coverage(within, x, y, within.d(x, y), scale)
+        if (cover <= 0) continue
+        const strength = typeof alpha === 'number' ? alpha : clamp(alpha(x, y, d, surface))
+        this.raster.blend(px, py, steps[Math.round(clamp(shade(x, y, d, surface)) * STEPS)], cover * strength)
       }
     }
     return this
@@ -236,8 +221,25 @@ export class Painter {
   }
 }
 
-export function paintSprite(width: number, height: number, draw: (painter: Painter, raster: Raster) => void, placement?: Placement): Raster {
-  const raster = new Raster(width, height)
-  draw(new Painter(raster, placement), raster)
+let density = 1
+
+/** Pixels drawn per unit at the moment. */
+export const currentDensity = () => density
+
+/** Draws sprites with more pixels per unit, for sharp results on high-resolution screens. */
+export function atDensity<T>(value: number, draw: () => T): T {
+  const previous = density
+  density = value
+  try {
+    return draw()
+  } finally {
+    density = previous
+  }
+}
+
+export function paintSprite(width: number, height: number, draw: (painter: Painter) => void, placement: Placement = {}): Raster {
+  const { x = 0, y = 0, scale = 1 } = placement
+  const raster = new Raster(Math.round(width * density), Math.round(height * density))
+  draw(new Painter(raster, { ...placement, x: x * density, y: y * density, scale: scale * density }))
   return raster
 }

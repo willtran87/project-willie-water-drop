@@ -1,7 +1,10 @@
 import Phaser from 'phaser'
+import { FAR_LANE_TINT, ROAD_LIFT } from './Player'
 
 export class Obstacle extends Phaser.Physics.Arcade.Sprite {
   private animKey: string | null = null
+  private shadow: Phaser.GameObjects.Image
+  private floor = 0
 
   constructor(scene: Phaser.Scene, x: number, y: number, texture: string) {
     super(scene, x, y, texture)
@@ -17,15 +20,17 @@ export class Obstacle extends Phaser.Physics.Arcade.Sprite {
     this.setDepth(50)
     this.setActive(false)
     this.setVisible(false)
+    this.shadow = scene.add.image(0, 0, 'shadow').setVisible(false)
   }
 
-  spawn(x: number, y: number, texture: string, animKey?: string) {
+  /** `floor` is the height of the path, where the shadow falls. */
+  spawn(x: number, y: number, texture: string, animKey?: string, floor = y) {
     this.setTexture(texture)
     this.setPosition(x, y)
     this.setActive(true)
     this.setVisible(true)
-    this.setAlpha(1)
     this.setData('isBackground', false)
+    this.floor = floor
     this.animKey = animKey ?? null
     if (animKey) { this.play(animKey) }
 
@@ -43,15 +48,44 @@ export class Obstacle extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  moveLeft(speed: number) { this.x -= speed }
+  /** Day 5 only: puts the obstacle on the road behind the path, or on the path itself. */
+  setLane(isBackground: boolean) {
+    this.setData('isBackground', isBackground)
+    this.setDepth(isBackground ? 5 : 101)
+    if (!isBackground) return
+    this.setTint(FAR_LANE_TINT)
+    this.y -= ROAD_LIFT
+    this.floor -= ROAD_LIFT
+    // Only the picture moves up; the collision box stays level with the truck's
+    const body = this.body as Phaser.Physics.Arcade.Body
+    body.setOffset(body.offset.x, body.offset.y + ROAD_LIFT)
+  }
+
+  moveLeft(speed: number) {
+    this.x -= speed
+    // Things in the air cast a smaller, fainter shadow
+    const height = Phaser.Math.Clamp((this.floor - this.y) / 200, 0, 0.6)
+    this.shadow
+      .setPosition(this.x + this.width / 2, this.floor)
+      .setDisplaySize(this.width * 1.25 * (1 - height), 14 * (1 - height))
+      .setAlpha(1 - height)
+      .setDepth(this.depth - 1)
+      .setVisible(true)
+  }
 
   isOffScreen(): boolean { return this.x < -this.width }
 
   recycle() {
     this.setActive(false)
     this.setVisible(false)
-    this.setAlpha(1)
+    this.clearTint()
+    this.shadow.setVisible(false)
     this.setPosition(-100, -100)
     if (this.animKey) { this.anims.stop() }
+  }
+
+  destroy(fromScene?: boolean) {
+    this.shadow.destroy(fromScene)
+    super.destroy(fromScene)
   }
 }

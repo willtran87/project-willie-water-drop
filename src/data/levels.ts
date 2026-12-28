@@ -2,11 +2,11 @@ import type { LevelConfig } from '../types'
 
 // Day-specific defaults
 const DAY_DEFAULTS: Record<number, Partial<LevelConfig>> = {
-  1: { speedIncrement: 0.01, spawnRateMultiplier: 0.08, backgroundColor: '#EAF6FA', canDoubleJump: false, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-2', obstaclePattern: 'random' },
-  2: { speedIncrement: 0.01, spawnRateMultiplier: 0.08, backgroundColor: '#D9F1FA', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-1', obstaclePattern: 'random' },
-  3: { speedIncrement: 0.01, spawnRateMultiplier: 0.08, backgroundColor: '#FBE6B8', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-2', obstaclePattern: 'random' },
-  4: { speedIncrement: 0.008, spawnRateMultiplier: 0.015, backgroundColor: '#FCC886', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-1', obstaclePattern: 'grouped' },
-  5: { speedIncrement: 0.005, spawnRateMultiplier: 0.02, backgroundColor: '#E08A92', canDoubleJump: false, jumpVelocity: -800, playerType: 'jet-willie', canvasSize: [1200, 420], waterTower: 'water-tower-2', obstaclePattern: 'random' },
+  1: { speedIncrement: 0.01, spawnRateMultiplier: 0.08, backgroundColor: '#8CC1D6', canDoubleJump: false, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-2', obstaclePattern: 'random' },
+  2: { speedIncrement: 0.01, spawnRateMultiplier: 0.08, backgroundColor: '#4D9CC8', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-1', obstaclePattern: 'random' },
+  3: { speedIncrement: 0.01, spawnRateMultiplier: 0.08, backgroundColor: '#7EAFB5', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-2', obstaclePattern: 'random' },
+  4: { speedIncrement: 0.008, spawnRateMultiplier: 0.015, backgroundColor: '#5D5F95', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-1', obstaclePattern: 'grouped' },
+  5: { speedIncrement: 0.005, spawnRateMultiplier: 0.02, backgroundColor: '#1E2B4F', canDoubleJump: false, jumpVelocity: -800, playerType: 'jet-willie', canvasSize: [1200, 420], waterTower: 'water-tower-2', obstaclePattern: 'random' },
 }
 
 const OBSTACLE_TYPES = ['obsticle-1', 'obsticle-2', 'obsticle-3', 'obsticle-4', 'obsticle-5', 'obsticle-6', 'water-meter']

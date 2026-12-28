@@ -4,25 +4,27 @@ import { createSpriteImage, getSpriteImage, type SpriteImage } from '../art/canv
 let queue: Promise<unknown> = Promise.resolve()
 
 /** Draws sprites one at a time between frames, so a page full of them stays responsive. */
-function loadSpriteImage(name: string): Promise<SpriteImage | undefined> {
+function loadSpriteImage(name: string, density: number): Promise<SpriteImage | undefined> {
   const image = queue
     .then(() => new Promise(resolve => setTimeout(resolve, 0)))
-    .then(() => getSpriteImage(name) ?? createSpriteImage(name))
+    .then(() => getSpriteImage(name, density) ?? createSpriteImage(name, density))
   queue = image.catch(() => {})
   return image
 }
 
-export function useSpriteImage(name: string): SpriteImage | undefined {
-  const [loaded, setLoaded] = useState<{ name: string; image?: SpriteImage }>()
+/** `density` is how many pixels to draw per unit of size. */
+export function useSpriteImage(name: string, density = 2): SpriteImage | undefined {
+  const key = `${name}@${density}`
+  const [loaded, setLoaded] = useState<{ key: string; image?: SpriteImage }>()
 
   useEffect(() => {
-    if (getSpriteImage(name)) return
+    if (getSpriteImage(name, density)) return
     let current = true
-    loadSpriteImage(name).then(image => {
-      if (current) setLoaded({ name, image })
+    loadSpriteImage(name, density).then(image => {
+      if (current) setLoaded({ key, image })
     })
     return () => { current = false }
-  }, [name])
+  }, [name, density, key])
 
-  return getSpriteImage(name) ?? (loaded?.name === name ? loaded.image : undefined)
+  return getSpriteImage(name, density) ?? (loaded?.key === key ? loaded.image : undefined)
 }

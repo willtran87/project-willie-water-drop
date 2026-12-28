@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
-import { useParams, useNavigate } from 'react-router'
+import { Link, useParams, useNavigate } from 'react-router'
 import { PhaserGame } from '../components/game/PhaserGame'
 import { HudOverlay } from '../components/game/HudOverlay'
 import { TriviaModal } from '../components/game/TriviaModal'
@@ -130,37 +130,31 @@ export function GamePage() {
 
   if (!level) {
     return (
-      <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center">
-        <p>Level not found</p>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-5 bg-mist text-ink">
+        <p className="font-display text-2xl font-semibold">There is no level with that number.</p>
+        <Link to="/levels" className="button button-primary">See all levels</Link>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-slate-900 scanline-field flex flex-col">
-      <HudOverlay dayNumber={level.day} levelInDay={level.levelInDay} score={score} target={target} jumps={jumps} />
-      <div className="flex-1 flex items-center justify-center relative">
-        <PhaserGame className="w-full max-w-[1200px]" />
-        {showTrivia && triviaQuestion && (
-          <TriviaModal question={triviaQuestion} onAnswer={handleTriviaAnswer} />
-        )}
-        {isDead && (
-          <GameOverOverlay
-            score={score}
-            onRestart={handleRestart}
-            onExit={handleExitToLevels}
-          />
-        )}
+    <div className="flex min-h-screen flex-col justify-center bg-mist px-4 py-6 text-ink">
+      <div className="mx-auto w-full" style={{ maxWidth: level.canvasSize[0] }}>
+        <HudOverlay dayNumber={level.day} levelInDay={level.levelInDay} score={score} target={target} jumps={jumps} />
+        <PhaserGame className="w-full" />
+        <div className="mt-3 flex justify-between gap-4 text-ink/75">
+          <span>Press Space or tap the picture to jump</span>
+          <button onClick={handleExitToLevels} className="shrink-0 cursor-pointer font-medium transition-colors hover:text-ink">
+            &larr; Level Select
+          </button>
+        </div>
       </div>
-      <div className="flex justify-between px-6 py-3 bg-slate-950/70 border-t border-sky-400/10 text-sm text-white/50">
-        <span>Press SPACE or tap to jump</span>
-        <button
-          onClick={handleExitToLevels}
-          className="hover:text-white/80 transition-colors cursor-pointer"
-        >
-          &larr; Level Select
-        </button>
-      </div>
+      {showTrivia && triviaQuestion && (
+        <TriviaModal question={triviaQuestion} onAnswer={handleTriviaAnswer} />
+      )}
+      {isDead && (
+        <GameOverOverlay score={score} target={target} onRestart={handleRestart} onExit={handleExitToLevels} />
+      )}
     </div>
   )
 }

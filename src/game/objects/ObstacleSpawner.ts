@@ -1,6 +1,5 @@
 import Phaser from 'phaser'
 import { Obstacle } from './Obstacle'
-import { ROAD_LIFT } from './Player'
 import { toReferenceFrames } from '../timing'
 import type { LevelConfig } from '../../types'
 
@@ -57,11 +56,10 @@ export class ObstacleSpawner {
     const type = this.config.obstacleTypes[typeIndex]
     const animated = ANIMATED_OBSTACLES[type]
 
-    const width = this.scene.scale.width
-    const height = this.scene.scale.height
+    const [width, height] = this.config.canvasSize
     const distance = Phaser.Math.Between(600, 900)
 
-    // Obstacles spawn at canvas bottom (height), matching original
+    // Obstacles stand on the path, at the bottom of the play area
     let y = height
     if (type === 'water-meter') {
       // Original: height - enemyHeight where enemyHeight = [22, 104]
@@ -71,15 +69,11 @@ export class ObstacleSpawner {
       y -= 60
     }
 
-    obstacle.spawn(width + distance, y, type, animated?.animKey)
+    obstacle.spawn(width + distance, y, type, animated?.animKey, height)
 
     // Day 5: randomly assign obstacle to foreground or background lane
     if (this.config.playerType === 'jet-willie') {
-      const isBackground = Math.random() < 0.5
-      obstacle.setDepth(isBackground ? 5 : 101)
-      obstacle.setAlpha(isBackground ? 0.62 : 1)
-      if (isBackground) obstacle.y -= ROAD_LIFT
-      obstacle.setData('isBackground', isBackground)
+      obstacle.setLane(Math.random() < 0.5)
     }
   }
 
@@ -91,13 +85,12 @@ export class ObstacleSpawner {
     const heights2 = [0, 0, 50]
     const distances2 = [100, 600, 400]
 
-    const width = this.scene.scale.width
-    const height = this.scene.scale.height
+    const [width, height] = this.config.canvasSize
 
     // Spawn each meter before fetching the next: getInactive() returns the same
     // obstacle until it is activated.
-    this.getInactive().spawn(width + distances1[pattern], height - heights1[pattern], 'water-meter', 'floating-water-meter')
-    this.getInactive().spawn(width + distances2[pattern], height - heights2[pattern], 'water-meter', 'floating-water-meter')
+    this.getInactive().spawn(width + distances1[pattern], height - heights1[pattern], 'water-meter', 'floating-water-meter', height)
+    this.getInactive().spawn(width + distances2[pattern], height - heights2[pattern], 'water-meter', 'floating-water-meter', height)
   }
 
   private getInactive(): Obstacle {

@@ -1,298 +1,204 @@
-import { circle, custom, drop, ellipse, grow, intersect, line, polygon, rect, rotate, union, type Point, type Shape } from './shapes'
-import { flat, Painter, paintSprite, ramp, rounded, vertical, type Raster } from './raster'
-import { drawWillie, WILLIE_HEIGHT, WILLIE_WIDTH, type Pose } from './willie'
+import { circle, custom, drop, grow, intersect, line, polygon, rect, union, type Shape } from './shapes'
+import { currentDensity, flat, paintSprite, ramp, vertical, type Painter, type Raster } from './raster'
+import { drawWillie, WATER, type Pose } from './willie'
 
-export const DRIVE_FRAMES = 4
+export const DRIVE_FRAMES = 6
 
-const PAINT = ramp('#7f8b9b', '#a7b3c1', '#c9d3dd', '#e4eaf0', '#f5f8fb', '#ffffff')
-const METAL = ramp('#3c4452', '#5c6675', '#818c9b', '#a9b3bf', '#d2d9e0')
-const DARK = ramp('#14171f', '#232833', '#363d4b', '#4f5868')
-const TYRE = ramp('#0f1117', '#1d2028', '#2f343f', '#474e5b')
-const LIVERY = ramp('#12407f', '#1c5fae', '#2f86d6', '#5fb2ee')
-const AQUA = ramp('#4aa9dd', '#7ccdf0', '#b5e8fb')
-const GLASS = ramp('#255a72', '#3d8ba3', '#6fbfcd', '#a9e2e6', '#e2fafa')
-const RED = ramp('#8f1a24', '#c8303a')
-const AMBER = ramp('#b45a08', '#f09a1c', '#ffd25e', '#fff3c0')
-const SEAM = ramp('#8c98a8')
-const WHITE = ramp('#ffffff')
-const LAMP = ramp('#c9d8e6', '#fdf6d2', '#ffffff')
+const bodies = new Map<string, Raster>()
 
-/** Wheels turn by one lug spacing over a full loop, so the animation repeats cleanly. */
-function wheel(p: Painter, cx: number, cy: number, r: number, frame: number) {
-  const turn = ((frame / DRIVE_FRAMES) * Math.PI * 2) / 5
-  p.paint(circle(cx, cy, r), TYRE, rounded(r * 0.45))
-  for (let i = 0; i < 10; i++) {
-    const a = turn + (i / 10) * Math.PI * 2
-    p.paint(line(cx + Math.cos(a) * r * 0.86, cy + Math.sin(a) * r * 0.86, cx + Math.cos(a) * r, cy + Math.sin(a) * r, r * 0.05), TYRE, flat(0))
-  }
-  p.paint(circle(cx, cy, r * 0.62), DARK)
-  p.paint(circle(cx, cy, r * 0.55), METAL, rounded(r * 0.3))
-  for (let i = 0; i < 5; i++) {
-    const a = turn + (i / 5) * Math.PI * 2
-    p.paint(circle(cx + Math.cos(a) * r * 0.36, cy + Math.sin(a) * r * 0.36, r * 0.1), DARK)
-  }
-  p.paint(circle(cx, cy, r * 0.17), METAL, flat(1))
+/** Bodywork looks the same in every frame, so it is painted once and reused. */
+function reuse(key: string, render: () => Raster): Raster {
+  const sized = `${key}@${currentDensity()}`
+  const body = bodies.get(sized) ?? render()
+  bodies.set(sized, body)
+  return body
 }
 
-/** A curling wave band with a lighter crest, clipped to the bodywork. */
-function wave(p: Painter, panel: Shape, y: number, size: number, length: number) {
+/** The engine's shudder, in whole units so reused pictures stay sharp. */
+const shudder = (frame: number) => frame % 3 === 1 ? 1 : 0
+
+const PAINT = ramp('#cbd6db', '#eef2f3', '#ffffff')
+const TRIM = ramp('#9fb0b9', '#c3cfd5')
+const DARK = ramp('#2c3947', '#465462')
+const RIM = ramp('#aebbc3', '#dfe6e9')
+const BLUE = ramp('#2f6cc4', '#4b86e1')
+const PALE_BLUE = ramp('#a9cbf0')
+const GLASS = ramp('#7fa9b8', '#b9d6dc', '#dcebed')
+const LAMP = ramp('#fff3cf')
+const RED = ramp('#cf4640')
+const AMBER = ramp('#eda63c')
+const WHITE = ramp('#ffffff')
+
+/** Wheels turn by one spoke spacing over a full loop, so the animation repeats cleanly. */
+function wheel(p: Painter, cx: number, cy: number, r: number, frame: number) {
+  const turn = ((frame / DRIVE_FRAMES) * Math.PI * 2) / 5
+  p.paint(circle(cx, cy, r), DARK, flat(0))
+  p.paint(circle(cx, cy, r * 0.56), RIM, vertical(cy - r * 0.5, cy + r * 0.5, 1, 0))
+  for (let i = 0; i < 5; i++) {
+    const a = turn + (i / 5) * Math.PI * 2
+    p.paint(circle(cx + Math.cos(a) * r * 0.33, cy + Math.sin(a) * r * 0.33, r * 0.09), DARK, flat(1))
+  }
+}
+
+/** The livery: one blue swell along the bottom of the bodywork, with a paler one behind it. */
+function livery(p: Painter, panel: Shape, y: number, size: number, length: number) {
   const [left, , right, bottom] = panel.box
-  const band = (offset: number, phase: number) =>
-    custom([left, y - size * 2, right, bottom], (x, py) => y + offset + Math.sin(x / length + phase) * size - py)
-  p.paint(intersect(panel, band(0, 0)), AQUA, vertical(y - size, bottom, 1, 0))
-  p.paint(intersect(panel, band(size * 1.3, 1.1)), LIVERY, vertical(y, bottom, 0.95, 0.1))
+  const swell = (rise: number, phase: number) => intersect(panel, custom(
+    [left, y - size * 3, right, bottom],
+    (x, py) => y - rise + Math.sin((x - left) / length + phase) * size - py,
+  ))
+  p.paint(swell(size * 1.3, 0.9), PALE_BLUE)
+  p.paint(swell(0, 0), BLUE, vertical(y - size, bottom, 1, 0))
 }
 
 function emblem(p: Painter, x: number, y: number, r: number) {
-  const shape = drop(x, y, r, y - r * 2.1, 0, 0.3)
-  p.paint(grow(shape, r * 0.14), LIVERY)
-  p.paint(shape, LIVERY, (px, py, d, s) => 0.25 + rounded(r)(px, py, d, s) * 0.8)
-  p.paint(rotate(ellipse(x - r * 0.42, y - r * 0.25, r * 0.13, r * 0.36), 0.45, x - r * 0.42, y - r * 0.25), WHITE, flat(0), { alpha: 0.9 })
+  p.paint(drop(x, y, r, y - r * 1.95, 0, 0.45), WATER, (px, py) => 0.62 - ((px - x) / r) * 0.24 - ((py - y) / r) * 0.2)
 }
 
-function glass(p: Painter, shape: Shape) {
-  p.paint(grow(shape, 2.4), DARK)
-  const [left, top, right, bottom] = shape.box
-  p.paint(shape, GLASS, (x, y) => 0.72 - ((y - top) / (bottom - top)) * 0.5 + ((x - left) / (right - left)) * 0.18)
+function glass(p: Painter, pane: Shape) {
+  const [left, top, right, bottom] = pane.box
+  p.paint(pane, GLASS, (x, y) => 0.75 - ((y - top) / (bottom - top)) * 0.45 + ((x - left) / (right - left)) * 0.15)
 }
 
-function reflections(p: Painter, shape: Shape) {
-  const [left, top, right, bottom] = shape.box
-  const h = bottom - top
-  for (const [at, width] of [[0.28, 0.07], [0.42, 0.03]]) {
-    const x = left + (right - left) * at
-    p.paint(line(x + h * 0.3, top, x - h * 0.3, bottom, (right - left) * width), WHITE, flat(0), { alpha: 0.4, clip: shape })
-  }
-}
-
-function tape(p: Painter, left: number, right: number, y: number) {
-  p.paint(rect(left, y, right, y + 5), WHITE)
-  for (let x = left; x < right; x += 20) p.paint(rect(x, y, Math.min(x + 12, right), y + 5), RED, vertical(y, y + 5, 1, 0))
-}
-
-function panels(p: Painter, spacing: number, left: number, right: number, top: number, bottom: number) {
-  for (let x = left; x < right; x += spacing) {
-    p.paint(rect(x, top, x + 1.6, bottom), SEAM, flat(0), { alpha: 0.55 })
-    p.paint(rect(x + 1.6, top, x + 3.2, bottom), WHITE, flat(0), { alpha: 0.6 })
-    for (let y = top + 6; y < bottom; y += 14) p.paint(circle(x + 6, y, 1.1), SEAM, flat(0), { alpha: 0.7 })
-  }
-}
-
-/** Shared cab front: bonnet lights, bumper, mirror, door and stripe. */
-function cabDetails(p: Painter, cab: Shape, door: readonly [left: number, right: number, top: number], nose: number, mirrorX: number) {
-  const [doorLeft, doorRight, doorTop] = door
-  p.paint(rect(doorLeft, 176, nose, 183), LIVERY, flat(0.65), { clip: cab })
-  p.paint(rect(doorLeft, 186, nose - 30, 189), AQUA, flat(0.4), { clip: cab })
-  for (const x of [doorLeft, doorRight]) p.paint(rect(x, doorTop, x + 1.8, 205), SEAM, flat(0), { alpha: 0.9, clip: cab })
-  p.paint(rect(doorLeft + 6, 167, doorLeft + 20, 171.5, 2), DARK, vertical(167, 172, 1, 0))
-  p.paint(rect(nose - 14, 172, nose - 1, 188, 4), DARK, flat(0.4), { clip: cab })
-  p.paint(rect(nose - 11, 174, nose - 1, 185, 3), LAMP, vertical(174, 185, 1, 0.3), { clip: cab })
-  p.paint(rect(nose - 11, 189, nose - 2, 194, 1), AMBER, flat(0.4), { clip: cab })
-  p.paint(rect(nose - 24, 197, nose + 5, 209, 4), METAL, rounded(5))
-  p.paint(rect(mirrorX - 4, 143, mirrorX + 5, 163, 3), DARK, rounded(5))
+function reflection(p: Painter, pane: Shape) {
+  const [left, top, right, bottom] = pane.box
+  const x = left + (right - left) * 0.36
+  const lean = (bottom - top) * 0.3
+  p.paint(line(x + lean, top, x - lean, bottom, (right - left) * 0.08), WHITE, flat(0), { alpha: 0.22, clip: pane })
 }
 
 interface Truck {
-  /** Everything that bounces on the suspension; the same in every frame. */
+  /** Everything that moves with the suspension, painted once per size. */
   body(p: Painter): void
-  /** Drawn over the driver, who sits behind the glass. */
-  overGlass(p: Painter): void
   pane: Shape
   left: number
   right: number
   wheels: readonly [rear: number, front: number]
 }
 
+/** Door line, handle, lamp, bumper and mirror, shared by both big trucks. */
+function cabDetails(p: Painter, cab: Shape, door: readonly [left: number, right: number, top: number], nose: number, mirror: readonly [x: number, y: number]) {
+  const [left, right, top] = door
+  p.paint(rect(left, 184, nose + 2, 204), BLUE, vertical(184, 204, 1, 0), { clip: cab })
+  for (const x of [left, right]) p.paint(rect(x, top, x + 1.4, 204), TRIM, flat(0), { alpha: 0.8, clip: cab })
+  p.paint(rect(left + 8, 170, left + 21, 173, 1.5), DARK, flat(1))
+  p.paint(rect(nose - 9, 173, nose + 2, 183, 4), LAMP, flat(0), { clip: cab })
+  p.paint(rect(nose - 22, 198, nose + 5, 208, 4), TRIM, vertical(198, 208, 1, 0))
+  p.paint(rect(mirror[0], mirror[1], mirror[0] + 7, mirror[1] + 18, 3), DARK, flat(0.4))
+}
+
 /** The sewer-jetting truck. Drawn facing right in 400x250 units. */
 const JET_TRUCK: Truck = {
-  pane: polygon([[258, 128], [297, 128], [325, 162], [258, 162]], 1.5),
-  left: 34,
-  right: 388,
+  pane: polygon([[261, 131], [296, 131], [322, 160], [261, 160]], 3),
+  left: 26,
+  right: 386,
   wheels: [108, 350],
   body(p) {
-    const cargo = polygon([[40, 35], [300, 35], [300, 108], [241, 108], [241, 196], [40, 196]], 3)
-    const cab = polygon([[246, 121], [300, 121], [338, 163], [378, 170], [383, 178], [383, 203], [246, 203]], 4)
-    // Rear lift gate and hose reel
-    p.paint(rect(14, 142, 22, 214, 2), METAL, rounded(4))
-    p.paint(rect(14, 204, 40, 212, 2), METAL, rounded(4))
-    p.paint(circle(31, 178, 13), RED, rounded(4))
-    p.paint(circle(31, 178, 7), METAL, rounded(5))
-
-    p.paint(cargo, PAINT, vertical(30, 200, 0.95, 0.5))
-    panels(p, 43, 82, 240, 42, 150)
-    panels(p, 43, 254, 296, 42, 104)
-    wave(p, rect(40, 130, 244, 199), 164, 6, 17)
-    emblem(p, 142, 120, 24)
-    p.paint(rect(32, 26, 308, 37, 3), METAL, rounded(6))
-    p.paint(rect(35, 37, 42, 198, 2), METAL, rounded(4))
-    p.paint(rect(296, 37, 304, 110, 2), METAL, rounded(4))
-    tape(p, 43, 240, 190)
-    for (const x of [52, 168, 290]) p.paint(rect(x, 29, x + 10, 33, 1), AMBER, flat(0.7))
-
-    p.paint(cab, PAINT, (x, y, d, s) => rounded(16)(x, y, d, s) * 1.15)
-    cabDetails(p, cab, [252, 330, 122], 384, 322)
+    const cargo = polygon([[34, 36], [300, 36], [300, 108], [246, 108], [246, 200], [34, 200]], 6)
+    const cab = polygon([[250, 122], [299, 122], [337, 164], [376, 170], [381, 178], [381, 204], [250, 204]], 5)
+    p.paint(cargo, PAINT, vertical(30, 206, 0.95, 0.25))
+    p.paint(rect(28, 30, 306, 38, 3), PAINT, flat(1))
+    p.paint(rect(28, 38, 306, 41), TRIM, flat(0.6), { alpha: 0.7 })
+    for (const x of [104, 180]) p.paint(rect(x, 50, x + 1.4, 158), TRIM, flat(1), { alpha: 0.7 })
+    livery(p, intersect(cargo, rect(28, 120, 252, 206)), 176, 4.5, 24)
+    emblem(p, 142, 116, 21)
+    p.paint(cab, PAINT, vertical(116, 206, 1, 0.35))
+    cabDetails(p, cab, [254, 330, 122], 385, [320, 143])
+    p.paint(rect(28, 176, 34, 190, 2), RED)
     glass(p, this.pane)
-  },
-  overGlass(p) {
-    reflections(p, this.pane)
-    p.paint(rect(319, 143, 327, 163, 3), DARK, rounded(5))
   },
 }
 
 /** A step van with a sloping nose. Drawn facing right in 400x250 units. */
 const STEP_VAN: Truck = {
-  pane: polygon([[226, 112], [246, 112], [276, 150], [226, 150]], 2),
+  pane: polygon([[230, 116], [246, 116], [273, 148], [230, 148]], 3),
   left: 24,
   right: 376,
   wheels: [108, 326],
   body(p) {
-    const cargo = polygon([[28, 50], [196, 50], [216, 62], [216, 198], [28, 198]], 4)
-    const cab = polygon([[212, 62], [226, 74], [292, 148], [342, 152], [372, 164], [373, 203], [212, 203]], 4)
-    p.paint(cargo, PAINT, vertical(44, 204, 0.95, 0.5))
-    panels(p, 46, 66, 212, 66, 150)
-    wave(p, rect(24, 132, 216, 201), 166, 6, 17)
-    emblem(p, 120, 128, 22)
-    p.paint(rect(26, 44, 202, 52, 3), METAL, rounded(5))
-    tape(p, 30, 212, 192)
-    for (const x of [40, 180]) p.paint(rect(x, 46, x + 10, 50, 1), AMBER, flat(0.7))
-
-    p.paint(cab, PAINT, (x, y, d, s) => rounded(18)(x, y, d, s) * 1.15)
-    cabDetails(p, cab, [222, 282, 100], 374, 282)
+    const cargo = polygon([[30, 50], [198, 50], [220, 64], [220, 200], [30, 200]], 6)
+    const cab = polygon([[214, 62], [226, 74], [290, 150], [340, 155], [368, 166], [370, 204], [214, 204]], 5)
+    p.paint(cab, PAINT, vertical(60, 206, 1, 0.35))
+    p.paint(cargo, PAINT, vertical(44, 206, 0.95, 0.25))
+    for (const x of [86, 150]) p.paint(rect(x, 62, x + 1.4, 158), TRIM, flat(1), { alpha: 0.7 })
+    livery(p, intersect(cargo, rect(24, 120, 226, 206)), 176, 4.5, 24)
+    emblem(p, 118, 122, 19)
+    cabDetails(p, cab, [225, 284, 104], 374, [276, 134])
+    p.paint(rect(24, 176, 30, 190, 2), RED)
     glass(p, this.pane)
   },
-  overGlass(p) {
-    reflections(p, this.pane)
-    p.paint(rect(277, 136, 285, 156, 3), DARK, rounded(5))
-  },
 }
 
-interface TruckView {
-  truck: Truck
-  width: number
-  height: number
-  place: { x: number; y: number; scale?: number; flipX?: boolean }
-}
+type Placed = { x: number; y: number; scale?: number; flipX?: boolean }
 
-const VIEWS = {
-  jetWillie: { truck: JET_TRUCK, width: 400, height: 250, place: { x: 0, y: 0 } },
-  jetBig: { truck: JET_TRUCK, width: 400, height: 250, place: { x: 400, y: 2, flipX: true } },
-  jetSmall: { truck: JET_TRUCK, width: 200, height: 100, place: { x: 8, y: -11, scale: 0.465 } },
-  vanBig: { truck: STEP_VAN, width: 400, height: 250, place: { x: 400, y: 2, flipX: true } },
-  vanSmall: { truck: STEP_VAN, width: 200, height: 100, place: { x: 10, y: -15, scale: 0.475 } },
-} satisfies Record<string, TruckView>
-
-const bodies = new Map<TruckView, Raster>()
-
-function renderTruck(view: TruckView, frame: number, driver?: Raster): Raster {
-  const { truck, width, height, place } = view
-  const { wheels: [rear, front], left, right, pane } = truck
-  let body = bodies.get(view)
-  if (!body) {
-    body = paintSprite(width, height, p => truck.body(p), place)
-    bodies.set(view, body)
-  }
-  const bounce = frame % 2 ? Math.max(1, Math.round(2 * (place.scale ?? 1))) : 0
-  return paintSprite(width, height, (p, raster) => {
-    p.paint(rect(left, 197, right, 212), DARK, vertical(197, 212, 0.8, 0))
-    p.paint(circle(rear, 211, 25), DARK, flat(0.1), { clip: rect(left, 170, right, 212) })
-    raster.draw(body, 0, bounce)
-    if (driver) raster.draw(driver, 249, 107 + bounce, { ...pane, d: (x, y) => pane.d(x, y - bounce) })
-    truck.overGlass(new Painter(raster, { ...place, y: place.y + bounce }))
-    p.paint(circle(front, 211, 24), DARK, flat(0.2), { clip: rect(front - 30, 180, right, 212) })
-    // Side locker, fuel tank and marker light between the wheels
-    p.paint(rect(150, 200, 196, 218, 3), METAL, rounded(5))
-    p.paint(rect(200, 200, 238, 217, 8), METAL, rounded(9))
-    p.paint(rect(168, 206, 178, 209, 1), DARK)
-    p.paint(rect(48, 203, 68, 211, 2), AMBER, flat(0.55))
-    wheel(p, rear, 213, 19, frame)
-    wheel(p, front, 213, 19, frame)
-    raster.outline()
-    if (driver) raster.halo()
+function renderTruck(truck: Truck, frame: number, [width, height]: readonly [number, number], place: Placed, driver?: Pose): Raster {
+  const { pane, left, right, wheels } = truck
+  const key = `${left}-${width}-${place.flipX}`
+  const chassis = reuse(`chassis-${key}`, () => paintSprite(width, height, p => p.paint(rect(left, 196, right, 212, 3), DARK, flat(0.2)), place))
+  const body = reuse(`body-${key}`, () => paintSprite(width, height, p => truck.body(p), place))
+  const dy = shudder(frame) * currentDensity()
+  const bounce = shudder(frame) / (place.scale ?? 1)
+  return paintSprite(width, height, p => {
+    p.overlay(chassis)
+    p.overlay(body, dy)
+    if (driver) drawWillie(p.at(251, 109 + bounce, 0.8, { ...pane, d: (x, y) => pane.d(x, y - bounce) }), driver, (frame / DRIVE_FRAMES) * Math.PI * 2)
+    reflection(p.at(0, bounce), pane)
+    p.paint(rect(152, 200, 226, 216, 5), DARK, flat(0.8))
+    for (const x of wheels) {
+      p.paint(circle(x, 211, 24), DARK, flat(0), { clip: rect(left, 170, right + 4, 212) })
+      wheel(p, x, 213, 19, frame)
+    }
   }, place)
 }
 
-export const renderJetBig = (frame: number) => renderTruck(VIEWS.jetBig, frame)
-export const renderJetSmall = (frame: number) => renderTruck(VIEWS.jetSmall, frame)
-export const renderStepVanBig = (frame: number) => renderTruck(VIEWS.vanBig, frame)
-export const renderStepVanSmall = (frame: number) => renderTruck(VIEWS.vanSmall, frame)
+const BIG = [400, 250] as const
+const SMALL = [200, 100] as const
+
+export const renderJetBig = (frame: number) => renderTruck(JET_TRUCK, frame, BIG, { x: 400, y: 2, flipX: true })
+export const renderJetSmall = (frame: number) => renderTruck(JET_TRUCK, frame, SMALL, { x: 8, y: -11, scale: 0.465 })
+export const renderStepVanBig = (frame: number) => renderTruck(STEP_VAN, frame, BIG, { x: 400, y: 2, flipX: true })
+export const renderStepVanSmall = (frame: number) => renderTruck(STEP_VAN, frame, SMALL, { x: 10, y: -15, scale: 0.475 })
 
 /** Willie at the wheel of the jet truck, with the same expressions as on foot. */
-export function renderJetWillie(pose: Pose, frame = 0): Raster {
-  const driver = paintSprite(WILLIE_WIDTH, WILLIE_HEIGHT, (p, raster) => {
-    drawWillie(p, raster, pose, (frame / DRIVE_FRAMES) * Math.PI * 2)
-  }, { scale: 0.82 })
-  return renderTruck(VIEWS.jetWillie, frame, driver)
+export const renderJetWillie = (pose: Pose, frame = 0) => renderTruck(JET_TRUCK, frame, BIG, { x: 0, y: 0 }, pose)
+
+function smallVehicle(key: string, [width, height]: readonly [number, number], frame: number, wheels: readonly number[], right: number, body: (p: Painter) => void): Raster {
+  const shell = reuse(key, () => paintSprite(width, height, body))
+  return paintSprite(width, height, p => {
+    p.paint(rect(5, 62, right, 70, 2), DARK, flat(0.2))
+    p.overlay(shell)
+    for (const x of wheels) {
+      p.paint(circle(x, 67, 10.6), DARK, flat(0), { clip: rect(0, 50, right, 68) })
+      wheel(p, x, 67.5, 8.5, frame)
+    }
+  })
 }
 
 /** Meter reader's van with a ladder on the roof. Drawn facing right, 125x80. */
-export function renderMeterVan(frame: number): Raster {
-  return paintSprite(125, 80, (p, raster) => {
-    const b = (y: number) => y + (frame % 2)
-    const shell = polygon([[8, b(27)], [82, b(27)], [101, b(46)], [115, b(50)], [118, b(56)], [118, 68], [8, 68]], 2)
-    p.paint(rect(6, 62, 119, 71), DARK, vertical(62, 71, 0.7, 0))
-    p.paint(shell, PAINT, (x, y, d, s) => rounded(9)(x, y, d, s) * 1.12)
-    wave(p, intersect(shell, rect(8, 24, 66, 68)), b(57), 1.8, 6)
-    p.paint(rect(66, b(57), 118, b(59.5)), LIVERY, flat(0.65), { clip: shell })
-    emblem(p, 31, b(47), 6)
-    for (const x of [44, 66, 94]) p.paint(rect(x, b(29), x + 0.9, 67), SEAM, flat(0), { clip: shell })
-    p.paint(rect(60, b(49), 64, b(50.5)), DARK)
-    p.paint(rect(69, b(49), 73, b(50.5)), DARK)
-    const pane = polygon([[70, b(31)], [80, b(31)], [92, b(44)], [70, b(44)]], 0.8)
-    glass(p, grow(pane, -0.5))
-    reflections(p, pane)
-    p.paint(rect(91, b(40), 94, b(47), 1), DARK, rounded(2))
-    p.paint(rect(113, b(53), 119, b(58), 1.5), LAMP, flat(0.8))
-    p.paint(rect(6, b(45), 9, b(55), 1), RED, flat(1))
-    p.paint(rect(108, 65, 121, 70, 2), METAL, rounded(3))
-    // Ladder on the roof rack
-    for (const x of [18, 48, 78]) p.paint(rect(x, b(20), x + 2, b(27)), METAL, flat(0.3))
-    p.paint(union(rect(7, b(16), 98, b(18), 0.8), rect(7, b(21), 98, b(23), 0.8)), AMBER, vertical(b(16), b(23), 0.7, 0.2))
-    for (let x = 12; x < 96; x += 8) p.paint(rect(x, b(17), x + 1.5, b(22)), AMBER, flat(0.35))
-    for (const x of [29, 99]) {
-      p.paint(circle(x, 67, 10.5), DARK, flat(0), { clip: rect(0, 50, 125, 69) })
-      wheel(p, x, 67.5, 8.5, frame)
-    }
-    raster.outline()
-  })
-}
+export const renderMeterVan = (frame: number): Raster => smallVehicle('meter-van', [125, 80], frame, [29, 98], 119, body => {
+  const shell = polygon([[9, 28], [80, 28], [99, 47], [113, 51], [116, 57], [116, 66], [9, 66]], 3)
+  body.paint(union(rect(12, 20, 84, 21.6), rect(18, 20, 19.6, 27), rect(74, 20, 75.6, 27)), DARK, flat(0.8))
+  body.paint(shell, PAINT, vertical(25, 69, 1, 0.3))
+  livery(body, intersect(shell, rect(6, 44, 120, 70)), 61, 1.4, 10)
+  emblem(body, 33, 48, 5.6)
+  body.paint(rect(64, 30, 64.9, 66), TRIM, flat(0), { alpha: 0.8 })
+  const pane = polygon([[70, 32], [79, 32], [90, 44], [70, 44]], 1.4)
+  glass(body, pane)
+  reflection(body, pane)
+  body.paint(rect(112, 53, 119, 57.5, 2), LAMP, flat(0), { clip: grow(shell, 0.2) })
+})
 
 /** Utility pickup with a beacon that flashes. Drawn facing right, 150x80. */
-export function renderUtilityTruck(frame: number): Raster {
-  return paintSprite(150, 80, (p, raster) => {
-    const b = (y: number) => y + (frame % 2)
-    const outline: Point[] = [[7, b(42)], [70, b(42)], [72, b(28)], [91, b(28)], [105, b(43)], [136, b(46)], [140, b(52)], [140, 67], [7, 67]]
-    const shell = polygon(outline, 2)
-    p.paint(rect(5, 61, 142, 71), DARK, vertical(61, 71, 0.7, 0))
-    p.paint(shell, PAINT, (x, y, d, s) => rounded(8)(x, y, d, s) * 1.12)
-    // Tool lockers along the bed, with traffic cones on top
-    for (const x of [8, 29, 50]) {
-      const locker = rect(x, b(40), x + 19, b(56), 1.5)
-      p.paint(locker, METAL, (px, py, d, s) => 0.25 + rounded(5)(px, py, d, s) * 0.8)
-      p.paint(rect(x + 7, b(47), x + 12, b(48.5)), DARK)
-    }
-    for (const x of [18, 27]) {
-      p.paint(polygon([[x - 4, b(39)], [x + 4, b(39)], [x + 1, b(28)], [x - 1, b(28)]]), AMBER, flat(0.3))
-      p.paint(rect(x - 2.6, b(32), x + 2.6, b(34.5)), WHITE, flat(0), { clip: polygon([[x - 4, b(39)], [x + 4, b(39)], [x + 1, b(28)], [x - 1, b(28)]]) })
-    }
-    p.paint(rect(5, b(57.5), 140, b(60.5)), LIVERY, flat(0.65), { clip: shell })
-    p.paint(rect(5, b(62), 110, b(63.5)), AQUA, flat(0.4), { clip: shell })
-    for (const x of [71, 104]) p.paint(rect(x, b(32), x + 0.9, 66), SEAM, flat(0), { clip: shell })
-    p.paint(rect(75, b(50), 79, b(51.5)), DARK)
-    const pane = polygon([[76, b(32)], [89, b(32)], [100, b(43)], [76, b(43)]], 0.8)
-    glass(p, grow(pane, -0.5))
-    reflections(p, pane)
-    p.paint(rect(100, b(39), 103, b(46), 1), DARK, rounded(2))
-    p.paint(rect(134, b(49), 142, b(55), 1.5), LAMP, flat(0.8))
-    p.paint(rect(5, b(47), 8, b(55), 1), RED, flat(1))
-    p.paint(rect(130, 64, 144, 70, 2), METAL, rounded(3))
-    const lampOn = frame < DRIVE_FRAMES / 2
-    p.paint(rect(78, b(22), 87, b(27), 2), AMBER, lampOn ? flat(1) : rounded(4))
-    p.paint(rect(76, b(26), 89, b(28)), DARK)
-    for (const x of [36, 119]) {
-      p.paint(circle(x, 67, 10.5), DARK, flat(0), { clip: rect(0, 50, 150, 69) })
-      wheel(p, x, 67.5, 8.5, frame)
-    }
-    raster.outline()
-  })
-}
-
+export const renderUtilityTruck = (frame: number): Raster => smallVehicle(`utility-truck-${frame < DRIVE_FRAMES / 2}`, [150, 80], frame, [36, 119], 142, body => {
+  const shell = polygon([[8, 43], [70, 43], [72, 29], [90, 29], [104, 44], [134, 47], [138, 53], [138, 66], [8, 66]], 3)
+  body.paint(rect(10, 35, 68, 46, 2), TRIM, vertical(35, 46, 1, 0.3))
+  for (const x of [29, 48]) body.paint(rect(x, 36, x + 1, 43), DARK, flat(1), { alpha: 0.5 })
+  body.paint(rect(78, 22.5, 86, 28, 2), AMBER, flat(0), { alpha: frame < DRIVE_FRAMES / 2 ? 1 : 0.6 })
+  body.paint(shell, PAINT, vertical(26, 69, 1, 0.3))
+  livery(body, intersect(shell, rect(5, 50, 142, 70)), 61.5, 1.2, 11)
+  body.paint(rect(71.5, 33, 72.4, 66), TRIM, flat(0), { alpha: 0.8 })
+  const pane = polygon([[77, 33], [88, 33], [98, 43.5], [77, 43.5]], 1.4)
+  glass(body, pane)
+  reflection(body, pane)
+  body.paint(rect(133, 50, 142, 54.5, 2), LAMP, flat(0), { clip: grow(shell, 0.2) })
+})

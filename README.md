@@ -44,23 +44,24 @@ npm test
 src/
   art/                     # Every sprite is drawn by code when the game loads
     shapes.ts              # Geometry: circles, polygons, curves and how they combine
-    raster.ts              # Lighting, colour ramps, dithering and outlines
+    raster.ts              # Smooth-edged painting, lighting and colour ramps
+    palette.ts             # The muted inks each day's landscape is printed in
     noise.ts               # Seeded randomness
     willie.ts              # Willie's poses and run cycle
     vehicles.ts            # Jet truck, vans and pickup
     obstacles.ts           # Hydrants, water meters, root ball, traffic cone
     scenery.ts             # Trees, clouds, water towers, street furniture
     backdrop.ts            # Sky, hills, town, road and ground for each day
-    lettering.ts           # "GAME OVER" title
     sprites.ts             # List of sprites by name
     canvas.ts              # Turns sprites into images for Phaser and React
   game/
-    textures.ts            # Registers generated sprites with Phaser
+    textures.ts            # Registers a level's sprites and animations with Phaser
+    layout.ts              # Picture size, and sharper drawing on high-resolution screens
     config.ts              # Phaser game configuration
     events.ts              # React <-> Phaser event bridge
     timing.ts              # Refresh-rate independent movement
     scenes/
-      PreloadScene.ts      # Sprite drawing, audio loading and animation setup
+      PreloadScene.ts      # Audio loading, sprite drawing and progress bar
       PlayScene.ts         # Main gameplay loop
     objects/
       Player.ts            # Willie / Jet-Willie sprite and physics
@@ -76,14 +77,15 @@ src/
       Header.tsx           # Navigation bar
       PageLayout.tsx       # Page wrapper
     ui/
-      LevelCard.tsx        # Level selection card
+      LevelCard.tsx        # One level on the day's water main
       Sprite.tsx           # Generated sprite as an image
-      Backdrop.tsx         # A day's scenery for menu pages
+      Scene.tsx            # A day's landscape for menu pages
   pages/
     HomePage.tsx           # Landing page
-    LevelSelectPage.tsx    # Day tabs + level grid
+    LevelSelectPage.tsx    # Day tabs + levels
     GamePage.tsx           # Game + HUD + modals
   data/
+    days.ts                # Title, story and tips for each day
     levels.ts              # 30 level configurations
     trivia.ts              # Trivia questions per level
   hooks/
@@ -138,7 +140,7 @@ The game uses a hybrid React + Phaser architecture:
 
 ### Canvas Sizing
 
-Days 1-4 use a 1000x340 canvas. Day 5 uses 1200x420 for the larger Jet-Willie sprite. The canvas size is set at game creation time based on the pending level, and resized at runtime when switching between days.
+Levels are laid out in game units: a 1000x340 play area on Days 1-4, and 1200x420 on Day 5 for the larger Jet-Willie sprite. The picture is 60 units taller than the play area, to show the ground in front of Willie. On high-resolution screens the canvas holds two pixels per unit and the camera scales everything up, so the art stays sharp while positions, speeds and hitboxes stay the same.
 
 ## License
 
