@@ -1,41 +1,20 @@
 import { Link } from 'react-router'
 import { PageLayout } from '../components/layout/PageLayout'
-
-const asset = (path: string) => `${import.meta.env.BASE_URL}${path}`
+import { Backdrop, Ground } from '../components/ui/Backdrop'
+import { Sprite } from '../components/ui/Sprite'
 
 function HeroScene() {
   return (
     <div className="absolute inset-0 overflow-hidden bg-[#dfeaf4]">
-      <img
-        src={asset('assets/environment/cloud.png')}
-        alt=""
-        className="pixel-art absolute left-[18%] top-24 w-[92px] opacity-80"
-      />
-      <img
-        src={asset('assets/environment/cloud.png')}
-        alt=""
-        className="pixel-art absolute right-[16%] top-20 w-[118px] opacity-85"
-      />
-      <img
-        src={asset('assets/environment/water-tower-2.png')}
-        alt=""
-        className="pixel-art absolute bottom-0 right-[-54px] z-10 w-[260px] opacity-80 sm:right-[2%] sm:w-[300px] sm:opacity-85 lg:w-[340px]"
-      />
-      <img
-        src={asset('assets/sprites/willie-cool.png')}
-        alt=""
-        className="pixel-art absolute bottom-0 right-[35%] z-50 hidden w-[72px] sm:block lg:w-[82px]"
-      />
-      <img
-        src={asset('assets/sprites/willie-cool.png')}
-        alt=""
-        className="pixel-art absolute bottom-0 right-[39%] z-50 w-[58px] sm:hidden"
-      />
-      <img
-        src={asset('assets/environment/ground.png')}
-        alt=""
-        className="pixel-art absolute inset-x-0 bottom-0 z-40 h-[26px] w-full object-cover"
-      />
+      <Backdrop day={2} scale={2}>
+        <Sprite name="water-tower-2" className="absolute bottom-[90px] right-[-54px] max-w-none sm:right-[4%]" />
+      </Backdrop>
+      <Sprite name="cloud-1" scale={2} className="absolute left-[45%] top-12" />
+      <Sprite name="cloud-2" className="absolute right-[26%] top-36 hidden sm:block" />
+      <Sprite name="tree-pine" className="absolute bottom-[44px] right-[25%] z-20 hidden max-w-none sm:block" />
+      <Ground scale={2} className="z-40" />
+      <Sprite name="obsticle-4" scale={2} className="absolute bottom-1 right-[8%] z-50 max-w-none" />
+      <Sprite name="willie-cool" scale={2} className="absolute bottom-1 right-[34%] z-50 max-w-none" />
     </div>
   )
 }
@@ -116,41 +95,17 @@ export function HomePage() {
         </div>
 
         <div className="pixel-panel rounded-lg p-5">
-          <div className="relative min-h-[210px] overflow-hidden rounded-md bg-[#e8edf0]">
-            <img
-              src={asset('assets/environment/water-tower-1.png')}
-              alt=""
-              className="pixel-art absolute bottom-2 right-8 z-10 w-[140px] opacity-90"
-            />
-            <img
-              src={asset('assets/environment/water-fountain.png')}
-              alt=""
-              className="pixel-art absolute bottom-2 right-52 z-20 w-[58px] opacity-90"
-            />
-            <img
-              src={asset('assets/environment/signpost.png')}
-              alt=""
-              className="pixel-art absolute bottom-0 right-36 z-30 w-[38px]"
-            />
-            <img
-              src={asset('assets/sprites/willie-professor.png')}
-              alt=""
-              className="pixel-art absolute bottom-2 left-8 z-30 w-[64px]"
-            />
-            <div
-              aria-hidden="true"
-              className="pixel-art absolute bottom-0 left-28 z-30 h-[58px] w-[58px] bg-no-repeat"
-              style={{
-                backgroundImage: `url(${asset('assets/sprites/water-meter.png')})`,
-                backgroundPosition: '0 0',
-                backgroundSize: '400% 100%',
-              }}
-            />
-            <img
-              src={asset('assets/environment/ground.png')}
-              alt=""
-              className="pixel-art absolute inset-x-0 bottom-0 z-20 h-[26px] w-full object-cover"
-            />
+          <div className="relative min-h-[250px] overflow-hidden rounded-md bg-[#e8edf0]">
+            <Backdrop day={1}>
+              <Sprite name="water-tower-1" scale={0.5} className="absolute bottom-11 right-6" />
+            </Backdrop>
+            <Sprite name="cloud-3" className="absolute left-[30%] top-4" />
+            <Sprite name="water-fountain" className="absolute bottom-6 right-[42%] z-10" />
+            <Sprite name="signpost" className="absolute bottom-6 right-[30%] z-10" />
+            <Ground className="z-20" />
+            <Sprite name="willie-professor" className="absolute bottom-0.5 left-8 z-30" />
+            <Sprite name="obsticle-1" className="absolute bottom-0.5 left-32 z-30" />
+            <Sprite name="water-meter" className="absolute bottom-20 left-44 z-30" />
           </div>
         </div>
       </section>

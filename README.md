@@ -42,12 +42,25 @@ npm test
 
 ```
 src/
+  art/                     # Every sprite is drawn by code when the game loads
+    shapes.ts              # Geometry: circles, polygons, curves and how they combine
+    raster.ts              # Lighting, colour ramps, dithering and outlines
+    noise.ts               # Seeded randomness
+    willie.ts              # Willie's poses and run cycle
+    vehicles.ts            # Jet truck, vans and pickup
+    obstacles.ts           # Hydrants, water meters, root ball, traffic cone
+    scenery.ts             # Trees, clouds, water towers, street furniture
+    backdrop.ts            # Sky, hills, town, road and ground for each day
+    lettering.ts           # "GAME OVER" title
+    sprites.ts             # List of sprites by name
+    canvas.ts              # Turns sprites into images for Phaser and React
   game/
+    textures.ts            # Registers generated sprites with Phaser
     config.ts              # Phaser game configuration
     events.ts              # React <-> Phaser event bridge
     timing.ts              # Refresh-rate independent movement
     scenes/
-      PreloadScene.ts      # Asset loading and animation setup
+      PreloadScene.ts      # Sprite drawing, audio loading and animation setup
       PlayScene.ts         # Main gameplay loop
     objects/
       Player.ts            # Willie / Jet-Willie sprite and physics
@@ -64,6 +77,8 @@ src/
       PageLayout.tsx       # Page wrapper
     ui/
       LevelCard.tsx        # Level selection card
+      Sprite.tsx           # Generated sprite as an image
+      Backdrop.tsx         # A day's scenery for menu pages
   pages/
     HomePage.tsx           # Landing page
     LevelSelectPage.tsx    # Day tabs + level grid
@@ -74,6 +89,7 @@ src/
   hooks/
     useGameProgress.ts     # localStorage persistence
     useScores.ts           # Session scoring state
+    useSpriteImage.ts      # Loads generated sprites for the menus
   types/
     index.ts               # TypeScript interfaces
 public/

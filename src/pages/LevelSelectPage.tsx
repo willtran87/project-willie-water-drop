@@ -1,11 +1,12 @@
 import { useSearchParams } from 'react-router'
 import { PageLayout } from '../components/layout/PageLayout'
+import { Backdrop, Ground } from '../components/ui/Backdrop'
 import { LevelCard } from '../components/ui/LevelCard'
+import { Sprite } from '../components/ui/Sprite'
 import { useGameProgress } from '../hooks/useGameProgress'
 import { getLevelsByDay } from '../data/levels'
 
 const DAYS = [1, 2, 3, 4, 5]
-const asset = (path: string) => `${import.meta.env.BASE_URL}${path}`
 
 const DAY_INFO: Record<number, { title: string; flavor: string; mechanics: string[]; tip: string; color: string }> = {
   1: {
@@ -66,74 +67,32 @@ const DAY_INFO: Record<number, { title: string; flavor: string; mechanics: strin
   },
 }
 
+// What Willie is up against on each day
+const DAY_OBSTACLE: Record<number, string> = {
+  1: 'obsticle-1', 2: 'obsticle-5', 3: 'obsticle-6', 4: 'water-meter', 5: 'obsticle-4',
+}
+
 function DayPreview({ day }: { day: number }) {
   const isJetDay = day === 5
-  const waterTower = day % 2 === 0 ? 'assets/environment/water-tower-1.png' : 'assets/environment/water-tower-2.png'
 
   return (
-    <div className="relative min-h-[180px] overflow-hidden rounded-lg bg-[#e6edf2]">
-      <img
-        src={asset('assets/environment/cloud.png')}
-        alt=""
-        className="pixel-art absolute left-[14%] top-8 w-[92px] opacity-75"
+    <div className="relative min-h-[250px] overflow-hidden rounded-lg bg-[#e6edf2]">
+      <Backdrop day={day}>
+        <Sprite name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} scale={0.5} className="absolute bottom-11 right-2" />
+      </Backdrop>
+      <Sprite name="cloud-1" className="absolute left-[34%] top-4 opacity-90" />
+      {!isJetDay && <Sprite name={day === 3 ? 'tree-pine' : 'tree-oak'} className="absolute bottom-5 left-[36%] z-10" />}
+      {day === 1 && <Sprite name="signpost" className="absolute bottom-6 right-[30%] z-10" />}
+      {day === 2 && <Sprite name="water-fountain" className="absolute bottom-6 right-[30%] z-10" />}
+      <Ground className="z-20" />
+      <Sprite
+        name={isJetDay ? 'jet-willie-idle' : 'willie-idle'}
+        scale={isJetDay ? 0.6 : 1}
+        className="absolute bottom-0.5 left-6 z-30"
       />
-      <img
-        src={asset(waterTower)}
-        alt=""
-        className="pixel-art absolute bottom-0 right-[-10px] z-10 w-[168px] opacity-80"
-      />
-      <img
-        src={asset('assets/environment/tree.png')}
-        alt=""
-        className="pixel-art absolute bottom-2 left-4 z-20 w-[66px]"
-      />
-      {day === 1 && (
-        <img
-          src={asset('assets/environment/signpost.png')}
-          alt=""
-          className="pixel-art absolute bottom-0 right-[18%] z-30 w-[38px]"
-        />
-      )}
-      <img
-        src={asset(isJetDay ? 'assets/sprites/jet-willie-idle.png' : 'assets/sprites/willie-idle.png')}
-        alt=""
-        className={`pixel-art absolute z-30 ${isJetDay ? 'bottom-0 left-12 w-[180px]' : 'bottom-2 left-16 w-[58px]'}`}
-      />
-      {day === 4 ? (
-        <div
-          aria-hidden="true"
-          className="pixel-art absolute bottom-0 right-8 z-30 h-[68px] w-[68px] bg-no-repeat"
-          style={{
-            backgroundImage: `url(${asset('assets/sprites/water-meter.png')})`,
-            backgroundPosition: '0 0',
-            backgroundSize: '400% 100%',
-          }}
-        />
-      ) : (
-        <img
-          src={asset('assets/sprites/hydrant_big_2.png')}
-          alt=""
-          className={`pixel-art absolute bottom-2 z-30 ${isJetDay ? 'right-[34%] w-[70px]' : 'right-[30%] w-[86px]'}`}
-        />
-      )}
-      {day === 2 && (
-        <img
-          src={asset('assets/environment/water-fountain.png')}
-          alt=""
-          className="pixel-art absolute bottom-2 right-[18%] z-20 w-[58px] opacity-85"
-        />
-      )}
-      {day === 5 && (
-        <img
-          src={asset('assets/environment/traffic-cone.png')}
-          alt=""
-          className="pixel-art absolute bottom-0 right-[12%] z-40 w-[28px]"
-        />
-      )}
-      <img
-        src={asset('assets/environment/ground.png')}
-        alt=""
-        className="pixel-art absolute inset-x-0 bottom-0 z-20 h-[26px] w-full object-cover"
+      <Sprite
+        name={DAY_OBSTACLE[day]}
+        className={`absolute right-[8%] z-30 ${day === 4 ? 'bottom-12' : 'bottom-0.5'}`}
       />
     </div>
   )

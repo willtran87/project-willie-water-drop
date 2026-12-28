@@ -1,12 +1,11 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { TriviaQuestion } from '../../types'
+import { Sprite } from '../ui/Sprite'
 
 interface TriviaModalProps {
   question: TriviaQuestion
   onAnswer: (correct: boolean) => void
 }
-
-const asset = (path: string) => `${import.meta.env.BASE_URL}${path}`
 
 export function TriviaModal({ question, onAnswer }: TriviaModalProps) {
   const [timeLeft, setTimeLeft] = useState(question.timeLimit)
@@ -67,11 +66,7 @@ export function TriviaModal({ question, onAnswer }: TriviaModalProps) {
           }`}>
             {timeLeft}
           </div>
-          <img
-            src={asset('assets/sprites/willie-professor.png')}
-            alt=""
-            className="pixel-art h-24 w-auto"
-          />
+          <Sprite name="willie-professor" />
         </div>
 
         <div>

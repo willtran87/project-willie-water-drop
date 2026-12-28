@@ -1,6 +1,5 @@
 import { Link, useLocation } from 'react-router'
-
-const asset = (path: string) => `${import.meta.env.BASE_URL}${path}`
+import { Sprite } from '../ui/Sprite'
 
 export function Header() {
   const location = useLocation()
@@ -15,12 +14,8 @@ export function Header() {
   return (
     <header className="flex justify-between items-center px-5 sm:px-8 py-4 bg-slate-950/70 border-b border-sky-400/10">
       <Link to="/" className="flex items-center gap-3">
-        <div className="w-10 h-10 bg-sky-400 rounded-lg flex items-center justify-center">
-          <img
-            src={asset('assets/sprites/water-medallion.png')}
-            alt=""
-            className="pixel-art w-8 h-8"
-          />
+        <div className="flex h-11 w-11 items-center justify-center">
+          <Sprite name="water-medallion" />
         </div>
         <span className="font-bold text-base sm:text-lg tracking-wide text-white">
           WILLIE WATER DROP

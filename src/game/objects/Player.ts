@@ -2,6 +2,11 @@ import Phaser from 'phaser'
 
 type PlayerType = 'willie' | 'jet-willie'
 
+// The truck's picture extends this far below its collision box
+const TRUCK_OVERHANG = 32
+// Day 5's background lane is drawn higher up, on the road
+export const ROAD_LIFT = 24
+
 export class Player extends Phaser.Physics.Arcade.Sprite {
   private jumpSound: Phaser.Sound.BaseSound
   private jumpCount = 0
@@ -11,6 +16,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private maxAirJumps = 1
   private currentType: PlayerType = 'willie'
   private inBackground = false
+  private isRunning = false
+  private lift = 0
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'willie-idle')
@@ -34,6 +41,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.jumpVelocity = options.jumpVelocity
     this.currentType = options.playerType
     this.inBackground = false
+    this.lift = 0
     this.setVisible(true)
 
     if (options.playerType === 'jet-willie') {
@@ -42,7 +50,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.setDepth(100)
       const body = this.body as Phaser.Physics.Arcade.Body
       body.setSize(350, 200)
-      body.setOffset(0, 0)
+      body.setOffset(0, TRUCK_OVERHANG)
     } else {
       this.setTexture('willie-idle')
       this.setOrigin(0, 1)
@@ -84,7 +92,33 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   isInBackground(): boolean { return this.inBackground }
 
+  preUpdate(time: number, delta: number) {
+    super.preUpdate(time, delta)
+    if (!this.isRunning) return
+    if (this.currentType === 'jet-willie') {
+      this.easeToLane()
+      return
+    }
+    if ((this.body as Phaser.Physics.Arcade.Body).onFloor()) {
+      this.play('willie-run', true)
+    } else {
+      this.anims.stop()
+      this.setTexture('willie-jump')
+    }
+  }
+
+  /** Moves the picture between the pavement and the road, leaving the collision box where it is. */
+  private easeToLane() {
+    const remaining = (this.inBackground ? ROAD_LIFT : 0) - this.lift
+    if (remaining === 0) return
+    const change = Phaser.Math.Clamp(remaining, -2, 2)
+    this.lift += change
+    this.y -= change
+    this.body?.setOffset(0, TRUCK_OVERHANG + this.lift)
+  }
+
   startRunning() {
+    this.isRunning = true
     if (this.currentType === 'jet-willie') {
       this.play('willie-jet')
     } else {
@@ -92,8 +126,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  hurt() {
+  private stopRunning() {
+    this.isRunning = false
     this.anims.stop()
+  }
+
+  hurt() {
+    this.stopRunning()
     if (this.currentType === 'jet-willie') {
       this.setTexture('jet-willie-hurt')
     } else {
@@ -102,7 +141,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   reachObjective() {
-    this.anims.stop()
+    this.stopRunning()
     if (this.currentType === 'jet-willie') {
       this.setTexture('jet-willie-professor')
     } else {
@@ -111,7 +150,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   celebrate() {
-    this.anims.stop()
+    this.stopRunning()
     if (this.currentType === 'jet-willie') {
       this.setTexture('jet-willie-cool')
     } else {
@@ -120,7 +159,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   sob() {
-    this.anims.stop()
+    this.stopRunning()
     if (this.currentType === 'jet-willie') {
       this.setTexture('jet-willie-hurt')
     } else {

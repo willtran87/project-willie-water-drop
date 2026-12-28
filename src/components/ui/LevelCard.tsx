@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import type { LevelConfig, LevelProgress } from '../../types'
+import { Sprite } from './Sprite'
 
 interface LevelCardProps {
   level: LevelConfig
@@ -12,21 +13,14 @@ const LEVEL_NAMES: Record<number, string> = {
   4: 'Rapids', 5: 'Waterfall', 6: 'Free Flow',
 }
 
-const asset = (path: string) => `${import.meta.env.BASE_URL}${path}`
-
 function LevelIcon({ level, muted = false }: { level: LevelConfig; muted?: boolean }) {
-  const icon = level.isBonus
-    ? 'assets/sprites/water-medallion.png'
-    : level.playerType === 'jet-willie'
-      ? 'assets/sprites/jet-willie-idle.png'
-      : 'assets/sprites/willie-idle.png'
+  const isJet = level.playerType === 'jet-willie'
+  const icon = level.isBonus ? 'water-medallion' : isJet ? 'jet-willie-idle' : 'willie-idle'
 
   return (
-    <img
-      src={asset(icon)}
-      alt=""
-      className={`pixel-art mx-auto h-12 w-auto object-contain ${muted ? 'opacity-35 grayscale' : ''}`}
-    />
+    <div className="flex h-[88px] items-center justify-center">
+      <Sprite name={icon} scale={isJet && !level.isBonus ? 0.4 : 1} className={muted ? 'opacity-35 grayscale' : ''} />
+    </div>
   )
 }
 

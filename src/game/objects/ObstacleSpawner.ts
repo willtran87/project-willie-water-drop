@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { Obstacle } from './Obstacle'
+import { ROAD_LIFT } from './Player'
 import { toReferenceFrames } from '../timing'
 import type { LevelConfig } from '../../types'
 
@@ -77,6 +78,7 @@ export class ObstacleSpawner {
       const isBackground = Math.random() < 0.5
       obstacle.setDepth(isBackground ? 5 : 101)
       obstacle.setAlpha(isBackground ? 0.62 : 1)
+      if (isBackground) obstacle.y -= ROAD_LIFT
       obstacle.setData('isBackground', isBackground)
     }
   }

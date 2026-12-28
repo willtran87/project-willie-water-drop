@@ -1,12 +1,11 @@
 import { gameEventEmitter, GameEvents } from '../../game/events'
+import { Sprite } from '../ui/Sprite'
 
 interface GameOverOverlayProps {
   score: number
   onRestart: () => void
   onExit: () => void
 }
-
-const asset = (path: string) => `${import.meta.env.BASE_URL}${path}`
 
 export function GameOverOverlay({ score, onRestart, onExit }: GameOverOverlayProps) {
   const handleRestart = () => {
@@ -17,16 +16,8 @@ export function GameOverOverlay({ score, onRestart, onExit }: GameOverOverlayPro
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/88 px-4">
       <div className="pixel-panel game-overlay-enter w-full max-w-xl rounded-lg p-6 text-center">
-        <img
-          src={asset('assets/ui/game-over.png')}
-          alt="Game Over"
-          className="pixel-art mx-auto mb-5 h-auto w-full max-w-[380px]"
-        />
-        <img
-          src={asset('assets/sprites/willie-hurt.png')}
-          alt=""
-          className="pixel-art mx-auto mb-4 h-24 w-auto"
-        />
+        <Sprite name="game-over" alt="Game Over" className="mx-auto mb-5" />
+        <Sprite name="willie-hurt" className="mx-auto mb-4" />
         <p className="text-lg text-white/70">
           Score: <span className="font-bold text-sky-400">{score}</span>
         </p>

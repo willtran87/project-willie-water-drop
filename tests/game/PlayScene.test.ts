@@ -10,9 +10,11 @@ import { getLevelById } from '../../src/data/levels'
 // jsdom has no canvas or image loading, so stub just enough for Phaser to boot.
 vi.hoisted(() => {
   const context = new Proxy({}, {
-    get: (_target, key) => key === 'getImageData'
-      ? () => ({ data: new Uint8ClampedArray(4) })
-      : () => ({}),
+    get: (_target, key) => {
+      if (key === 'getImageData') return () => ({ data: new Uint8ClampedArray(4) })
+      if (key === 'createImageData') return (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) })
+      return () => ({})
+    },
     set: () => true,
   })
   HTMLCanvasElement.prototype.getContext = (() => context) as never
@@ -29,7 +31,7 @@ vi.mock('phaser', () => import('phaser/dist/phaser.js' as string))
 // Tests reach into private scene state
 type Internals = any
 
-let game: Phaser.Game
+let game: Phaser.Game | undefined
 let scene: Internals
 let now = 0
 
@@ -37,7 +39,7 @@ function step(hz: number, frames: number) {
   const delta = 1000 / hz
   for (let i = 0; i < frames; i++) {
     now += delta
-    game.headlessStep(now, delta)
+    game?.headlessStep(now, delta)
   }
 }
 
@@ -55,31 +57,37 @@ function sendSpace(type: 'keydown' | 'keyup', repeat = false) {
   window.dispatchEvent(new KeyboardEvent(type, { key: ' ', code: 'Space', keyCode: 32, repeat }))
 }
 
-beforeEach(async () => {
-  vi.spyOn(console, 'warn').mockImplementation(() => {}) // animations aren't loaded here
-  game = new Phaser.Game({
+async function boot(scenes: Phaser.Types.Scenes.SceneType[]) {
+  const booted = new Phaser.Game({
     type: Phaser.HEADLESS,
     width: 1000,
     height: 340,
     banner: false,
     audio: { noAudio: true },
     physics: { default: 'arcade' },
-    scene: [PlayScene],
+    scene: scenes,
   })
-  await new Promise<void>(resolve => game.events.once('ready', () => resolve()))
-  game.loop.stop()
+  game = booted
+  await new Promise<void>(resolve => booted.events.once('ready', () => resolve()))
+  booted.loop.stop()
   now = 0
   step(60, 2)
-  scene = game.scene.getScene('PlayScene')
-})
+  scene = booted.scene.getScene('PlayScene')
+}
 
 afterEach(() => {
-  game.destroy(true)
+  game?.destroy(true)
   step(60, 1) // Phaser tears down on the next step
+  game = undefined
   vi.restoreAllMocks()
 })
 
 describe('PlayScene', () => {
+  beforeEach(async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {}) // animations aren't loaded here
+    await boot([PlayScene])
+  })
+
   it('moves obstacles and ground at the same speed on every refresh rate', () => {
     startLevel(11)
     const travelled = [30, 60, 144].map(hz => {
@@ -124,6 +132,25 @@ describe('PlayScene', () => {
     expect(scene.player.getJumpCount()).toBe(2)
   })
 
+  it('keeps the truck wheels in view without moving its collision box', () => {
+    Object.assign(game!.canvas, { width: 1200, height: 420 })
+    startLevel(51)
+    step(60, 60)
+    const wheels = () => scene.player.y + 232 // lowest pixel of the truck in its frame
+    expect(wheels()).toBeCloseTo(420, 0)
+    expect(scene.player.body.bottom).toBeCloseTo(420, 0)
+
+    scene.handleJump() // into the background lane, up on the road
+    step(60, 90)
+    expect(wheels()).toBeCloseTo(396, 0)
+    expect(scene.player.body.bottom).toBeCloseTo(420, 0)
+
+    scene.handleJump()
+    step(60, 90)
+    expect(wheels()).toBeCloseTo(420, 0)
+    expect(scene.player.body.bottom).toBeCloseTo(420, 0)
+  })
+
   it('does not accumulate obstacles across restarts', () => {
     startLevel(11)
     const group = scene.data.get('obstacleGroup')
@@ -132,27 +159,64 @@ describe('PlayScene', () => {
     expect(group.getLength()).toBe(initial)
   })
 
-  it('preloads every texture the player can switch to', () => {
-    const loaded = new Map<string, string>()
-    const record = (key: string, path: string) => { loaded.set(key, path) }
-    PreloadScene.prototype.preload.call({
-      load: { image: record, spritesheet: record, audio: record },
-    } as unknown as PreloadScene)
-
+  it('shows Willie jumping in the air and running on the ground', () => {
+    startLevel(11)
+    step(60, 30)
     const setTexture = vi.spyOn(scene.player, 'setTexture')
-    for (const levelId of [11, 51]) {
+    const play = vi.spyOn(scene.player, 'play')
+    scene.handleJump()
+    step(60, 5)
+    expect(setTexture).toHaveBeenLastCalledWith('willie-jump')
+
+    play.mockClear()
+    step(60, 60)
+    expect(play).toHaveBeenCalledWith('willie-run', true)
+
+    // Once he has crashed he should stay that way
+    scene.player.hurt()
+    play.mockClear()
+    step(60, 2)
+    expect(setTexture).toHaveBeenLastCalledWith('willie-hurt')
+    expect(play).not.toHaveBeenCalled()
+  })
+})
+
+describe('sprites', () => {
+  it('draws every texture and animation the game uses', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await boot([PreloadScene, PlayScene])
+    for (let i = 0; i < 500 && !scene.sys.isActive(); i++) step(60, 1)
+
+    for (const levelId of [11, 21, 31, 41, 51]) {
       // Match the level's canvas up front: headless mode has no renderer to resize
       const [width, height] = getLevelById(levelId)!.canvasSize
-      Object.assign(game.canvas, { width, height })
+      Object.assign(game!.canvas, { width, height })
       startLevel(levelId)
-      scene.player.hurt()
-      scene.player.reachObjective()
-      scene.player.celebrate()
-      scene.player.sob()
-    }
+      step(60, 2)
 
-    const used = new Set(setTexture.mock.calls.map(([key]) => key as string))
-    expect([...used].filter(key => !loaded.has(key))).toEqual([])
-    expect([...loaded.values()].filter(path => !existsSync(`public/${path}`))).toEqual([])
+      const shown = [...scene.children.list]
+      for (const type of [...getLevelById(levelId)!.obstacleTypes, 'root-ball']) {
+        const obstacle = scene.obstacleSpawner.getInactive()
+        obstacle.spawn(500, 300, type)
+        shown.push(obstacle)
+      }
+      const textures = shown.filter(object => object.texture).map(object => object.texture.key)
+      for (const pose of ['hurt', 'reachObjective', 'celebrate', 'sob']) {
+        scene.player[pose]()
+        textures.push(scene.player.texture.key)
+      }
+      expect(textures).not.toContain('__MISSING')
+      expect(textures).not.toContain('__DEFAULT')
+    }
+    expect(warn.mock.calls.filter(([message]) => /animation|texture|frame/i.test(String(message)))).toEqual([])
+  }, 30000)
+
+  it('has a file for every sound', () => {
+    const paths: string[] = []
+    PreloadScene.prototype.preload.call({
+      load: { audio: (_key: string, path: string) => paths.push(path) },
+    } as unknown as PreloadScene)
+    expect(paths).not.toHaveLength(0)
+    expect(paths.filter(path => !existsSync(`public/${path}`))).toEqual([])
   })
 })
