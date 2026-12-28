@@ -1,0 +1,173 @@
+import { useEffect, useRef, useState } from 'react'
+import { DAY_INKS } from '../art/palette'
+import { PLACES } from '../art/places'
+import { FOREGROUND } from '../game/layout'
+import { useMuted } from '../game/sound'
+import { useGameProgress } from '../hooks/useGameProgress'
+import { highlightsChoices } from '../hooks/useMenuKeys'
+import { useDrawAhead } from '../hooks/useSpriteImage'
+import { getContinueLevel, LEVEL_NAMES } from '../data/levels'
+import { FullScreenIcon, SoundOffIcon, SoundOnIcon } from '../components/ui/icons'
+import { Character, css, hasDarkSky, Prop, Scene, Strip, units } from '../components/ui/Scene'
+import { Sign } from '../components/ui/Sign'
+import { Sprite } from '../components/ui/Sprite'
+import { GoLink } from '../components/ui/Water'
+
+// Hydrants come by this often, in units. The hops in index.css take the same time and clear each one.
+const HYDRANT_SPAN = 1200
+
+/** Willie out for a run, hopping over hydrants, on whichever day the player has reached. */
+function RunningScene({ day }: { day: number }) {
+  const [first, second] = PLACES[day].trees
+  return (
+    <Scene
+      day={day}
+      moving
+      // Just clear of the menu, whatever the size of the window
+      sunLeft={`calc(50% + 13.5rem + ${units(36)})`}
+      landmark={units(420)}
+      distant={
+        <>
+          <Strip span={1500} pace={0.03}>
+            <Prop name="cloud-b" left={units(130)} above={300} />
+            <Prop name="cloud-a" left={units(700)} above={250} />
+            <Prop name="cloud-c" left={units(1180)} above={330} />
+          </Strip>
+          <Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="3%" above={-90} />
+        </>
+      }
+      lawn={
+        <Strip span={2100} pace={0.45}>
+          <Prop name={`tree-${first}`} left={units(-40)} above={-16} />
+          <Prop name="bench" left={units(420)} above={27} />
+          <Prop name={`tree-${second}`} left={units(780)} above={-14} />
+          <Prop name="signpost" left={units(1140)} above={27} />
+          <Prop name={`tree-${first}`} left={units(1500)} above={-18} />
+        </Strip>
+      }
+    >
+      <Strip span={HYDRANT_SPAN}>
+        <Prop name="obsticle-1" left={units(735)} scale={1.15} shadow />
+      </Strip>
+      <div className="absolute" style={{ left: units(110), bottom: units(FOREGROUND) }}>
+        <div className="ground-shadow hop-shadow absolute inset-x-0 bottom-0" />
+        <div className="hop relative">
+          <Character name="willie" scale={1.5} className="hop-run running" />
+          <Character name="willie-jump" scale={1.5} className="hop-up absolute inset-0" />
+          <Character name="willie-fall" scale={1.5} className="hop-down absolute inset-0" />
+        </div>
+      </div>
+    </Scene>
+  )
+}
+
+/** The name of the game, with drops of water for the dots. */
+function Logo() {
+  const drop = <span className="logo-i">ı<Sprite name="logo" className="logo-drop" style={{ width: '0.2em', height: 'auto' }} /></span>
+  return (
+    <h1 aria-label="Willie Water Drop" className="logo">
+      <span aria-hidden="true">W{drop}ll{drop}e</span>
+      <span aria-hidden="true">Water Drop</span>
+    </h1>
+  )
+}
+
+function CornerButtons() {
+  const [muted, toggleMuted] = useMuted()
+  const toggleFullScreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void document.documentElement.requestFullscreen()
+  }
+  return (
+    <div className="corner absolute right-0 top-0 flex gap-3">
+      <button onClick={toggleMuted} aria-label={muted ? 'Turn sound on' : 'Turn sound off'} className="icon-button">
+        {muted ? <SoundOffIcon /> : <SoundOnIcon />}
+      </button>
+      {document.fullscreenEnabled && (
+        <button onClick={toggleFullScreen} aria-label="Full screen" className="icon-button"><FullScreenIcon /></button>
+      )}
+    </div>
+  )
+}
+
+function HowToPlay({ onClose }: { onClose: () => void }) {
+  const steps = [
+    { sprite: 'willie-jump', text: 'Press Space, click or tap to jump over hydrants and water meters.' },
+    { sprite: 'willie-hurt', text: 'Fill the gauge to reach the target score. One bump ends the run.' },
+    { sprite: 'willie-professor', text: "Answer Willie's water question to open the next level." },
+  ]
+  return (
+    <Sign title="How to play">
+      <ol className="mt-5 space-y-3">
+        {steps.map(({ sprite, text }) => (
+          <li key={sprite} className="flex items-center gap-4 text-lg leading-snug">
+            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-mist"><Sprite name={sprite} scale={0.72} /></span>
+            {text}
+          </li>
+        ))}
+      </ol>
+      <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full">Got it</button>
+    </Sign>
+  )
+}
+
+function About({ onClose }: { onClose: () => void }) {
+  return (
+    <Sign title="Drinking Water Week">
+      <p className="mt-3 leading-relaxed">
+        Willie Water Drop celebrates the systems, people, and habits that keep safe
+        drinking water flowing. The questions cover water conservation, treatment,
+        and the journey from source to tap.
+      </p>
+      <p className="mt-3 leading-relaxed">
+        The City of Bloomington, Minnesota Public Works Department keeps essential
+        water, sewer, storm water, streets, and fleet services running for the
+        community.
+      </p>
+      <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 font-semibold underline decoration-white/50 underline-offset-4">
+        <a href="https://www.awwa.org/communications-and-outreach/drinking-water-week/" target="_blank" rel="noopener noreferrer">Learn more at AWWA.org</a>
+        <a href="https://www.bloomingtonmn.gov/eng/public-works-department" target="_blank" rel="noopener noreferrer">Visit Bloomington Public Works</a>
+      </p>
+      <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full">Close</button>
+    </Sign>
+  )
+}
+
+export function TitlePage() {
+  const { state } = useGameProgress()
+  const [sign, setSign] = useState<'how' | 'about' | null>(null)
+  const level = getContinueLevel(state.progress)
+  useDrawAhead(level)
+  const hasStarted = Object.keys(state.progress).length > 0
+  const close = () => setSign(null)
+
+  const play = useRef<HTMLAnchorElement>(null)
+  useEffect(() => { if (highlightsChoices()) play.current?.focus() }, [])
+
+  return (
+    <main data-menu className={`screen title-screen ${hasDarkSky(level.day) ? 'text-white' : 'text-ink'}`}>
+      <RunningScene day={level.day} />
+      <div className="relative flex h-full flex-col items-center px-5 text-center">
+        <Logo />
+        <div className="title-menu">
+          <GoLink to={`/game/${level.id}`} ref={play} className="button button-primary button-large col-span-2">
+            {hasStarted ? 'Continue ' : 'Play'}
+            {hasStarted && (
+              <span className="block font-sans text-base font-semibold opacity-80">
+                Day {level.day}, {LEVEL_NAMES[level.levelInDay]}
+              </span>
+            )}
+          </GoLink>
+          <GoLink to={`/levels${level.day > 1 ? `?day=${level.day}` : ''}`} className="button">Level map</GoLink>
+          <button onClick={() => setSign('how')} className="button">How to play</button>
+        </div>
+        <button onClick={() => setSign('about')} className="credit" style={{ background: css(DAY_INKS[level.day].verge[0]) }}>
+          Made for Drinking Water Week in Bloomington, Minnesota
+        </button>
+      </div>
+      <CornerButtons />
+      {sign === 'how' && <HowToPlay onClose={close} />}
+      {sign === 'about' && <About onClose={close} />}
+    </main>
+  )
+}

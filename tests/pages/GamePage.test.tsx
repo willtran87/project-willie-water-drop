@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
     RESTART: 'restart',
     TRIVIA_ANSWERED: 'trivia-answered',
     LOAD_PROGRESS: 'load-progress',
+    PAUSE: 'pause',
+    RESUME: 'resume',
+    MUTE: 'mute',
   },
   emit: vi.fn(),
   setPendingLevel: vi.fn(),
@@ -69,16 +72,15 @@ function LocationView() {
   return <div data-testid="location">{location.pathname}{location.search}</div>
 }
 
-function renderGame(levelId = 51) {
-  return render(
-    <MemoryRouter initialEntries={[`/game/${levelId}`]}>
-      <Routes>
-        <Route path="/game/:levelId" element={<GamePage />} />
-        <Route path="/levels" element={<LocationView />} />
-      </Routes>
-    </MemoryRouter>,
-  )
-}
+const gameAt = (levelId: number) => (
+  <MemoryRouter initialEntries={[`/game/${levelId}`]}>
+    <Routes>
+      <Route path="/game/:levelId" element={<GamePage />} />
+      <Route path="/levels" element={<LocationView />} />
+    </Routes>
+  </MemoryRouter>
+)
+const renderGame = (levelId = 51) => render(gameAt(levelId))
 
 describe('GamePage', () => {
   beforeEach(() => {
@@ -105,13 +107,48 @@ describe('GamePage', () => {
     vi.restoreAllMocks()
   })
 
-  it('returns to the day the player was playing from the exit button', () => {
+  it('leaves for the day the player was playing from the pause menu', () => {
     renderGame(51)
 
-    fireEvent.click(screen.getByText('← Level Select'))
+    fireEvent.click(screen.getByLabelText('Pause'))
+    expect(mocks.emit).toHaveBeenCalledWith(mocks.GameEvents.PAUSE)
+    fireEvent.click(screen.getByText('Level map'))
 
     expect(mocks.recordLevelAttempt).toHaveBeenCalledWith(51, 123, 4)
     expect(screen.getByTestId('location')).toHaveTextContent('/levels?day=5')
+  })
+
+  it('carries on after a pause', () => {
+    renderGame(51)
+    fireEvent.click(screen.getByLabelText('Pause'))
+    expect(screen.getByLabelText('Pause')).toBeDisabled()
+
+    fireEvent.click(screen.getByText('Keep running'))
+    expect(mocks.emit).toHaveBeenLastCalledWith(mocks.GameEvents.RESUME)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Pause')).toBeEnabled()
+    expect(mocks.recordLevelAttempt).not.toHaveBeenCalled()
+  })
+
+  it('counts a run that is started over, and the one after it', () => {
+    const { rerender } = renderGame(51)
+    fireEvent.click(screen.getByLabelText('Pause'))
+    fireEvent.click(screen.getByText('Start over'))
+    expect(mocks.emit).toHaveBeenLastCalledWith(mocks.GameEvents.RESTART)
+    expect(mocks.recordLevelAttempt).toHaveBeenCalledTimes(1)
+
+    mocks.scoreState = { ...mocks.scoreState, score: 30, jumps: 1, isRunning: false, isDead: true }
+    rerender(gameAt(51))
+    expect(mocks.recordLevelAttempt).toHaveBeenLastCalledWith(51, 30, 1)
+    expect(mocks.recordLevelAttempt).toHaveBeenCalledTimes(2)
+  })
+
+  it('pauses when the player switches to another tab', () => {
+    renderGame(51)
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    fireEvent(document, new Event('visibilitychange'))
+    hidden.mockRestore()
+    expect(screen.getByRole('dialog', { name: 'Paused' })).toBeInTheDocument()
   })
 
   it('celebrates after correct trivia, then goes on to the next level or back to the day', async () => {
@@ -141,7 +178,7 @@ describe('GamePage', () => {
 
     await answer()
     expect(mocks.completeLevel).toHaveBeenLastCalledWith(52, 400, true, 6)
-    fireEvent.click(screen.getByText('Level select'))
+    fireEvent.click(screen.getByText('Level map'))
     expect(screen.getByTestId('location')).toHaveTextContent('/levels?day=5')
   })
 
@@ -150,13 +187,13 @@ describe('GamePage', () => {
     mocks.scoreState = { ...mocks.scoreState, target: null as never, score: 130 }
     const { rerender, unmount } = renderGame(36)
     expect(screen.getByText('Day 3 bonus run')).toBeInTheDocument()
-    expect(screen.getByText('/ best 512')).toBeInTheDocument()
+    expect(screen.getByText('Best 512')).toBeInTheDocument()
     rerender(<></>)
     unmount()
 
     mocks.scoreState = { ...mocks.scoreState, score: 513, isDead: true, isRunning: false }
     renderGame(36)
-    expect(screen.getByText('new best')).toBeInTheDocument()
+    expect(screen.getByText('New best')).toBeInTheDocument()
     expect(screen.getByRole('dialog')).toHaveTextContent('You scored 513, your best yet.')
   })
 

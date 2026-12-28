@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getLevelById, getNextLevel, levels } from '../../src/data/levels'
+import { getContinueLevel, getLevelById, getNextLevel, levels } from '../../src/data/levels'
 
 describe('levels', () => {
   it('has 30 levels', () => {
@@ -15,6 +15,16 @@ describe('levels', () => {
 
   it.each([[11, 12], [14, 15], [15, 21], [45, 51], [55, 56], [56, undefined]])('leads from level %i to %s', (from, to) => {
     expect(getNextLevel(getLevelById(from)!)?.id).toBe(to)
+  })
+
+  it('carries on from the latest day the player has reached', () => {
+    const cleared = (...ids: number[]) => Object.fromEntries(ids.map(id => [id, { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 }]))
+    const tried = { completed: false, triviaCorrect: false, bestScore: 90, attempts: 1 }
+    expect(getContinueLevel({}).id).toBe(11)
+    expect(getContinueLevel(cleared(11, 12)).id).toBe(13)
+    expect(getContinueLevel({ ...cleared(11), 31: tried }).id).toBe(31)
+    expect(getContinueLevel(cleared(21, 22, 23, 24, 25)).id).toBe(31)
+    expect(getContinueLevel(cleared(51, 52, 53, 54, 55)).id).toBe(56)
   })
 
   it('has unique IDs', () => {

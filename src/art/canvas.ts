@@ -41,10 +41,12 @@ export function spriteSheet(name: string, density = 1): HTMLCanvasElement {
   return canvas
 }
 
-export const getSpriteImage = (name: string, density: number) => images.get(`${name}@${density}`)
+const imageKey = (name: string, density: number, whole: boolean) => `${name}@${density}${whole ? ' whole' : ''}`
 
-/** A sprite's first frame for use in HTML, trimmed to what is actually drawn. */
-export function createSpriteImage(name: string, density: number): SpriteImage | undefined {
+export const getSpriteImage = (name: string, density: number, whole = false) => images.get(imageKey(name, density, whole))
+
+/** A sprite for use in HTML: its first frame, trimmed to what is actually drawn, or the `whole` sheet for animating. */
+export function createSpriteImage(name: string, density: number, whole = false): SpriteImage | undefined {
   const sheet = spriteSheet(name, density)
   const source = sheet.getContext('2d', IN_MEMORY)
   const trimmed = document.createElement('canvas')
@@ -53,8 +55,8 @@ export function createSpriteImage(name: string, density: number): SpriteImage | 
 
   const frameWidth = sheet.width / SPRITES[name].frames
   const { data } = source.getImageData(0, 0, frameWidth, sheet.height)
-  let [left, top, right, bottom] = [frameWidth, sheet.height, 0, 0]
-  for (let y = 0; y < sheet.height; y++) {
+  let [left, top, right, bottom] = whole ? [0, 0, sheet.width, sheet.height] : [frameWidth, sheet.height, 0, 0]
+  for (let y = 0; y < sheet.height && !whole; y++) {
     for (let x = 0; x < frameWidth; x++) {
       if (data[(y * frameWidth + x) * 4 + 3] === 0) continue
       left = Math.min(left, x)
@@ -69,6 +71,6 @@ export function createSpriteImage(name: string, density: number): SpriteImage | 
   target.drawImage(sheet, left, top, width, height, 0, 0, width, height)
 
   const image = { url: trimmed.toDataURL(), width: width / density, height: height / density }
-  images.set(`${name}@${density}`, image)
+  images.set(imageKey(name, density, whole), image)
   return image
 }

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { gameEventEmitter, GameEvents } from '../../game/events'
 import { LEVEL_NAMES } from '../../data/levels'
 import type { LevelConfig } from '../../types'
-import { hasDarkSky, skyGradient } from '../ui/Scene'
+import { Gauge } from '../ui/Gauge'
+import { DRAIN_MS, Water } from '../ui/Water'
 
 // Long enough to read, and over well before the first obstacle arrives
 const SHOWN_FOR_MS = 1000
@@ -13,10 +14,10 @@ interface LevelIntroProps {
   started: boolean
 }
 
-/** The day's sky with the level's name on it, until the rest of the picture has been drawn. */
+/** Water with the level's name on it, which drains away once the picture behind it has been drawn. */
 export function LevelIntro({ level, best, started }: LevelIntroProps) {
   const [progress, setProgress] = useState(0)
-  const [finished, setFinished] = useState(false)
+  const [state, setState] = useState<'full' | 'draining' | 'gone'>('full')
   const openedAt = useRef(0)
 
   useEffect(() => {
@@ -27,25 +28,26 @@ export function LevelIntro({ level, best, started }: LevelIntroProps) {
 
   useEffect(() => {
     if (!started) return
-    const timer = setTimeout(() => setFinished(true), Math.max(0, openedAt.current + SHOWN_FOR_MS - performance.now()))
-    return () => clearTimeout(timer)
+    const wait = Math.max(0, openedAt.current + SHOWN_FOR_MS - performance.now())
+    const timers = [setTimeout(() => setState('draining'), wait), setTimeout(() => setState('gone'), wait + DRAIN_MS)]
+    return () => timers.forEach(clearTimeout)
   }, [started])
+
+  if (state === 'gone') return null
 
   const goal = level.objective
     ? `Reach ${level.objective} to clear it`
     : best > 0 ? `Your best is ${best}` : 'No target. See how far you get.'
 
   return (
-    <div
-      aria-hidden={finished}
-      className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center transition-opacity duration-500 ${finished ? 'opacity-0' : ''} ${hasDarkSky(level.day) ? 'text-white' : 'text-ink'}`}
-      style={{ background: skyGradient(level.day, ['30%', '65%', '100%']) }}
-    >
-      <h1 className="text-4xl font-semibold sm:text-5xl">{LEVEL_NAMES[level.levelInDay]}</h1>
-      <p className="mt-2 text-lg">{goal}</p>
-      <div className="mt-6 h-1 w-44 overflow-hidden rounded-full bg-white/40">
-        <div className="h-full origin-left rounded-full bg-white transition-transform duration-150" style={{ transform: `scaleX(${started ? 1 : progress})` }} />
-      </div>
+    <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
+      <Water state={state}>
+        <div className="flex h-full flex-col items-center justify-center px-6 text-center text-white">
+          <h1 className="text-5xl font-semibold sm:text-7xl">{LEVEL_NAMES[level.levelInDay]}</h1>
+          <p className="mt-3 text-xl">{goal}</p>
+          <div className="mt-9 w-64"><Gauge level={started ? 1 : progress} /></div>
+        </div>
+      </Water>
     </div>
   )
 }

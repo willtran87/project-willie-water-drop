@@ -5,6 +5,7 @@ import { gameEventEmitter, GameEvents, pendingLevelId, setPendingLevel } from '.
 import { levelSprites, prepareSprite } from '../textures'
 import { toReferenceFrames } from '../timing'
 import { FOREGROUND, LANDSCAPE, pictureSize, townLine } from '../layout'
+import { isMuted } from '../sound'
 import { GROUND_HEIGHT } from '../../art/backdrop'
 import { DAY_INKS } from '../../art/palette'
 import { PLACES } from '../../art/places'
@@ -24,6 +25,8 @@ const PACE = { lawn: 0.45, road: 0.2, town: 0.05 }
 const DRIFT = 0.5
 // Scenery goes back to the start of its strip once it is this far out of view
 const OUT_OF_VIEW = 400
+// The landscape reaches this far past the picture, so a shaking camera never sees its edge
+const OVERSCAN = 16
 // How long Willie takes to stop once he has reached his target
 const RUN_OUT_MS = 1100
 // Where the truck's headlamp is in its picture
@@ -101,7 +104,7 @@ export class PlayScene extends Phaser.Scene {
     this.road = layer(32, DEPTH.road)
     this.lawn = layer(32, DEPTH.lawn)
     this.ground = layer(GROUND_HEIGHT, DEPTH.ground)
-    this.apron = this.add.rectangle(0, 0, width, 1).setOrigin(0, 0).setDepth(DEPTH.ground)
+    this.apron = this.add.rectangle(0, 0, width, 1).setOrigin(0, 0).setDepth(DEPTH.ground - 0.5)
 
     // Player — gravity and collideWorldBounds settle it on the path
     this.shadow = this.add.image(0, 0, 'shadow').setVisible(false)
@@ -136,6 +139,7 @@ export class PlayScene extends Phaser.Scene {
     // Sounds
     this.hitSound = this.sound.add('hit', { volume: 0.2 })
     this.reachSound = this.sound.add('reach', { volume: 0.2 })
+    this.sound.mute = isMuted()
 
     // Input
     if (this.input.keyboard) {
@@ -152,6 +156,7 @@ export class PlayScene extends Phaser.Scene {
     gameEventEmitter.on(GameEvents.TRIVIA_ANSWERED, this.onTriviaAnswered, this)
     gameEventEmitter.on(GameEvents.PAUSE, this.onPause, this)
     gameEventEmitter.on(GameEvents.RESUME, this.onResume, this)
+    gameEventEmitter.on(GameEvents.MUTE, this.onMute, this)
     this.registry.events.on('changedata-aspect', this.fitPicture, this)
 
     // Clean up listeners on both scene shutdown AND game destroy
@@ -212,8 +217,8 @@ export class PlayScene extends Phaser.Scene {
     if (river) layers.push({ layer: this.river, name: 'river', y: canvasH - LANDSCAPE.river })
     this.river.setVisible(Boolean(river))
     for (const { layer, name, y } of layers) {
-      layer.setTexture(daySprite(name, day)).setPosition(0, y).setTileScale(1 / this.density)
-      layer.width = canvasW
+      layer.setTexture(daySprite(name, day)).setPosition(-OVERSCAN, y).setTileScale(1 / this.density)
+      layer.width = canvasW + 2 * OVERSCAN
     }
     this.sky.setTexture(daySprite('sky', day))
     this.sun.setTexture(daySprite('sun', day))
@@ -300,9 +305,9 @@ export class PlayScene extends Phaser.Scene {
     this.cameras.main.setSize(width * density, height * density).setOrigin(0, 0).setZoom(density).setScroll(0, -headroom)
 
     const bottom = canvasH + FOREGROUND
-    this.apron.setPosition(0, bottom).setSize(width, apron)
+    this.apron.setPosition(-OVERSCAN, bottom - 1).setSize(width + 2 * OVERSCAN, apron + OVERSCAN + 1)
       .setFillStyle(Phaser.Display.Color.GetColor(...DAY_INKS[day].verge[0] as [number, number, number]))
-    this.sky.setPosition(0, bottom).setScale((bottom + headroom) / bottom)
+    this.sky.setPosition(-OVERSCAN, bottom).setScale((bottom + headroom + 2 * OVERSCAN) / bottom)
 
     // The higher the sun already is, the more it makes of a taller sky
     const { sun } = DAY_INKS[day]
@@ -435,6 +440,8 @@ export class PlayScene extends Phaser.Scene {
 
     this.player.hurt()
     this.trailParticles.stop()
+    // He is a drop of water, after all
+    this.splash(16)
     this.hitSound.play()
 
     if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
@@ -451,9 +458,17 @@ export class PlayScene extends Phaser.Scene {
   private onTriviaAnswered(correct: boolean) {
     if (correct) {
       this.player.celebrate()
+      this.time.addEvent({ delay: 170, repeat: 5, callback: () => this.splash(7) })
     } else {
       this.player.sob()
     }
+  }
+
+  /** Droplets flying up from Willie. */
+  private splash(drops: number) {
+    const [, canvasH] = this.config.canvasSize
+    const { center, height } = this.player.getFooting(canvasH)
+    this.jumpParticles.emitParticleAt(center, canvasH - height - 50, drops)
   }
 
   update(_time: number, delta: number) {
@@ -561,10 +576,12 @@ export class PlayScene extends Phaser.Scene {
     gameEventEmitter.off(GameEvents.TRIVIA_ANSWERED, this.onTriviaAnswered, this)
     gameEventEmitter.off(GameEvents.PAUSE, this.onPause, this)
     gameEventEmitter.off(GameEvents.RESUME, this.onResume, this)
+    gameEventEmitter.off(GameEvents.MUTE, this.onMute, this)
     this.registry.events.off('changedata-aspect', this.fitPicture, this)
     this.scoreTimer?.remove()
   }
 
   private onPause() { this.scene.pause() }
   private onResume() { this.scene.resume() }
+  private onMute(muted: boolean) { this.sound.mute = muted }
 }

@@ -1,0 +1,54 @@
+import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { useMenuKeys } from '../../src/hooks/useMenuKeys'
+
+const press = (key: string, shiftKey = false) => fireEvent.keyDown(document.activeElement ?? document.body, { key, shiftKey })
+
+function Screen({ sign = false, onBack = vi.fn(), onSignBack = vi.fn(), onLink = vi.fn() }) {
+  useMenuKeys()
+  return (
+    <main data-menu>
+      <a href="#play" onClick={onLink}>Play</a>
+      <button disabled>Locked</button>
+      <button data-back onClick={onBack}>Back</button>
+      {sign && (
+        <div role="dialog">
+          <button>First</button>
+          <button data-back onClick={onSignBack}>Close</button>
+        </div>
+      )}
+    </main>
+  )
+}
+
+describe('useMenuKeys', () => {
+  it('moves between the choices with the arrows, and picks links with Space', () => {
+    const onLink = vi.fn()
+    render(<Screen onLink={onLink} />)
+    press('ArrowDown')
+    expect(screen.getByText('Play')).toHaveFocus()
+    press(' ')
+    expect(onLink).toHaveBeenCalledOnce()
+    press('ArrowRight')
+    expect(screen.getByText('Back')).toHaveFocus()
+    press('ArrowDown')
+    expect(screen.getByText('Play')).toHaveFocus()
+  })
+
+  it('keeps to an open sign', () => {
+    const onBack = vi.fn()
+    const onSignBack = vi.fn()
+    const { rerender } = render(<Screen sign onBack={onBack} onSignBack={onSignBack} />)
+    press('ArrowDown')
+    expect(screen.getByText('First')).toHaveFocus()
+    press('Tab', true)
+    expect(screen.getByText('Close')).toHaveFocus()
+    press('Escape')
+    expect(onSignBack).toHaveBeenCalledOnce()
+    expect(onBack).not.toHaveBeenCalled()
+
+    rerender(<Screen onBack={onBack} />)
+    press('Escape')
+    expect(onBack).toHaveBeenCalledOnce()
+  })
+})

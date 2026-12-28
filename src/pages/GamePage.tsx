@@ -1,11 +1,13 @@
-import { useEffect, useState, useCallback, useRef, type CSSProperties } from 'react'
-import { useParams, useNavigate } from 'react-router'
+import { useEffect, useState, useCallback, useRef } from 'react'
+import { useParams } from 'react-router'
 import { PhaserGame } from '../components/game/PhaserGame'
 import { HudOverlay } from '../components/game/HudOverlay'
 import { TriviaModal } from '../components/game/TriviaModal'
 import { GameOverOverlay } from '../components/game/GameOverOverlay'
 import { LevelClearedOverlay } from '../components/game/LevelClearedOverlay'
 import { LevelIntro } from '../components/game/LevelIntro'
+import { PauseMenu } from '../components/game/PauseMenu'
+import { useGo } from '../components/ui/Water'
 import { useScores } from '../hooks/useScores'
 import { saveLevelAttemptSnapshot, useGameProgress } from '../hooks/useGameProgress'
 import { gameEventEmitter, GameEvents, setPendingLevel } from '../game/events'
@@ -27,12 +29,13 @@ export function GamePage() {
 }
 
 function LevelView({ level }: { level: LevelConfig }) {
-  const navigate = useNavigate()
+  const go = useGo()
   const { isDead, objectiveReached, score, jumps, isRunning } = useScores()
   const { completeLevel, recordLevelAttempt, addDeath, getProgress } = useGameProgress()
 
   const [showTrivia, setShowTrivia] = useState(false)
   const [cleared, setCleared] = useState(false)
+  const [paused, setPaused] = useState(false)
   // Kept from before the run, so a new best can be told apart
   const [best, setBest] = useState(() => getProgress(level.id)?.bestScore ?? 0)
   const attemptRecordedRef = useRef(false)
@@ -134,39 +137,58 @@ function LevelView({ level }: { level: LevelConfig }) {
 
   const handleRestart = useCallback(() => {
     setShowTrivia(false)
-    setBest(getProgress(level.id)?.bestScore ?? 0)
-  }, [getProgress, level.id])
+    setBest(best => Math.max(best, score))
+  }, [score])
+
+  const handlePause = useCallback(() => {
+    gameEventEmitter.emit(GameEvents.PAUSE)
+    setPaused(true)
+  }, [])
+
+  const handleResume = useCallback(() => {
+    gameEventEmitter.emit(GameEvents.RESUME)
+    setPaused(false)
+  }, [])
+
+  const handleStartOver = useCallback(() => {
+    recordCurrentAttempt()
+    handleRestart()
+    handleResume()
+    gameEventEmitter.emit(GameEvents.RESTART)
+    // The new run counts as an attempt of its own
+    attemptRecordedRef.current = false
+  }, [recordCurrentAttempt, handleRestart, handleResume])
+
+  // Don't let Willie run on into a hydrant while nobody is looking
+  useEffect(() => {
+    if (!isRunning) return
+    const onVisibilityChange = () => { if (document.hidden) handlePause() }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange)
+  }, [isRunning, handlePause])
 
   const handleExitToLevels = useCallback(() => {
     recordCurrentAttempt()
-    navigate(levelSelectUrl)
-  }, [recordCurrentAttempt, levelSelectUrl, navigate])
+    go(levelSelectUrl)
+  }, [recordCurrentAttempt, levelSelectUrl, go])
 
   return (
-    <div className="flex min-h-dvh flex-col justify-center bg-mist px-4 py-6 text-ink immersive:p-0">
-      <div
-        className="relative mx-auto w-full max-w-(--column) immersive:max-w-none"
-        style={{ '--column': `min(${level.canvasSize[0]}px, (100dvh - 10rem) * 2.5)` } as CSSProperties}
-      >
-        <HudOverlay level={level} score={score} jumps={jumps} best={best} onExit={handleExitToLevels} />
-        <div className="relative aspect-5/2 overflow-hidden rounded-[14px] immersive:aspect-auto immersive:h-dvh immersive:rounded-none">
-          <PhaserGame className="h-full w-full" />
-          <p className="pointer-events-none absolute inset-x-0 bottom-0 hidden px-4 pb-3 text-center text-sm text-balance text-white/85 immersive:portrait:block">
-            Tap anywhere to jump. Turn your phone sideways for a bigger picture.
-          </p>
-          <LevelIntro level={level} best={best} started={isRunning} />
-        </div>
-        <p className="mt-3 text-ink/75 immersive:hidden">Press Space or click the picture to jump</p>
-      </div>
+    <main className="screen">
+      <PhaserGame className="h-full w-full" />
+      <HudOverlay level={level} score={score} best={best} onPause={isRunning && !paused ? handlePause : undefined} />
+      <LevelIntro level={level} best={best} started={isRunning} />
+      {paused && (
+        <PauseMenu onResume={handleResume} onRestart={handleStartOver} onExit={handleExitToLevels} />
+      )}
       {showTrivia && triviaQuestion && (
         <TriviaModal question={triviaQuestion} onAnswer={handleTriviaAnswer} />
       )}
       {cleared && (
-        <LevelClearedOverlay level={level} score={score} jumps={jumps} onNext={id => navigate(`/game/${id}`)} onExit={handleExitToLevels} />
+        <LevelClearedOverlay level={level} score={score} jumps={jumps} onNext={id => go(`/game/${id}`)} onExit={handleExitToLevels} />
       )}
       {isDead && (
         <GameOverOverlay score={score} target={level.objective} best={best} onRestart={handleRestart} onExit={handleExitToLevels} />
       )}
-    </div>
+    </main>
   )
 }

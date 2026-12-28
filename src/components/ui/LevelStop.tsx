@@ -1,0 +1,53 @@
+import { LEVEL_NAMES } from '../../data/levels'
+import type { LevelConfig, LevelProgress } from '../../types'
+import { LockIcon } from './icons'
+import { Sprite } from './Sprite'
+import { GoLink } from './Water'
+
+interface LevelStopProps {
+  level: LevelConfig
+  progress?: LevelProgress
+  unlocked: boolean
+  /** Whether water has reached this stop from the one before. */
+  supplied?: boolean
+  /** Whether this is the next one to clear. */
+  current?: boolean
+  onSelect?: () => void
+}
+
+export const isCleared = (progress?: LevelProgress) => Boolean(progress?.completed && progress?.triviaCorrect)
+
+/** One valve on the day's water main. Clearing a level lets the water through to the next. */
+export function LevelStop({ level, progress, unlocked, supplied = false, current = false, onSelect }: LevelStopProps) {
+  const { levelInDay, isBonus, objective } = level
+  const cleared = isCleared(progress)
+  const bestScore = progress?.bestScore ?? 0
+  const hasBestScore = (progress?.attempts ?? 0) > 0 || bestScore > 0 || cleared
+
+  const look = !unlocked ? 'valve-shut' : cleared ? 'valve-open' : current ? 'valve-next' : ''
+  const content = (
+    <>
+      <span className={`valve ${look}`}>
+        {!unlocked ? <LockIcon /> : isBonus ? <Sprite name="logo" scale={0.8} /> : levelInDay}
+      </span>
+      <span className="mt-2 block font-display text-lg font-semibold leading-tight sm:text-xl">{LEVEL_NAMES[levelInDay]}</span>
+      <span className="mt-0.5 block text-sm leading-tight text-white/85 sm:text-base">
+        {!unlocked
+          ? `Clear level ${levelInDay - 1} first`
+          : hasBestScore
+            ? <><span>Best: {bestScore}</span>{!cleared && objective && <span> of {objective}</span>}</>
+            : objective ? `Reach ${objective}` : 'Bonus run'}
+      </span>
+    </>
+  )
+
+  return (
+    <li className="stop">
+      <span aria-hidden="true" className={`main-in ${supplied ? 'main-full' : ''}`} />
+      <span aria-hidden="true" className={`main-out ${cleared ? 'main-full' : ''}`} />
+      {unlocked
+        ? <GoLink to={`/game/${level.id}`} data-current={current || undefined} onFocus={onSelect} onMouseEnter={onSelect} className="stop-label">{content}</GoLink>
+        : <div className="stop-label">{content}</div>}
+    </li>
+  )
+}

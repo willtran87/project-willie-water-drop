@@ -6,11 +6,11 @@ An educational side-scrolling runner game built to celebrate [Drinking Water Wee
 
 Originally created for the City of Bloomington, MN as a Water Week engagement tool.
 
-![Willie Water Drop home page, with Willie on a park path in front of a bandshell and the Bloomington water tower](docs/screenshots/title.png)
+![Willie Water Drop title screen, with Willie running along a park path past a bandshell and the Bloomington water tower](docs/screenshots/title.png)
 
-| Level Select | Runner Gameplay |
+| Level Map | Runner Gameplay |
 | :---: | :---: |
-| ![Willie Water Drop level select screen showing Day 1, Drip Training, with two of its six levels cleared](docs/screenshots/levels.png) | ![Willie Water Drop Day 1 gameplay, with Willie jumping over a fire hydrant](docs/screenshots/gameplay.png) |
+| ![Willie Water Drop level map showing Day 1, Drip Training, as six valves on a water main with water let through the first two](docs/screenshots/levels.png) | ![Willie Water Drop Day 1 gameplay, with Willie jumping over a fire hydrant](docs/screenshots/gameplay.png) |
 | *5 themed days and 30 levels with progressive mechanics* | *Dodge hydrants and water meters to hit the score target* |
 
 ## Tech Stack
@@ -65,6 +65,7 @@ src/
     layout.ts              # Picture size and shape, and sharper drawing on high-resolution screens
     config.ts              # Phaser game configuration
     events.ts              # React <-> Phaser event bridge
+    sound.ts               # Whether sound is on
     timing.ts              # Refresh-rate independent movement
     scenes/
       PreloadScene.ts      # Audio loading and sprite drawing
@@ -76,21 +77,23 @@ src/
   components/
     game/
       PhaserGame.tsx       # Phaser lifecycle wrapper
-      LevelIntro.tsx       # Title card shown while a level loads
-      HudOverlay.tsx       # Score, target or best score, jumps
+      LevelIntro.tsx       # Water over the screen while a level loads
+      HudOverlay.tsx       # Score meter, gauge, pause button and hints
+      PauseMenu.tsx        # Keep running, start over, leave, sound
       GameOverOverlay.tsx  # Death screen
       TriviaModal.tsx      # Trivia question UI
       LevelClearedOverlay.tsx # Win screen and next level
-    layout/
-      Header.tsx           # Navigation bar
-      PageLayout.tsx       # Page wrapper
     ui/
-      LevelCard.tsx        # One level on the day's water main
+      Water.tsx            # Water that rises and drains between screens
+      Sign.tsx             # Panel for menus, questions and results
+      Gauge.tsx            # Pipe that fills with water
+      LevelStop.tsx        # One level's valve on the day's water main
+      icons.tsx            # Button icons
       Sprite.tsx           # Generated sprite as an image
-      Scene.tsx            # A day's landscape for menu pages
+      Scene.tsx            # A day's landscape for the menus, still or moving
   pages/
-    HomePage.tsx           # Landing page
-    LevelSelectPage.tsx    # Day tabs + levels
+    TitlePage.tsx          # Title screen and main menu
+    LevelSelectPage.tsx    # Level map for each day
     GamePage.tsx           # Game + HUD + modals
     NotFoundPage.tsx       # Unknown addresses and level numbers
   data/
@@ -101,6 +104,7 @@ src/
     useGameProgress.ts     # localStorage persistence
     useScores.ts           # Session scoring state
     useSpriteImage.ts      # Loads generated sprites for the menus
+    useMenuKeys.ts         # Arrow keys, Space and Escape in the menus
   types/
     index.ts               # TypeScript interfaces
 public/
@@ -120,6 +124,8 @@ public/
 
 - **Keyboard:** Press `SPACE` to jump
 - **Mouse/Touch:** Click or tap to jump
+- **Pause:** Press `Esc`, or use the button at the top left. The game also pauses when you switch tabs.
+- **Menus:** Arrow keys move between choices, `Enter` or `SPACE` picks one, `Esc` goes back
 
 ### Day Progression
 
@@ -147,14 +153,14 @@ The game uses a hybrid React + Phaser architecture:
 
 - **React** handles routing, UI overlays (HUD, game over, trivia), and state persistence
 - **Phaser** handles rendering, physics, input, and gameplay logic
-- **Event bridge** (`gameEventEmitter`) connects the two — React emits `START_LEVEL`, `RESTART`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `SCORE_CHANGED`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
+- **Event bridge** (`gameEventEmitter`) connects the two — React emits `START_LEVEL`, `RESTART`, `PAUSE`, `RESUME`, `MUTE`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `SCORE_CHANGED`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
 - **`pendingLevelId`** resolves the race condition between React's useEffect timing and Phaser's scene lifecycle
 
 ### Canvas Sizing
 
 Levels are laid out in game units: a 1000x340 play area on Days 1-4, and 1200x420 on Day 5 for the larger Jet-Willie sprite. The picture is 60 units taller than the play area, to show the ground in front of Willie. On high-resolution screens the canvas holds two pixels per unit and the camera scales everything up, so the art stays sharp while positions, speeds and hitboxes stay the same.
 
-On phones the game fills the screen. The canvas takes the screen's shape and shows more sky and ground around the same play area, so levels play the same on every screen.
+The game fills the window on every device. The canvas takes the window's shape and shows more sky and ground around the same play area, so levels play the same on every screen.
 
 ## License
 

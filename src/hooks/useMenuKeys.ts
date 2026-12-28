@@ -1,0 +1,46 @@
+import { useEffect } from 'react'
+
+const STEPS: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
+const CHOICES = 'a[href], button:not(:disabled)'
+
+/**
+ * Lets every menu be played from the keyboard: arrows move between choices, Space picks one,
+ * and Escape presses whatever is marked `data-back`. An open sign takes over from the screen behind it.
+ */
+export function useMenuKeys() {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      // Alt and an arrow is the browser's own way back
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+      const sign = [...document.querySelectorAll<HTMLElement>('[role=dialog]')].pop()
+      const focused = document.activeElement as HTMLElement | null
+
+      if (event.key === 'Escape') {
+        (sign ?? document).querySelector<HTMLElement>('[data-back]')?.click()
+        return
+      }
+
+      const menu = sign ?? document.querySelector<HTMLElement>('[data-menu]')
+      if (!menu) return
+      const choices = [...menu.querySelectorAll<HTMLElement>(CHOICES)]
+      const current = choices.indexOf(focused!)
+      let next: number | undefined
+      if (event.key in STEPS) next = current < 0 ? 0 : current + STEPS[event.key]
+      // Keep Tab inside an open sign
+      else if (event.key === 'Tab' && sign) next = current + (event.shiftKey ? -1 : 1)
+
+      if (next !== undefined && choices.length > 0) {
+        event.preventDefault()
+        choices[(next + choices.length) % choices.length].focus()
+      } else if (event.key === ' ' && current >= 0 && focused?.tagName === 'A') {
+        event.preventDefault()
+        focused.click()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+}
+
+/** Highlight the first choice for anyone with a mouse or keyboard, but not on a touch screen. */
+export const highlightsChoices = () => window.matchMedia?.('(hover: hover)').matches ?? false

@@ -1,4 +1,4 @@
-import type { LevelConfig } from '../types'
+import type { GameState, LevelConfig } from '../types'
 
 // Day-specific defaults
 const DAY_DEFAULTS: Record<number, Partial<LevelConfig>> = {
@@ -57,6 +57,14 @@ export function getLevelById(id: number): LevelConfig | undefined {
 /** Where to go after clearing a level: on to the next one, then the next day, and finally the last bonus run. */
 export function getNextLevel({ id, day, levelInDay }: LevelConfig): LevelConfig | undefined {
   return getLevelById(levelInDay === 5 && day < 5 ? (day + 1) * 10 + 1 : id + 1)
+}
+
+/** Where the player left off: the first level still to clear on the latest day they have played. */
+export function getContinueLevel(progress: GameState['progress']): LevelConfig {
+  const isCleared = ({ id }: LevelConfig) => Boolean(progress[id]?.completed && progress[id]?.triviaCorrect)
+  const latest = levels.filter(({ id }) => progress[id]).pop() ?? levels[0]
+  const goals = levels.filter(level => !level.isBonus && level.day >= latest.day)
+  return goals.find(level => !isCleared(level)) ?? levels[levels.length - 1]
 }
 
 export function getLevelsByDay(day: number): LevelConfig[] {

@@ -48,12 +48,16 @@ export function prepareSprite({ textures, anims, registry }: Phaser.Scene, name:
   }
 }
 
+/** Draws a sprite at the detail the game wants, or fetches it if that has been done before. */
+export function gameSheet(name: string, density: number): HTMLCanvasElement {
+  // Soft gradients gain nothing from extra pixels, which would only make them slower to draw
+  return spriteSheet(name, /^(sky|sun)-|^headlights$/.test(name) ? 1 : density)
+}
+
 /** Registers a generated sprite with Phaser, with numbered frames if it is animated. */
 export function addSpriteTexture(textures: Phaser.Textures.TextureManager, name: string, density: number) {
   if (textures.exists(name)) return
-  // Soft gradients gain nothing from extra pixels, which would only make them slower to draw
-  if (/^(sky|sun)-|^headlights$/.test(name)) density = 1
-  const sheet = spriteSheet(name, density)
+  const sheet = gameSheet(name, density)
   // Declaring the size in game units keeps positions and hitboxes the same at any density.
   // Tiled layers are the exception: Phaser copies their pixels, so they are scaled when placed.
   const scale = TILED.test(name) ? 1 : density
