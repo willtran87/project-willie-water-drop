@@ -38,6 +38,10 @@ npm run preview
 npm test
 ```
 
+### Deployment
+
+Every pull request is tested and built by [GitHub Actions](.github/workflows/ci.yml). Each push to `main` that passes is published to the live site through the `gh-pages` branch, so don't edit that branch by hand.
+
 ## Project Structure
 
 ```
