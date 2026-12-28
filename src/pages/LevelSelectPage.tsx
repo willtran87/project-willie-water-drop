@@ -3,25 +3,31 @@ import { PageLayout } from '../components/layout/PageLayout'
 import { LevelCard } from '../components/ui/LevelCard'
 import { hasDarkSky, Prop, Scene } from '../components/ui/Scene'
 import { useGameProgress } from '../hooks/useGameProgress'
+import { PLACES } from '../art/places'
 import { DAY_INFO, DAYS } from '../data/days'
 import { getLevelsByDay } from '../data/levels'
 
 function DayBanner({ day }: { day: number }) {
+  const [first, second] = PLACES[day].trees
   return (
     <Scene
       day={day}
-      sunLeft="44%"
+      sunLeft="var(--sun)"
+      landmark="var(--landmark)"
       distant={<Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="var(--tower)" above={-90} />}
       lawn={
         <>
-          <Prop name="tree-oak" left="-3%" above={-16} />
-          <Prop name="tree-pine" right="22%" above={12} className="hidden sm:block" />
+          <Prop name={`tree-${first}`} left="-3%" above={-16} />
+          {day === 5
+            ? <Prop name="street-lamp" right="24%" above={28} className="hidden sm:block" />
+            : <Prop name={`tree-${second}`} right="-2%" above={-14} className="hidden sm:block" />}
         </>
       }
     >
       {day === 5 ? (
         <>
           <Prop name="jet-willie-idle" left="12%" scale={0.8} shadow />
+          <Prop name="headlights" left="calc(12% + var(--u) * 280)" above={-16} scale={0.9} />
           <Prop name="obsticle-4" right="16%" shadow className="hidden sm:block" />
         </>
       ) : (
@@ -67,7 +73,7 @@ export function LevelSelectPage() {
         </div>
       </nav>
 
-      <section className="relative h-[330px] overflow-hidden [--tower:-24%] [--u:0.8px] sm:h-[380px] sm:[--tower:4%] sm:[--u:1px]">
+      <section className="relative h-[330px] overflow-hidden [--landmark:32%] [--sun:62%] [--tower:-24%] [--u:0.8px] sm:h-[380px] sm:[--landmark:42%] sm:[--sun:50%] sm:[--tower:4%] sm:[--u:1px]">
         <DayBanner key={selectedDay} day={selectedDay} />
         <div className="relative mx-auto max-w-6xl px-5 pt-8 sm:px-8 sm:pt-10">
           <h1 className={`text-4xl font-semibold sm:text-5xl ${hasDarkSky(selectedDay) ? 'text-white' : 'text-ink'}`}>

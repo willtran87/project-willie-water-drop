@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { LEVEL_NAMES } from '../../data/levels'
 import type { LevelConfig, LevelProgress } from '../../types'
 import { Sprite } from './Sprite'
 
@@ -8,15 +9,9 @@ interface LevelCardProps {
   unlocked: boolean
 }
 
-const LEVEL_NAMES: Record<number, string> = {
-  1: 'Drip Start', 2: 'Puddle Jump', 3: 'Stream Run',
-  4: 'Rapids', 5: 'Waterfall', 6: 'Free Flow',
-}
-
 /** One valve on the day's water main. Clearing a level lets the water through to the next. */
 export function LevelCard({ level, progress, unlocked }: LevelCardProps) {
   const { levelInDay, isBonus, objective } = level
-  const name = LEVEL_NAMES[levelInDay] ?? `Level ${levelInDay}`
   const completed = Boolean(progress?.completed && progress?.triviaCorrect)
   const bestScore = progress?.bestScore ?? 0
   const hasBestScore = (progress?.attempts ?? 0) > 0 || bestScore > 0 || completed
@@ -35,7 +30,7 @@ export function LevelCard({ level, progress, unlocked }: LevelCardProps) {
         {isBonus ? <Sprite name="logo" scale={0.75} /> : levelInDay}
       </span>
       <span className="md:mt-3">
-        <span className="block font-display text-lg font-semibold leading-tight">{name}</span>
+        <span className="block font-display text-lg font-semibold leading-tight">{LEVEL_NAMES[levelInDay]}</span>
         <span className="mt-1 block text-sm text-ink/75">
           {!unlocked ? `Clear level ${levelInDay - 1} first` : objective ? `Score ${objective}` : 'Bonus run, no target'}
         </span>

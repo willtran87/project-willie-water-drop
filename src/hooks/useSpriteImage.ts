@@ -2,13 +2,19 @@ import { useEffect, useState } from 'react'
 import { createSpriteImage, getSpriteImage, type SpriteImage } from '../art/canvas'
 
 let queue: Promise<unknown> = Promise.resolve()
+const requests = new Map<string, Promise<SpriteImage | undefined>>()
 
 /** Draws sprites one at a time between frames, so a page full of them stays responsive. */
 function loadSpriteImage(name: string, density: number): Promise<SpriteImage | undefined> {
-  const image = queue
-    .then(() => new Promise(resolve => setTimeout(resolve, 0)))
-    .then(() => getSpriteImage(name, density) ?? createSpriteImage(name, density))
-  queue = image.catch(() => {})
+  const key = `${name}@${density}`
+  let image = requests.get(key)
+  if (!image) {
+    image = queue
+      .then(() => new Promise(resolve => setTimeout(resolve, 0)))
+      .then(() => getSpriteImage(name, density) ?? createSpriteImage(name, density))
+    requests.set(key, image)
+    queue = image.catch(() => {})
+  }
   return image
 }
 

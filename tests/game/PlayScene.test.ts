@@ -183,6 +183,68 @@ describe('PlayScene', () => {
     expect(scene.traffic.some((t: Internals) => t.vehicle.visible)).toBe(false)
   })
 
+  it.each([11, 51])('moves everything on a strip of ground together in level %i', levelId => {
+    startLevel(levelId)
+    scene.obstacleSpawner.update = () => {}
+    step(60, 1)
+    const lawnStrip = scene.strips.at(-1)
+    const places = () => lawnStrip.items.map(({ object }: Internals) => object.x)
+    const [before, lawn, road] = [places(), scene.lawn.tilePositionX, scene.road.tilePositionX]
+    step(60, 6)
+    const ground = levelId === 51 ? scene.road.tilePositionX - road : scene.lawn.tilePositionX - lawn
+    expect(ground).toBeGreaterThan(20)
+    places().forEach((x: number, i: number) => {
+      // Something that has just gone round to the start of its strip has moved by its whole length too
+      const moved = (before[i] - x + lawnStrip.loop) % lawnStrip.loop
+      expect(moved).toBeCloseTo(ground, 3)
+    })
+  })
+
+  it('lets Willie land and stop before asking the question', () => {
+    startLevel(11)
+    step(60, 30)
+    const reached = vi.fn()
+    gameEventEmitter.on(GameEvents.OBJECTIVE_REACHED, reached)
+    const obstacle = scene.obstacleSpawner.getInactive()
+    obstacle.spawn(700, 340, 'obsticle-4')
+    scene.collider.active = true
+    scene.handleJump()
+    step(60, 10)
+
+    scene.score = 399
+    scene.incrementScore()
+    step(60, 20)
+    expect(reached).not.toHaveBeenCalled()
+    step(60, 80)
+    gameEventEmitter.off(GameEvents.OBJECTIVE_REACHED, reached)
+
+    expect(reached).toHaveBeenCalledExactlyOnceWith({ score: 400, jumps: 1, levelId: 11 })
+    expect(scene.isDead).toBe(false)
+    expect(scene.player.onGround()).toBe(true)
+    expect(scene.player.texture.key).toBe('willie-professor')
+    expect(obstacle.alpha).toBe(0)
+
+    restart()
+    step(60, 30)
+    expect(scene.isGameRunning).toBe(true)
+    expect(scene.obstacleSpawner.pool.every((o: Internals) => o.alpha === 1)).toBe(true)
+  })
+
+  it('shows more sky and ground on a tall screen without changing the level', () => {
+    startLevel(11)
+    const level = () => ({ bounds: scene.physics.world.bounds.height, floor: scene.player.body.bottom, width: scene.scale.width })
+    step(60, 30)
+    const before = level()
+    // Headless mode has no renderer to resize, so only the camera is checked
+    scene.scale.resize = vi.fn()
+    game!.registry.set('aspect', 2.5)
+    game!.registry.set('aspect', 375 / 700)
+    expect(scene.scale.resize).toHaveBeenLastCalledWith(1000, 1867)
+    expect(scene.cameras.main.scrollY).toBeLessThan(-1000)
+    step(60, 30)
+    expect(level()).toEqual(before)
+  })
+
   it('does not accumulate obstacles across restarts', () => {
     startLevel(11)
     const group = scene.data.get('obstacleGroup')
@@ -199,10 +261,13 @@ describe('PlayScene', () => {
     scene.handleJump()
     step(60, 5)
     expect(setTexture).toHaveBeenLastCalledWith('willie-jump')
+    step(60, 25)
+    expect(setTexture).toHaveBeenLastCalledWith('willie-fall')
 
     play.mockClear()
-    step(60, 60)
-    expect(play).toHaveBeenCalledWith('willie-run', true)
+    step(60, 40)
+    expect(play).toHaveBeenNthCalledWith(1, 'willie-land')
+    expect(play).toHaveBeenLastCalledWith('willie-run', true)
 
     // Once he has crashed he should stay that way
     scene.player.hurt()

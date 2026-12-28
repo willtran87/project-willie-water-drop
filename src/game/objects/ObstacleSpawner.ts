@@ -9,10 +9,12 @@ const ANIMATED_OBSTACLES: Record<string, { animKey: string }> = {
 }
 
 const POOL_SIZE = 8
+const FADE_MS = 300
 
 export class ObstacleSpawner {
   private pool: Obstacle[] = []
   private respawnTime = 0
+  private isStopped = false
   private config: LevelConfig
 
   constructor(
@@ -33,9 +35,12 @@ export class ObstacleSpawner {
     const distance = gameSpeed * toReferenceFrames(delta)
     this.pool.forEach(obstacle => {
       if (!obstacle.active) return
+      if (this.isStopped) obstacle.setAlpha(Math.max(0, obstacle.alpha - delta / FADE_MS))
       obstacle.moveLeft(distance)
       if (obstacle.isOffScreen()) { obstacle.recycle() }
     })
+
+    if (this.isStopped) return
 
     // Delta-based spawn timer matching original:
     // respawnTime += delta * gameSpeed * spawnRateMultiplier; spawn when >= 1500
@@ -100,6 +105,11 @@ export class ObstacleSpawner {
     this.pool.push(obstacle)
     this.group.add(obstacle)
     return obstacle
+  }
+
+  /** Clears the way ahead: nothing new appears, and what is already there fades out. */
+  stop() {
+    this.isStopped = true
   }
 
   /** Destroys the pooled obstacles, which also removes them from the physics group. */

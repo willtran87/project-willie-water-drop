@@ -1,9 +1,10 @@
 import type { Raster } from './raster'
-import { renderGround, renderHills, renderRoad, renderSky, renderTown } from './backdrop'
+import { renderGround, renderHills, renderLawn, renderRiver, renderRoad, renderSky, renderSun, renderTown } from './backdrop'
+import { renderHeadlights, renderLandmark, renderStreetLamp } from './landmarks'
 import { HYDRANTS, METER_FRAMES, renderRootBall, renderShadow, renderTrafficCone, renderWaterMeter, ROOT_FRAMES } from './obstacles'
 import { renderBench, renderCloud, renderFountain, renderSignpost, renderTree, renderWaterTower } from './scenery'
 import { DRIVE_FRAMES, renderJetBig, renderJetSmall, renderJetWillie, renderMeterVan, renderStepVanBig, renderStepVanSmall, renderUtilityTruck } from './vehicles'
-import { renderDroplet, renderLogo, renderWillie, RUN_FRAMES } from './willie'
+import { LAND_FRAMES, renderDroplet, renderLanding, renderLogo, renderWillie, RUN_FRAMES } from './willie'
 
 interface Sprite {
   frames: number
@@ -19,9 +20,13 @@ const seed = Math.floor(Math.random() * 100000)
 /** Drawn separately for each day, in that day's colours, and named like `sky-3`. */
 const DAY_SPRITES: Record<string, (day: number) => Raster> = {
   'sky': renderSky,
+  'sun': renderSun,
   'hills': renderHills,
   'town': day => renderTown(day, seed),
+  'river': renderRiver,
+  'landmark': renderLandmark,
   'road': renderRoad,
+  'lawn': day => renderLawn(day, seed),
   'ground': day => renderGround(day, seed),
   'cloud-a': day => renderCloud(0, day),
   'cloud-b': day => renderCloud(1, day),
@@ -29,6 +34,9 @@ const DAY_SPRITES: Record<string, (day: number) => Raster> = {
   'tree-oak': day => renderTree('oak', day, seed),
   'tree-maple': day => renderTree('maple', day, seed + 1),
   'tree-pine': day => renderTree('pine', day, seed + 2),
+  'tree-birch': day => renderTree('birch', day, seed + 3),
+  'tree-willow': day => renderTree('willow', day, seed + 4),
+  'tree-poplar': day => renderTree('poplar', day, seed + 5),
   'water-tower-1': day => renderWaterTower(1, day),
   'water-tower-2': day => renderWaterTower(2, day),
 }
@@ -38,7 +46,9 @@ export const daySprite = (name: string, day: number) => `${name}-${day}`
 export const SPRITES: Record<string, Sprite> = {
   'willie': animated(RUN_FRAMES, i => renderWillie('run', (i / RUN_FRAMES) * Math.PI * 2)),
   'willie-idle': still(() => renderWillie('idle')),
-  'willie-jump': still(() => renderWillie('jump')),
+  'willie-jump': still(() => renderWillie('jump', 0, 1.05)),
+  'willie-fall': still(() => renderWillie('fall', 0, 1.02)),
+  'willie-land': animated(LAND_FRAMES, renderLanding),
   'willie-hurt': still(() => renderWillie('hurt')),
   'willie-cool': still(() => renderWillie('cool')),
   'willie-professor': still(() => renderWillie('professor')),
@@ -67,6 +77,8 @@ export const SPRITES: Record<string, Sprite> = {
   'signpost': still(renderSignpost),
   'traffic-cone': still(renderTrafficCone),
   'water-fountain': still(renderFountain),
+  'street-lamp': still(renderStreetLamp),
+  'headlights': still(renderHeadlights),
 
   ...Object.fromEntries([1, 2, 3, 4, 5].flatMap(day =>
     Object.entries(DAY_SPRITES).map(([name, render]) => [daySprite(name, day), still(() => render(day))]))),

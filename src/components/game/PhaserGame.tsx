@@ -28,7 +28,14 @@ export function PhaserGame({ className }: PhaserGameProps) {
       gameRef.current = new Phaser.Game(config)
     }, 0)
 
+    // Turning a phone changes the shape of the picture
+    const observer = new ResizeObserver(([{ contentRect: { width, height } }]) => {
+      if (width && height) gameRef.current?.registry.set('aspect', width / height)
+    })
+    observer.observe(containerRef.current)
+
     return () => {
+      observer.disconnect()
       clearTimeout(timer)
       gameRef.current?.destroy(true)
       gameRef.current = null

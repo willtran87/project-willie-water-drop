@@ -124,6 +124,8 @@ interface Placement {
   scale?: number
   flipX?: boolean
   rotate?: number
+  /** Taller above 1, squatter below it, keeping the same volume. */
+  stretch?: number
 }
 
 /** How much of the pixel at (x, y) a shape covers, which is what makes edges smooth. */
@@ -145,16 +147,18 @@ export class Painter {
   private readonly sin: number
   private readonly originX: number
   private readonly originY: number
+  private readonly stretch: number
   private readonly light: readonly [number, number, number]
 
   constructor(
     private readonly raster: Raster,
-    { x = 0, y = 0, scale = 1, flipX = false, rotate = 0 }: Placement = {},
+    { x = 0, y = 0, scale = 1, flipX = false, rotate = 0, stretch = 1 }: Placement = {},
     private readonly within?: Shape,
   ) {
     this.originX = x
     this.originY = y
     this.scale = scale
+    this.stretch = stretch
     this.flip = flipX ? -1 : 1
     this.cos = Math.cos(rotate)
     this.sin = Math.sin(rotate)
@@ -190,8 +194,8 @@ export class Painter {
       for (let px = left; px < right; px++) {
         const wx = (px + 0.5 - this.originX) / scale
         const wy = (py + 0.5 - this.originY) / scale
-        const x = (wx * this.cos + wy * this.sin) * this.flip
-        const y = -wx * this.sin + wy * this.cos
+        const x = (wx * this.cos + wy * this.sin) * this.flip * this.stretch
+        const y = (-wx * this.sin + wy * this.cos) / this.stretch
         const d = shape.d(x, y)
         let cover = coverage(shape, x, y, d, scale)
         if (cover > 0 && clip) cover *= coverage(clip, x, y, clip.d(x, y), scale)
@@ -207,8 +211,8 @@ export class Painter {
   private pixelBounds({ box }: Shape): [number, number, number, number] {
     const xs: number[] = []
     const ys: number[] = []
-    for (const bx of [box[0], box[2]]) {
-      for (const by of [box[1], box[3]]) {
+    for (const bx of [box[0] / this.stretch, box[2] / this.stretch]) {
+      for (const by of [box[1] * this.stretch, box[3] * this.stretch]) {
         const x = bx * this.flip
         xs.push(this.originX + (x * this.cos - by * this.sin) * this.scale)
         ys.push(this.originY + (x * this.sin + by * this.cos) * this.scale)

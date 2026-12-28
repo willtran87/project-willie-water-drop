@@ -4,11 +4,13 @@ import { Sprite } from '../ui/Sprite'
 interface GameOverOverlayProps {
   score: number
   target: number | null
+  /** The best score before this run. */
+  best: number
   onRestart: () => void
   onExit: () => void
 }
 
-export function GameOverOverlay({ score, target, onRestart, onExit }: GameOverOverlayProps) {
+export function GameOverOverlay({ score, target, best, onRestart, onExit }: GameOverOverlayProps) {
   const handleRestart = () => {
     gameEventEmitter.emit(GameEvents.RESTART)
     onRestart()
@@ -22,7 +24,7 @@ export function GameOverOverlay({ score, target, onRestart, onExit }: GameOverOv
           <h2 id="game-over-title" className="text-3xl font-semibold">Game over</h2>
           <p className="mt-1 text-ink/80">
             You scored <strong className="font-semibold text-ink">{score}</strong>
-            {target ? ` of the ${target} you need.` : '.'}
+            {target ? ` of the ${target} you need.` : score > best ? ', your best yet.' : `. Your best is ${best}.`}
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <button onClick={handleRestart} className="button button-primary">Try again</button>

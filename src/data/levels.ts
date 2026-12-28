@@ -19,6 +19,11 @@ const SPAWN_RANGES: Record<number, [number, number]> = {
 
 const OBJECTIVES = [400, 800, 1200, 1600, 2000]
 
+export const LEVEL_NAMES: Record<number, string> = {
+  1: 'Drip Start', 2: 'Puddle Jump', 3: 'Stream Run',
+  4: 'Rapids', 5: 'Waterfall', 6: 'Free Flow',
+}
+
 function makeLevels(): LevelConfig[] {
   const result: LevelConfig[] = []
   for (let day = 1; day <= 5; day++) {
@@ -47,6 +52,11 @@ export const levels: LevelConfig[] = makeLevels()
 
 export function getLevelById(id: number): LevelConfig | undefined {
   return levels.find(l => l.id === id)
+}
+
+/** Where to go after clearing a level: on to the next one, then the next day, and finally the last bonus run. */
+export function getNextLevel({ id, day, levelInDay }: LevelConfig): LevelConfig | undefined {
+  return getLevelById(levelInDay === 5 && day < 5 ? (day + 1) * 10 + 1 : id + 1)
 }
 
 export function getLevelsByDay(day: number): LevelConfig[] {

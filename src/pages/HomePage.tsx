@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { PageLayout } from '../components/layout/PageLayout'
 import { hasDarkSky, Prop, Scene } from '../components/ui/Scene'
+import { PLACES } from '../art/places'
 import { DAY_INFO, DAYS } from '../data/days'
 
 function HeroScene() {
@@ -9,9 +10,10 @@ function HeroScene() {
     <Scene
       day={1}
       sunLeft="var(--sun)"
+      landmark="var(--landmark)"
       distant={
         <>
-          <Prop name="cloud-b" left="46%" above={262} className="hidden sm:block" />
+          <Prop name="cloud-b" left="46%" above={262} className="hidden lg:block" />
           <Prop name="cloud-a" right="3%" above={205} className="hidden sm:block" />
           <Prop name="water-tower-2" right="6%" above={-90} className="hidden sm:block" />
         </>
@@ -58,14 +60,19 @@ const POSTERS: Record<number, ReactNode> = {
       <Prop name="water-meter" right="8%" above={2} />
     </>
   ),
-  5: <Prop name="jet-willie-idle" left="5%" scale={0.72} shadow />,
+  5: (
+    <>
+      <Prop name="jet-willie-idle" left="5%" scale={0.72} shadow />
+      <Prop name="headlights" left="calc(5% + var(--u) * 252)" above={-10} scale={0.8} />
+    </>
+  ),
 }
 
 function DayPoster({ day }: { day: number }) {
   return (
     <Link
       to={day === 1 ? '/levels' : `/levels?day=${day}`}
-      className="group relative block h-72 overflow-hidden rounded-xl [--u:0.62px] last:col-span-2 sm:h-80 md:last:col-span-1"
+      className="group relative block h-72 overflow-hidden rounded-xl [--u:0.62px] last:col-span-2 sm:h-80 md:col-span-2 md:nth-[n+4]:col-span-3 lg:col-span-1! lg:h-80"
     >
       <Scene
         day={day}
@@ -73,7 +80,8 @@ function DayPoster({ day }: { day: number }) {
         sunLeft="34%"
         className="transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
         distant={<Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="-22%" above={-110} />}
-        lawn={<Prop name={day % 2 === 0 ? 'tree-pine' : 'tree-maple'} left="-12%" above={day % 2 === 0 ? 12 : -18} />}
+        landmark="-30%"
+        lawn={<Prop name={`tree-${PLACES[day].trees[1]}`} left="-14%" above={-14} />}
       >
         {POSTERS[day]}
       </Scene>
@@ -88,7 +96,7 @@ function DayPoster({ day }: { day: number }) {
 export function HomePage() {
   return (
     <PageLayout>
-      <section className="relative h-[650px] overflow-hidden [--sun:80%] [--u:1px] sm:h-[620px] sm:[--sun:62%] sm:[--u:1.3px]">
+      <section className="relative h-[650px] overflow-hidden [--landmark:-200%] [--sun:80%] [--u:1px] sm:h-[600px] sm:[--landmark:9%] sm:[--sun:59%] lg:h-[660px] lg:[--sun:62%] lg:[--u:1.3px]">
         <HeroScene />
         <div className="relative mx-auto max-w-6xl px-5 pt-12 sm:px-8 sm:pt-20">
           <h1 className="max-w-xl text-[2.6rem] font-semibold leading-[1.05] sm:text-6xl">
@@ -110,7 +118,7 @@ export function HomePage() {
         <p className="mt-2 max-w-xl text-lg text-ink/85">
           Each day has six levels and a new trick to learn. Start with any of them.
         </p>
-        <div className="mt-7 grid grid-cols-2 gap-4 md:grid-cols-5">
+        <div className="mt-7 grid grid-cols-2 gap-4 md:grid-cols-6 lg:grid-cols-5">
           {DAYS.map(day => <DayPoster key={day} day={day} />)}
         </div>
       </section>

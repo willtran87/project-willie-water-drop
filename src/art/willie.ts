@@ -1,12 +1,15 @@
 import { circle, clamp, custom, drop, ellipse, grow, intersect, line, polygon, polyline, rect, rotate, subtract, union, type Point, type Shape } from './shapes'
 import { flat, paintSprite, ramp, rounded, vertical, type Painter, type Raster, type Shade } from './raster'
 
-export type Pose = 'idle' | 'run' | 'jump' | 'hurt' | 'cool' | 'professor' | 'sobbing'
+export type Pose = 'idle' | 'run' | 'jump' | 'fall' | 'hurt' | 'cool' | 'professor' | 'sobbing'
 
 // Every pose shares one frame size so Willie never shifts when his pose changes.
 export const WILLIE_WIDTH = 88
 export const WILLIE_HEIGHT = 94
 export const RUN_FRAMES = 12
+/** How squashed Willie is in each frame after he lands, before he is back in his stride. */
+const LANDING = [0.84, 0.89, 0.97, 1.03]
+export const LAND_FRAMES = LANDING.length
 
 // Built around #4b86e1, Willie's original blue.
 export const WATER = ramp('#2a5fbd', '#4b86e1', '#7db0f2')
@@ -41,6 +44,9 @@ function legs(p: Painter, pose: Pose, phase: number) {
   } else if (pose === 'jump') {
     limb(p, 53, 61, 82, -0.3, LEGS_FAR)
     limb(p, 44, 37, 84, 0.6, LEGS)
+  } else if (pose === 'fall') {
+    limb(p, 53, 59, 86, -0.25, LEGS_FAR)
+    limb(p, 44, 42, 88, 0.15, LEGS)
   } else if (pose === 'hurt') {
     limb(p, 53, 60, 87, -0.35, LEGS_FAR)
     limb(p, 44, 38, 88, 0.1, LEGS)
@@ -87,10 +93,11 @@ function smile(p: Painter, x: number, y: number, r: number, thickness = 0.75) {
   p.paint(polyline(arc, thickness), INK)
 }
 
-function headbandTails(p: Painter, phase: number) {
+/** `drift` is how far the tails are blown up or down by a jump. */
+function headbandTails(p: Painter, phase: number, drift: number) {
   const tail = (reach: number, rise: number, offset: number) => polyline(Array.from({ length: 8 }, (_, i): Point => {
     const t = i / 7
-    return [33 - reach * t, 31.5 + rise * t + Math.sin(phase + offset - t * 4) * 3 * t]
+    return [33 - reach * t, 31.5 + (rise + drift) * t + Math.sin(phase + offset - t * 4) * 3 * t]
   }), 1.9, 1.3)
   p.paint(tail(12, 6, 1.8), BAND, flat(0))
   p.paint(tail(15, -4, 0), BAND, flat(1))
@@ -119,6 +126,12 @@ function face(p: Painter, pose: Pose, shape: Shape) {
       eye(p, left, y, 1, -1.6, 6.1)
       eye(p, right, y, 0.9, -1.6, 6.1)
       p.paint(ellipse(54.5, 56, 2.1, 2.6), INK)
+      break
+    case 'fall':
+      // Watching where he is about to land
+      eye(p, left, y, 1.3, 1.9, 5.8)
+      eye(p, right, y, 1.2, 1.9, 5.8)
+      smile(p, 54.8, 51.8, 4.2)
       break
     case 'hurt':
       for (const x of [left, right]) {
@@ -159,21 +172,26 @@ function face(p: Painter, pose: Pose, shape: Shape) {
 export function drawWillie(p: Painter, pose: Pose, phase = 0) {
   const running = pose === 'run'
   const bob = running ? Math.abs(Math.sin(phase)) * 2 : 0
-  const lean = running ? -5 + Math.sin(phase * 2) * 1.5 : pose === 'jump' ? 3 : pose === 'hurt' ? -8 : 1.5
+  const lean = running ? -5 + Math.sin(phase * 2) * 1.5 : pose === 'jump' ? -4 : pose === 'fall' ? 4 : pose === 'hurt' ? -8 : 1.5
   const tipY = pose === 'sobbing' ? 13 : 6 - bob
   const shape = drop(CX, CY - bob, R, tipY, lean, 0.45)
-  const wearsBand = running || pose === 'jump' || pose === 'hurt'
+  const wearsBand = running || pose === 'jump' || pose === 'fall' || pose === 'hurt'
 
   if (pose === 'sobbing') p.paint(ellipse(CX, 89.5, 25, 3), TEAR, flat(0.3))
-  if (wearsBand) headbandTails(p, phase)
+  if (wearsBand) headbandTails(p, phase, pose === 'jump' ? 9 : pose === 'fall' ? -11 : 0)
   legs(p, pose, phase)
   body(p, shape, tipY, lean)
   if (wearsBand) headband(p, shape, pose === 'hurt' ? 3 : 0)
   face(p, pose, shape)
 }
 
-export const renderWillie = (pose: Pose, phase = 0): Raster =>
-  paintSprite(WILLIE_WIDTH, WILLIE_HEIGHT, p => drawWillie(p, pose, phase))
+/** `stretch` makes him taller or squatter while his feet stay where they are. */
+export const renderWillie = (pose: Pose, phase = 0, stretch = 1): Raster =>
+  paintSprite(WILLIE_WIDTH, WILLIE_HEIGHT, p => drawWillie(p, pose, phase), {
+    x: CX * (1 - 1 / stretch), y: 91 * (1 - stretch), stretch,
+  })
+
+export const renderLanding = (frame: number): Raster => renderWillie('run', (frame / RUN_FRAMES) * Math.PI * 2, LANDING[frame])
 
 /** A small splash droplet for the jump and running particles. */
 export const renderDroplet = (): Raster => paintSprite(12, 14, p => {

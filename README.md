@@ -6,12 +6,12 @@ An educational side-scrolling runner game built to celebrate [Drinking Water Wee
 
 Originally created for the City of Bloomington, MN as a Water Week engagement tool.
 
-![Willie Water Drop landing screen with pixel-art Willie next to the Bloomington water tower](docs/screenshots/title.png)
+![Willie Water Drop home page, with Willie on a park path in front of a bandshell and the Bloomington water tower](docs/screenshots/title.png)
 
 | Level Select | Runner Gameplay |
 | :---: | :---: |
-| ![Willie Water Drop level select screen showing Day 1 Drip Training and level cards](docs/screenshots/levels.png) | ![Willie Water Drop Day 1 gameplay with Willie approaching fire hydrants, utility vehicles, and the water tower](docs/screenshots/gameplay.png) |
-| *5 themed days and 30 levels with progressive mechanics* | *Dodge hydrants and utility vehicles to hit the score target* |
+| ![Willie Water Drop level select screen showing Day 1, Drip Training, with two of its six levels cleared](docs/screenshots/levels.png) | ![Willie Water Drop Day 1 gameplay, with Willie jumping over a fire hydrant](docs/screenshots/gameplay.png) |
+| *5 themed days and 30 levels with progressive mechanics* | *Dodge hydrants and water meters to hit the score target* |
 
 ## Tech Stack
 
@@ -51,17 +51,19 @@ src/
     vehicles.ts            # Jet truck, vans and pickup
     obstacles.ts           # Hydrants, water meters, root ball, traffic cone
     scenery.ts             # Trees, clouds, water towers, street furniture
-    backdrop.ts            # Sky, hills, town, road and ground for each day
+    landmarks.ts           # Each day's landmark, street lamps and headlights
+    places.ts              # Which trees, buildings and hills each day has
+    backdrop.ts            # Sky, hills, town, river, road and ground for each day
     sprites.ts             # List of sprites by name
     canvas.ts              # Turns sprites into images for Phaser and React
   game/
     textures.ts            # Registers a level's sprites and animations with Phaser
-    layout.ts              # Picture size, and sharper drawing on high-resolution screens
+    layout.ts              # Picture size and shape, and sharper drawing on high-resolution screens
     config.ts              # Phaser game configuration
     events.ts              # React <-> Phaser event bridge
     timing.ts              # Refresh-rate independent movement
     scenes/
-      PreloadScene.ts      # Audio loading, sprite drawing and progress bar
+      PreloadScene.ts      # Audio loading and sprite drawing
       PlayScene.ts         # Main gameplay loop
     objects/
       Player.ts            # Willie / Jet-Willie sprite and physics
@@ -70,9 +72,11 @@ src/
   components/
     game/
       PhaserGame.tsx       # Phaser lifecycle wrapper
-      HudOverlay.tsx       # Score, target, jumps display
+      LevelIntro.tsx       # Title card shown while a level loads
+      HudOverlay.tsx       # Score, target or best score, jumps
       GameOverOverlay.tsx  # Death screen
       TriviaModal.tsx      # Trivia question UI
+      LevelClearedOverlay.tsx # Win screen and next level
     layout/
       Header.tsx           # Navigation bar
       PageLayout.tsx       # Page wrapper
@@ -84,6 +88,7 @@ src/
     HomePage.tsx           # Landing page
     LevelSelectPage.tsx    # Day tabs + levels
     GamePage.tsx           # Game + HUD + modals
+    NotFoundPage.tsx       # Unknown addresses and level numbers
   data/
     days.ts                # Title, story and tips for each day
     levels.ts              # 30 level configurations
@@ -95,6 +100,9 @@ src/
   types/
     index.ts               # TypeScript interfaces
 public/
+  favicon.svg              # Tab icon
+  apple-touch-icon.png     # Home screen icon on phones
+  link-preview.png         # Picture shown when the site is shared
   assets/
     sprites/               # Character and obstacle spritesheets
     environment/           # Ground, clouds, trees, etc.
@@ -123,7 +131,7 @@ Each day introduces new mechanics. Levels 1-5 have score targets (400-2000 pts);
 
 ### Trivia
 
-Reaching a level's score target pauses the game and presents a water conservation trivia question. Answer correctly to clear the level and unlock the next one. Answering incorrectly resets the level.
+When Willie reaches a level's score target he runs to a stop and asks a water conservation trivia question. Answer correctly to clear the level and unlock the next one. Answering incorrectly resets the level.
 
 ### Day 5 Lane Mechanic
 
@@ -135,12 +143,14 @@ The game uses a hybrid React + Phaser architecture:
 
 - **React** handles routing, UI overlays (HUD, game over, trivia), and state persistence
 - **Phaser** handles rendering, physics, input, and gameplay logic
-- **Event bridge** (`gameEventEmitter`) connects the two — React emits `START_LEVEL`, `RESTART`, `TRIVIA_ANSWERED`; Phaser emits `SCORE_CHANGED`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
+- **Event bridge** (`gameEventEmitter`) connects the two — React emits `START_LEVEL`, `RESTART`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `SCORE_CHANGED`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
 - **`pendingLevelId`** resolves the race condition between React's useEffect timing and Phaser's scene lifecycle
 
 ### Canvas Sizing
 
 Levels are laid out in game units: a 1000x340 play area on Days 1-4, and 1200x420 on Day 5 for the larger Jet-Willie sprite. The picture is 60 units taller than the play area, to show the ground in front of Willie. On high-resolution screens the canvas holds two pixels per unit and the camera scales everything up, so the art stays sharp while positions, speeds and hitboxes stay the same.
+
+On phones the game fills the screen. The canvas takes the screen's shape and shows more sky and ground around the same play area, so levels play the same on every screen.
 
 ## License
 

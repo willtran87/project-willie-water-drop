@@ -9,7 +9,9 @@ export function createGameConfig(parent: string): Phaser.Types.Core.GameConfig {
   // Use the pending level's background color to avoid a flash of wrong color
   const level = pendingLevelId ? getLevelById(pendingLevelId) : null
   const bgColor = level?.backgroundColor ?? '#87CEEB'
-  const { width, height } = pictureSize(level ?? { canvasSize: [1000, 340] })
+  const container = document.getElementById(parent)
+  const aspect = container?.clientHeight ? container.clientWidth / container.clientHeight : undefined
+  const { width, height } = pictureSize(level ?? { canvasSize: [1000, 340] }, aspect)
   const density = pixelsPerUnit(width)
 
   return {
@@ -31,7 +33,7 @@ export function createGameConfig(parent: string): Phaser.Types.Core.GameConfig {
     },
     scene: [PreloadScene, PlayScene],
     callbacks: {
-      preBoot: game => { game.registry.set('density', density) },
+      preBoot: game => { game.registry.set({ density, aspect }) },
     },
     scale: {
       mode: Phaser.Scale.NONE,

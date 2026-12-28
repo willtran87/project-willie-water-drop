@@ -1,11 +1,13 @@
 import type Phaser from 'phaser'
 import { spriteSheet } from '../art/canvas'
+import { PLACES } from '../art/places'
 import { daySprite, isDaySprite, SPRITES } from '../art/sprites'
 import type { LevelConfig } from '../types'
 
 const TRAFFIC = ['vroom-vroom_small', 'vroom-vroom_big', 'jet-small', 'jet-big', 'meter-van', 'utility-truck']
 const ANIMATIONS = [
   { key: 'willie-run', sprite: 'willie', frameRate: 22 },
+  { key: 'willie-land', sprite: 'willie-land', frameRate: 22, repeat: 0 },
   { key: 'willie-jet', sprite: 'jet-willie', frameRate: 14 },
   { key: 'floating-water-meter', sprite: 'water-meter', frameRate: 16 },
   { key: 'floating-root-ball', sprite: 'root-ball', frameRate: 6 },
@@ -17,34 +19,40 @@ const ANIMATIONS = [
   { key: 'anim-utility-truck', sprite: 'utility-truck', frameRate: 10 },
 ]
 
-const LANDSCAPE = ['sky', 'hills', 'town', 'road', 'ground', 'cloud-a', 'cloud-b', 'cloud-c', 'tree-oak', 'tree-maple', 'tree-pine']
-const TILED = /^(hills|town|road|ground)-/
+const DAYLIGHT_ONLY = [...TRAFFIC, 'water-fountain', 'traffic-cone']
+const NIGHT_ONLY = ['street-lamp', 'headlights']
+const LANDSCAPE = ['sky', 'sun', 'hills', 'town', 'landmark', 'road', 'lawn', 'ground', 'cloud-a', 'cloud-b', 'cloud-c']
+const TILED = /^(hills|town|river|road|lawn|ground)-/
 
 /** Everything a level shows. Drawing takes time, so nothing else is included. */
 export function levelSprites({ day, waterTower, playerType }: LevelConfig): string[] {
-  const isTruckDay = playerType === 'jet-willie'
-  const unused = (name: string) => name === 'logo' || (isTruckDay ? TRAFFIC.includes(name) : name.startsWith('jet-willie'))
+  const { trees, river } = PLACES[day]
+  const unused = (name: string) => name === 'logo' || (playerType === 'jet-willie'
+    ? DAYLIGHT_ONLY.includes(name)
+    : NIGHT_ONLY.includes(name) || name.startsWith('jet-willie'))
+  const landscape = [...LANDSCAPE, waterTower, ...new Set(trees.map(kind => `tree-${kind}`))]
+  if (river) landscape.push('river')
   return [
     ...Object.keys(SPRITES).filter(name => !isDaySprite(name) && !unused(name)),
-    ...[...LANDSCAPE, waterTower].map(name => daySprite(name, day)),
+    ...landscape.map(name => daySprite(name, day)),
   ]
 }
 
 /** Makes a sprite and its animation ready to use in a scene, if they aren't already. */
 export function prepareSprite({ textures, anims, registry }: Phaser.Scene, name: string) {
   addSpriteTexture(textures, name, registry.get('density') ?? 1)
-  for (const { key, sprite, frameRate } of ANIMATIONS) {
+  for (const { key, sprite, frameRate, repeat = -1 } of ANIMATIONS) {
     if (sprite !== name || anims.exists(key)) continue
     const frames = anims.generateFrameNumbers(sprite, { start: 0, end: SPRITES[sprite].frames - 1 })
-    anims.create({ key, frames, frameRate, repeat: -1 })
+    anims.create({ key, frames, frameRate, repeat })
   }
 }
 
 /** Registers a generated sprite with Phaser, with numbered frames if it is animated. */
 export function addSpriteTexture(textures: Phaser.Textures.TextureManager, name: string, density: number) {
   if (textures.exists(name)) return
-  // The sky is all soft gradients, so extra pixels would only make it slower to draw
-  if (name.startsWith('sky-')) density = 1
+  // Soft gradients gain nothing from extra pixels, which would only make them slower to draw
+  if (/^(sky|sun)-|^headlights$/.test(name)) density = 1
   const sheet = spriteSheet(name, density)
   // Declaring the size in game units keeps positions and hitboxes the same at any density.
   // Tiled layers are the exception: Phaser copies their pixels, so they are scaled when placed.

@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { LAND_FRAMES } from '../../art/willie'
 
 type PlayerType = 'willie' | 'jet-willie'
 
@@ -19,6 +20,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private currentType: PlayerType = 'willie'
   private inBackground = false
   private isRunning = false
+  private isAirborne = false
   private lift = 0
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
@@ -116,11 +118,23 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.easeToLane()
       return
     }
-    if ((this.body as Phaser.Physics.Arcade.Body).onFloor()) {
-      this.play('willie-run', true)
-    } else {
+    const body = this.body as Phaser.Physics.Arcade.Body
+    // He starts each run a hair above the path, which shouldn't count as a jump
+    if (!body.onFloor() && body.bottom < this.scene.physics.world.bounds.bottom - 2) {
+      this.isAirborne = true
       this.anims.stop()
-      this.setTexture('willie-jump')
+      this.setTexture(body.velocity.y < 250 ? 'willie-jump' : 'willie-fall')
+      return
+    }
+    if (this.isAirborne) {
+      this.isAirborne = false
+      this.play('willie-land')
+      this.emit('land')
+    } else if (this.anims.getName() !== 'willie-land') {
+      this.play('willie-run', true)
+    } else if (!this.anims.isPlaying) {
+      // The landing covers the first few steps, so carry on from there
+      this.play({ key: 'willie-run', startFrame: LAND_FRAMES })
     }
   }
 
@@ -136,12 +150,21 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   startRunning() {
     this.isRunning = true
+    this.isAirborne = false
+    this.setPace(1)
     if (this.currentType === 'jet-willie') {
       this.play('willie-jet')
     } else {
       this.play('willie-run')
     }
   }
+
+  /** Slows the running animation down, from 1 to 0. */
+  setPace(pace: number) {
+    this.anims.timeScale = Math.max(pace, 0.35)
+  }
+
+  onGround(): boolean { return (this.body as Phaser.Physics.Arcade.Body).onFloor() }
 
   private stopRunning() {
     this.isRunning = false

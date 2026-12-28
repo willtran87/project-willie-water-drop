@@ -68,7 +68,7 @@ export class Obstacle extends Phaser.Physics.Arcade.Sprite {
     this.shadow
       .setPosition(this.x + this.width / 2, this.floor)
       .setDisplaySize(this.width * 1.25 * (1 - height), 14 * (1 - height))
-      .setAlpha(1 - height)
+      .setAlpha((1 - height) * this.alpha)
       .setDepth(this.depth - 1)
       .setVisible(true)
   }
@@ -79,6 +79,7 @@ export class Obstacle extends Phaser.Physics.Arcade.Sprite {
     this.setActive(false)
     this.setVisible(false)
     this.clearTint()
+    this.setAlpha(1)
     this.shadow.setVisible(false)
     this.setPosition(-100, -100)
     if (this.animKey) { this.anims.stop() }

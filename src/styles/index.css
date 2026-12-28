@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* Phones, and windows about that size: the game fills the screen */
+@custom-variant immersive {
+  @media (width < 900px), (height < 520px) {
+    @slot;
+  }
+}
+
 @theme {
   --color-ink: #16324f;
   --color-water: #2b66bd;
@@ -32,8 +39,8 @@
 #phaser-game-container canvas {
   display: block;
   width: 100% !important;
-  height: auto !important;
-  border-radius: 14px;
+  height: 100% !important;
+  object-fit: contain;
 }
 
 .button {
@@ -63,17 +70,13 @@
   border-color: var(--color-ink);
 }
 
-/* Pictures settle in as they are drawn */
-.appear {
-  animation: appear 0.35s ease-out;
+/* A landscape comes into view in one piece, once all of it has been drawn */
+.landscape {
+  transition: opacity 0.4s ease-out;
 }
 
 .dialog {
   animation: rise 0.25s ease-out;
-}
-
-@keyframes appear {
-  from { opacity: 0; }
 }
 
 @keyframes rise {
@@ -81,7 +84,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .appear, .dialog {
+  .dialog {
     animation: none;
+  }
+
+  .landscape {
+    transition: none;
   }
 }

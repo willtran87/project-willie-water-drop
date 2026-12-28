@@ -8,6 +8,9 @@ export interface SpriteImage {
   height: number
 }
 
+// Keeps the pixels in ordinary memory: fetching them back from the graphics card is slow
+const IN_MEMORY: CanvasRenderingContext2DSettings = { willReadFrequently: true }
+
 const sheets = new Map<string, HTMLCanvasElement>()
 const images = new Map<string, SpriteImage>()
 
@@ -22,7 +25,7 @@ export function spriteSheet(name: string, density = 1): HTMLCanvasElement {
 
   const { frames, render } = SPRITES[name]
   const canvas = document.createElement('canvas')
-  const context = canvas.getContext('2d')
+  const context = canvas.getContext('2d', IN_MEMORY)
   for (let frame = 0; frame < frames; frame++) {
     const { data, width, height } = atDensity(density, () => render(frame))
     if (frame === 0) {
@@ -43,9 +46,9 @@ export const getSpriteImage = (name: string, density: number) => images.get(`${n
 /** A sprite's first frame for use in HTML, trimmed to what is actually drawn. */
 export function createSpriteImage(name: string, density: number): SpriteImage | undefined {
   const sheet = spriteSheet(name, density)
-  const source = sheet.getContext('2d')
+  const source = sheet.getContext('2d', IN_MEMORY)
   const trimmed = document.createElement('canvas')
-  const target = trimmed.getContext('2d')
+  const target = trimmed.getContext('2d', IN_MEMORY)
   if (!source || !target) return undefined
 
   const frameWidth = sheet.width / SPRITES[name].frames
