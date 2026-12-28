@@ -1,0 +1,84 @@
+name: CI and deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Runs on main queue up, so an older build can never deploy over a newer one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ^24.15.0 # oldest Node 24 that jsdom supports
+          cache: npm
+
+      - run: npm ci
+      - run: npx vitest run
+      - run: npm run build # includes the type check
+
+      - name: Save the site for the deploy job
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  # GitHub Pages serves the gh-pages branch. This job has write access, so it
+  # only copies the finished build and never runs npm code.
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+
+      - name: Clear the previous build
+        run: git rm -rq --ignore-unmatch .
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+
+      - name: Publish to gh-pages
+        run: |
+          touch .nojekyll # serve the files as they are, without a Jekyll build
+          git add --all
+          if git diff --cached --quiet; then
+            echo "The site is already up to date"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -qm "Deploy ${GITHUB_SHA::7}"
+            git push origin HEAD:gh-pages
+          fi
+
+      # Pushes made with the built-in token don't start a Pages build, so ask for one.
+      - name: Request a Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
