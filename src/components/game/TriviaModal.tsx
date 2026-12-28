@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { TriviaQuestion } from '../../types'
-import { Sprite } from '../ui/Sprite'
+import { Sign } from '../ui/Sign'
 
 interface TriviaModalProps {
   question: TriviaQuestion
@@ -43,10 +43,9 @@ export function TriviaModal({ question, onAnswer }: TriviaModalProps) {
   }, [answered, question.correctIndex, onAnswer])
 
   const getOptionStyle = (index: number) => {
-    if (!answered) return 'border-ink/20 hover:border-water hover:bg-mist cursor-pointer'
-    if (index === question.correctIndex) return 'border-leaf bg-leaf/10'
-    if (index === selectedIndex) return 'border-hydrant bg-hydrant/10'
-    return 'border-ink/15 opacity-60'
+    if (!answered) return ''
+    if (index === question.correctIndex) return 'answer-right'
+    return index === selectedIndex ? 'answer-wrong' : 'opacity-55'
   }
 
   const letters = ['A', 'B', 'C', 'D']
@@ -54,35 +53,30 @@ export function TriviaModal({ question, onAnswer }: TriviaModalProps) {
   const hurry = timeLeft <= 5 && !answered
 
   return (
-    <div className="fixed inset-0 z-30 flex overflow-y-auto bg-ink/45 p-4">
-      <div role="dialog" aria-labelledby="trivia-question" className="dialog m-auto w-full max-w-2xl rounded-2xl bg-white p-5 sm:p-8">
-        <div className="flex items-start gap-5">
-          <Sprite name="willie-professor" className="hidden shrink-0 sm:block" />
-          <h2 id="trivia-question" className="flex-1 text-xl font-semibold leading-snug sm:text-2xl">
-            {question.question}
-          </h2>
-          <Countdown timeLeft={timeLeft} timeLimit={question.timeLimit} hurry={hurry} />
-        </div>
-
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          {question.options.map((option, i) => (
-            <button
-              key={i}
-              onClick={() => handleSelect(i)}
-              disabled={answered}
-              className={`flex min-h-14 items-baseline gap-3 rounded-lg border-[1.5px] px-4 py-3 text-left transition-colors ${getOptionStyle(i)}`}
-            >
-              <span className="font-display font-semibold text-water">{letters[i]}</span>
-              <span>{option}</span>
-            </button>
-          ))}
-        </div>
-
-        <p aria-live="polite" className={`mt-4 min-h-7 text-lg font-semibold ${isCorrect ? 'text-leaf' : 'text-hydrant'}`}>
-          {answered && (isCorrect ? 'Correct!' : selectedIndex === null ? "Time's up." : 'Not quite. The right answer is marked in green.')}
-        </p>
+    <Sign
+      title={question.question}
+      perch="willie-professor"
+      wide
+      aside={<Countdown timeLeft={timeLeft} timeLimit={question.timeLimit} hurry={hurry} />}
+    >
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        {question.options.map((option, i) => (
+          <button
+            key={i}
+            onClick={() => handleSelect(i)}
+            disabled={answered}
+            className={`button answer ${getOptionStyle(i)}`}
+          >
+            <span className="opacity-60">{letters[i]}</span>
+            <span>{option}</span>
+          </button>
+        ))}
       </div>
-    </div>
+
+      <p aria-live="polite" className="mt-5 -mb-2 min-h-7 text-lg font-semibold">
+        {answered && (isCorrect ? 'Correct!' : selectedIndex === null ? "Time's up." : 'Not quite. The right answer is marked in green.')}
+      </p>
+    </Sign>
   )
 }
 
@@ -91,10 +85,10 @@ function Countdown({ timeLeft, timeLimit, hurry }: { timeLeft: number; timeLimit
     <div
       role="timer"
       aria-label={`${timeLeft} seconds left`}
-      className={`relative flex h-14 w-14 shrink-0 items-center justify-center text-lg font-semibold tabular-nums ${hurry ? 'text-hydrant' : 'text-water'}`}
+      className={`relative flex h-14 w-14 shrink-0 items-center justify-center text-lg font-semibold tabular-nums ${hurry ? 'text-brass' : 'text-white'}`}
     >
       <svg viewBox="0 0 56 56" aria-hidden="true" className="absolute inset-0 -rotate-90" fill="none" strokeWidth="4">
-        <circle cx="28" cy="28" r="25" className="stroke-mist" />
+        <circle cx="28" cy="28" r="25" className="stroke-white/20" />
         <circle
           cx="28" cy="28" r="25" pathLength="1" stroke="currentColor"
           strokeDasharray={`${timeLeft / timeLimit} 1`}

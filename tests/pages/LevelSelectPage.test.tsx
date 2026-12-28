@@ -16,7 +16,7 @@ describe('LevelSelectPage', () => {
     )
 
     expect(screen.getByText('Jet-Willie')).toBeInTheDocument()
-    expect(screen.getByText('Day 5')).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Day 5,/)).toHaveAttribute('aria-current', 'page')
   })
 
   it('falls back to day 1 when the query string day is invalid', () => {
@@ -27,6 +27,6 @@ describe('LevelSelectPage', () => {
     )
 
     expect(screen.getByText('Drip Training')).toBeInTheDocument()
-    expect(screen.getByText('Day 1')).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Day 1,/)).toHaveAttribute('aria-current', 'page')
   })
 })

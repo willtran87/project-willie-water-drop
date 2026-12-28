@@ -1,21 +1,15 @@
 @import "tailwindcss";
 
-/* Phones, and windows about that size: the game fills the screen */
-@custom-variant immersive {
-  @media (width < 900px), (height < 520px) {
-    @slot;
-  }
-}
-
 @theme {
   --color-ink: #16324f;
   --color-water: #2b66bd;
-  --color-water-deep: #214f94;
+  --color-water-deep: #1d4685;
   --color-mist: #eaf2f1;
   --color-pipe: #c5d5d5;
-  --color-leaf: #2f6b57;
+  --color-leaf: #2f7a5d;
   --color-hydrant: #b9372f;
-  --color-brass: #e3b264;
+  --color-brass: #f0bd5e;
+  --color-brass-deep: #b98127;
 
   /* Gill Sans has been the voice of public notices for a century; the rest are its closest system
      relatives. Its 1 looks like a capital I, so set scores and level numbers in the body font. */
@@ -24,15 +18,50 @@
 }
 
 @layer base {
+  /* Everything over the pictures is sized in rems, so it grows with the window like the pictures do */
+  html {
+    font-size: clamp(100%, min(1.3vw, 2.25vh), 220%);
+  }
+
+  body {
+    background: var(--color-water);
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
   h1, h2, h3 {
     font-family: var(--font-display);
     text-wrap: balance;
   }
 
-  :focus-visible {
-    outline: 3px solid var(--color-water);
-    outline-offset: 3px;
+  button, a {
+    cursor: pointer;
   }
+
+  /* What a menu has chosen: dark on light skies, white on everything else */
+  :focus-visible {
+    outline: 0.2rem solid var(--ring, var(--color-ink));
+    outline-offset: 0.25rem;
+  }
+
+  .screen.text-white, .hud.text-white, .sign, .map-ground {
+    --ring: white;
+  }
+}
+
+/* Every screen fills the window, and nothing scrolls */
+.screen {
+  --margin: clamp(1rem, 2vw, 2rem);
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.corner {
+  padding: max(0.9rem, env(safe-area-inset-top)) max(var(--margin), env(safe-area-inset-right)) 0 max(var(--margin), env(safe-area-inset-left));
 }
 
 /* CSS sizes the game, not Phaser: the canvas may hold more pixels than it is shown at */
@@ -40,34 +69,273 @@
   display: block;
   width: 100% !important;
   height: 100% !important;
-  object-fit: contain;
+  /* The picture is a whole number of units, so it can be a hair narrower than the window */
+  object-fit: cover;
 }
 
+/* ---- Buttons: solid blocks that go down when pressed ---- */
+
 .button {
+  --face: white;
+  --edge: #a9bcc4;
   display: inline-block;
-  border-radius: 10px;
-  padding: 0.75rem 1.5rem;
+  border-radius: 0.875rem;
+  background: var(--face);
+  box-shadow: 0 0.3rem 0 var(--edge);
+  padding: 0.7rem 1.25rem;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
   font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  transition: transform 0.08s, box-shadow 0.08s;
 }
 
 .button-primary {
+  --face: var(--color-brass);
+  --edge: var(--color-brass-deep);
+}
+
+.button-large {
+  padding: 0.8rem 2rem;
+  font-size: 1.9rem;
+}
+
+.button:hover:enabled,
+a.button:hover,
+.icon-button:hover:enabled,
+a.icon-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0.42rem 0 var(--edge);
+}
+
+.button:active:enabled,
+a.button:active,
+.icon-button:active:enabled,
+a.icon-button:active {
+  transform: translateY(0.25rem);
+  box-shadow: 0 0.05rem 0 var(--edge);
+}
+
+.icon-button {
+  --edge: #a9bcc4;
+  display: flex;
+  width: 3rem;
+  height: 3rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.875rem;
+  background: white;
+  box-shadow: 0 0.3rem 0 var(--edge);
+  color: var(--color-ink);
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+
+/* ---- Signs: panels like the blue signs in the park ---- */
+
+.scrim {
+  background: rgb(13 32 54 / 0.5);
+  animation: appear 0.2s ease-out backwards;
+}
+
+.sign {
+  border-radius: 1.4rem;
   background: var(--color-water);
+  color: white;
+  animation: sign-in 0.35s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+}
+
+/* The white line just inside the edge */
+.sign::after {
+  content: "";
+  position: absolute;
+  inset: 0.45rem;
+  border: 0.18rem solid rgb(255 255 255 / 0.9);
+  border-radius: 1rem;
+  pointer-events: none;
+}
+
+.sign .button {
+  --edge: var(--color-water-deep);
+}
+
+.sign .button-primary {
+  --edge: var(--color-brass-deep);
+}
+
+.answer {
+  display: flex;
+  min-height: 3.75rem;
+  align-items: center;
+  gap: 0.9rem;
+  font-family: var(--font-sans);
+  font-size: 1.1rem;
+  text-align: left;
+  white-space: normal;
+}
+
+.sign .answer-right {
+  --face: var(--color-leaf);
+  --edge: #1c4d3a;
   color: white;
 }
 
-.button-primary:hover {
-  background: var(--color-water-deep);
+.sign .answer-wrong {
+  --face: var(--color-hydrant);
+  --edge: #7a1f19;
+  color: white;
 }
 
-.button-secondary {
-  border: 1.5px solid rgb(22 50 79 / 0.35);
+@keyframes appear {
+  from { opacity: 0; visibility: hidden; }
+}
+
+@keyframes sign-in {
+  from { opacity: 0; visibility: hidden; transform: translateY(28px) scale(0.96); }
+}
+
+/* ---- Playing ---- */
+
+.hud {
+  padding: max(0.9rem, env(safe-area-inset-top)) max(var(--margin), env(safe-area-inset-right)) 0 max(var(--margin), env(safe-area-inset-left));
+}
+
+.hint {
+  bottom: max(1.1rem, env(safe-area-inset-bottom));
+}
+
+/* There is little ground to write on below the path on a phone */
+@media (width < 640px) or (height < 520px) {
+  .hint { bottom: max(0.4rem, env(safe-area-inset-bottom)); gap: 0.2rem; }
+  .hint p:first-child { padding-block: 0.15rem; font-size: 1rem; }
+}
+
+.gauge {
+  position: relative;
+  height: 0.875rem;
+  border-radius: 0.44rem;
+  background: linear-gradient(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.85));
+  box-shadow: 0 0 0 2px rgb(22 50 79 / 0.55);
+}
+
+.gauge-water {
+  height: 100%;
+  background: linear-gradient(#7db0f2, #4b86e1 50%, #2a5fbd);
+  transition: transform 0.1s linear;
+}
+
+.gauge-golden {
+  background: linear-gradient(#f8d793, var(--color-brass) 50%, var(--color-brass-deep));
+}
+
+.score-meter {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.125rem;
+  border-radius: 0.55rem;
+  background: var(--color-ink);
+  padding: 0.25rem;
   color: var(--color-ink);
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
-.button-secondary:hover {
-  border-color: var(--color-ink);
+.score-meter span {
+  display: flex;
+  width: 1.35rem;
+  height: 2.2rem;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(#cfdadb, white 28%, white 72%, #cfdadb);
+}
+
+.score-meter span:first-child { border-radius: 0.3rem 0 0 0.3rem; }
+.score-meter span:last-child { border-radius: 0 0.3rem 0.3rem 0; }
+
+@media (width >= 640px) and (height >= 520px) {
+  .score-meter { font-size: 2rem; }
+  .score-meter span { width: 1.8rem; height: 2.9rem; }
+}
+
+.score-tick {
+  animation: tick 0.35s ease-out;
+}
+
+@keyframes tick {
+  35% { transform: scale(1.12); }
+}
+
+/* ---- Title screen ---- */
+
+/* As large as the window allows, so about the same amount of town is always in view */
+.title-screen {
+  --u: max(0.1vw, 100dvh / 640);
+}
+
+.logo {
+  margin-top: max(9.5dvh, 4.2rem);
+  font-size: min(16vw, 16dvh);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 0.88;
+}
+
+.logo > span {
+  display: block;
+  white-space: nowrap;
+}
+
+.logo-i {
+  position: relative;
+  display: inline-block;
+}
+
+.logo-drop {
+  position: absolute;
+  left: 50%;
+  bottom: 0.7em;
+  width: 0.2em;
+  height: auto;
+  max-width: none;
+  transform: translateX(-50%);
+}
+
+.title-menu {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.1rem 1rem;
+  width: min(100%, 23rem);
+  margin-top: min(5dvh, 2.5rem);
+}
+
+.credit {
+  position: absolute;
+  bottom: max(0.7rem, env(safe-area-inset-bottom));
+  padding: 0.15rem 0.9rem;
+  border-radius: 1rem;
+  color: white;
+  font-size: 0.95rem;
+  text-wrap: balance;
+}
+
+.credit:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (width < 640px) {
+  .logo { margin-top: max(11dvh, 6.2rem); }
+  .credit { bottom: max(0.45rem, env(safe-area-inset-bottom)); font-size: 0.8rem; }
+}
+
+/* Low, wide windows, such as a phone on its side */
+@media (height < 520px) {
+  .credit { bottom: 0.1rem; font-size: 0.8rem; }
+  .logo { margin-top: 5dvh; font-size: 19dvh; }
+  .title-menu { grid-template-columns: auto auto auto; width: auto; align-items: center; margin-top: 6dvh; }
+  .title-menu .button-large { grid-column: auto; padding: 0.6rem 1.6rem; font-size: 1.5rem; }
 }
 
 /* A landscape comes into view in one piece, once all of it has been drawn */
@@ -75,20 +343,280 @@
   transition: opacity 0.4s ease-out;
 }
 
-.dialog {
-  animation: rise 0.25s ease-out;
+:root:has(.water) .landscape {
+  transition: none;
 }
 
+/* Everything in a moving scene starts together, so Willie's hops stay in time with the hydrants */
+.moving .passing {
+  animation: pass var(--time) linear infinite;
+}
+
+.running .frames,
+.moving .running .frames {
+  animation: frames 0.55s steps(var(--frames)) infinite;
+}
+
+.hop {
+  transform-origin: 50% 100%;
+}
+
+.hop-up, .hop-down {
+  opacity: 0;
+}
+
+.ground-shadow {
+  height: calc(var(--u) * 16);
+  margin-bottom: calc(var(--u) * -8);
+  background: radial-gradient(closest-side, rgb(31 44 68 / 0.38), transparent);
+}
+
+.moving .hop { animation: hop 4s infinite; }
+.moving .hop-run { animation: on-the-ground 4s infinite; }
+.moving .hop-up { animation: going-up 4s infinite; }
+.moving .hop-down { animation: coming-down 4s infinite; }
+.moving .hop-shadow { animation: hop-shadow 4s infinite; }
+
+@keyframes pass {
+  to { transform: translateX(calc(var(--u) * var(--span) * -1)); }
+}
+
+@keyframes frames {
+  to { transform: translateX(-100%); }
+}
+
+@keyframes hop {
+  0%, 40% { transform: none; animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1); }
+  48% { transform: translateY(calc(var(--u) * -165)); animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33); }
+  56% { transform: none; }
+  57.5% { transform: scale(1.12, 0.86); }
+  60%, 100% { transform: none; }
+}
+
+@keyframes on-the-ground {
+  0%, 40% { opacity: 1; }
+  40.01%, 55.99% { opacity: 0; }
+  56%, 100% { opacity: 1; }
+}
+
+@keyframes going-up {
+  0%, 40% { opacity: 0; }
+  40.01%, 49% { opacity: 1; }
+  49.01%, 100% { opacity: 0; }
+}
+
+@keyframes coming-down {
+  0%, 49% { opacity: 0; }
+  49.01%, 55.99% { opacity: 1; }
+  56%, 100% { opacity: 0; }
+}
+
+@keyframes hop-shadow {
+  0%, 40%, 56%, 100% { transform: none; }
+  48% { transform: scale(0.5); opacity: 0.5; }
+}
+
+/* ---- Level map ---- */
+
+.map-town {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+  container-type: size;
+  --landmark: 40%;
+  --sun: 60%;
+  --tower: 5%;
+  --u: min(100cqh / 400, 100cqw / 580);
+}
+
+.map-title {
+  position: relative;
+  padding: 5.4rem max(var(--margin), env(safe-area-inset-left)) 0;
+}
+
+.map-ground {
+  position: relative;
+  overflow: hidden;
+  border-top: 0.875rem solid;
+  padding: 1.6rem 0 max(1.4rem, env(safe-area-inset-bottom));
+  color: white;
+}
+
+.map-ground ol,
+.walker {
+  --columns: 6;
+  --column: var(--wide);
+}
+
+.map-ground ol {
+  display: grid;
+  max-width: 76rem;
+  grid-template-columns: repeat(var(--columns), 1fr);
+  margin: 0 auto;
+  row-gap: 1.1rem;
+}
+
+/* Lines up with the stops, which are centred in the same width */
+.walker {
+  position: absolute;
+  left: max(var(--u) * var(--half), 50% + min(100%, 76rem) * ((var(--column) + 0.5) / var(--columns) - 0.5));
+  transform: translateX(-50%);
+  transition: left 0.45s ease-in-out;
+}
+
+.stop {
+  --valve: 4.5rem;
+  position: relative;
+}
+
+.stop-label {
+  position: relative;
+  display: block;
+  border-radius: 12px;
+  padding: 0 0.25rem;
+  text-align: center;
+}
+
+.stop-label:focus-visible {
+  outline: none;
+}
+
+.stop-label:focus-visible .valve {
+  outline: 0.25rem solid white;
+  outline-offset: 0.25rem;
+}
+
+.valve {
+  display: flex;
+  width: var(--valve);
+  height: var(--valve);
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  border: 0.3rem solid #dfe9e8;
+  border-radius: 50%;
+  background: white;
+  color: var(--color-ink);
+  font-size: 1.8rem;
+  font-weight: 700;
+  transition: transform 0.12s;
+}
+
+a:hover > .valve, a:focus-visible > .valve { transform: scale(1.08); }
+a:active > .valve { transform: scale(0.95); }
+
+.valve-open { background: var(--color-water); color: white; }
+.valve-next { background: var(--color-brass); }
+.valve-shut { border-color: #8fa3aa; background: #5b7079; color: #c3d0d3; }
+
+/* The main runs behind the valves and out of both sides of the picture */
+.main-in, .main-out {
+  position: absolute;
+  top: calc(var(--valve) / 2 - 0.75rem);
+  width: 50%;
+  height: 1.5rem;
+  background: linear-gradient(#e9f1f0, #b9cbcc 55%, #8ea6aa);
+}
+
+.main-in { right: 50%; }
+.main-out { left: 50%; }
+.main-full { background: linear-gradient(#8fbdf6, #4b86e1 50%, #2a5fbd); }
+
+.stop:nth-child(6n + 1) .main-in, .stop:nth-child(6n) .main-out { width: calc(50% + 50vw); }
+
+.day-tile {
+  display: flex;
+  min-width: 2.6rem;
+  height: 2.6rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  border: 0.18rem solid rgb(255 255 255 / 0.75);
+  border-radius: 0.75rem;
+  font-weight: 700;
+  transition: transform 0.12s;
+}
+
+.day-tile:hover { transform: translateY(-2px); }
+.day-tile[aria-current] { border-color: var(--color-brass); box-shadow: 0 0 0 0.18rem var(--color-ink); }
+
+@media (width >= 640px) {
+  .day-tile { padding: 0 0.8rem; }
+}
+
+/* Taller than wide, such as a tablet held upright: keep the sun clear of the tower */
+@media (max-aspect-ratio: 1) and (width >= 640px) {
+  .map-town { --sun: 40%; }
+}
+
+@media (width < 640px) {
+  .map-town { --tower: -30%; --sun: 78%; --landmark: 34%; --u: min(100cqh / 400, 100cqw / 400); }
+  .map-ground ol, .walker { --columns: 3; --column: var(--narrow); }
+  .stop { --valve: 3.75rem; }
+  .stop:nth-child(3n + 1) .main-in, .stop:nth-child(3n) .main-out { width: calc(50% + 50vw); }
+}
+
+@media (height < 520px) {
+  .map-title { padding-top: 0.9rem; padding-left: calc(max(var(--margin), env(safe-area-inset-left)) + 4.2rem); }
+  .map-ground { border-top-width: 8px; padding: 0.8rem 0; }
+  .stop { --valve: 3.4rem; }
+}
+
+/* ---- Water between screens ---- */
+
+.water {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--color-water), var(--color-water) 25%, var(--color-water-deep));
+}
+
+/* Two rows of waves along the top, the paler one behind */
+.water::before,
+.water::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 calc(100% - 1px);
+  height: 26px;
+  background-size: 180px 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 26' preserveAspectRatio='none'%3E%3Cpath fill='%232b66bd' d='M0 26V13C30 13 30 3 60 3s45 17 75 17 30-7 45-7v13z'/%3E%3C/svg%3E");
+  animation: waves 0.9s linear infinite;
+}
+
+.water::before {
+  height: 40px;
+  background-size: 260px 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 26' preserveAspectRatio='none'%3E%3Cpath fill='%237db0f2' d='M0 26V13C30 13 30 3 60 3s45 17 75 17 30-7 45-7v13z'/%3E%3C/svg%3E");
+  animation-direction: reverse;
+  animation-duration: 1.3s;
+}
+
+.water-rising { animation: rise 0.42s cubic-bezier(0.4, 0, 0.3, 1) both; }
+.water-draining { animation: drain 0.65s cubic-bezier(0.6, 0, 0.5, 1) both; }
+
 @keyframes rise {
-  from { opacity: 0; transform: translateY(12px); }
+  from { transform: translateY(calc(100% + 44px)); }
+}
+
+@keyframes drain {
+  to { transform: translateY(calc(100% + 44px)); }
+}
+
+@keyframes waves {
+  to { background-position-x: 180px; }
+}
+
+.water::before { animation-name: waves-behind; }
+
+@keyframes waves-behind {
+  to { background-position-x: 260px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dialog {
-    animation: none;
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
   }
 
-  .landscape {
-    transition: none;
-  }
+  .water-draining { opacity: 0; transition: opacity 0.4s !important; }
 }

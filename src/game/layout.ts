@@ -39,8 +39,8 @@ export function pictureSize({ canvasSize: [width, playHeight] }: Pick<LevelConfi
 
 /** How many canvas pixels to use per game unit, so the art stays sharp on high-resolution screens. */
 export function pixelsPerUnit(width: number): number {
-  const shownWidth = Math.min(window.innerWidth, width)
-  if ((shownWidth * window.devicePixelRatio) / width < 1.2) return 1
-  // Only the WebGL renderer can draw textures at a different size from the art
+  if ((window.innerWidth * window.devicePixelRatio) / width < 1.2) return 1
+  // Only the WebGL renderer can draw textures at a different size from the art.
+  // Anything between 1 and 2 lets the edges of tiles and frames show through as thin lines.
   return document.createElement('canvas').getContext('webgl') ? 2 : 1
 }

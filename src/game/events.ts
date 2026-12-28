@@ -14,6 +14,7 @@ export const GameEvents = {
   TRIVIA_ANSWERED: 'trivia-answered',
   PAUSE: 'pause',
   RESUME: 'resume',
+  MUTE: 'mute',
 } as const
 
 export const gameEventEmitter = new Phaser.Events.EventEmitter()
