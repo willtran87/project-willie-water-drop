@@ -128,6 +128,19 @@ it.each([
   expect(update()).toBeNull()
 })
 
+it('does not close a sign that is being read', async () => {
+  await openAndSkip()
+  await go('/')
+  latest = async () => new Response(pageWith(NEW))
+  const sign = document.body.appendChild(document.createElement('div'))
+  sign.setAttribute('role', 'dialog')
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+  expect(update()).toBeNull()
+  sign.remove()
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+  expect(update()).toBe(NEW)
+})
+
 it('does not end full screen', async () => {
   latest = async () => new Response(pageWith(NEW))
   await openAndSkip()

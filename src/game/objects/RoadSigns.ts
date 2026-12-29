@@ -38,8 +38,8 @@ export class RoadSigns {
     this.names = RHYMES[config.day][rhyme].map((_, sign) => signName(config.day, rhyme, sign))
   }
 
-  /** `edge` is how much of the level is in view, and `isTaken` says whether something else already stands at a place. */
-  update(speed: number, dt: number, edge: number, isTaken: (x: number) => boolean) {
+  /** `edge` is how much of the level is in view, and `isTaken` says whether something else already stands at a place. A rhyme that is up already is finished, even if it `isLast`. */
+  update(speed: number, dt: number, edge: number, isTaken: (x: number) => boolean, isLast = false) {
     this.signs = this.signs.filter(({ board, shadow }) => {
       board.x -= speed * toReferenceFrames(dt)
       shadow?.setX(board.x)
@@ -50,7 +50,7 @@ export class RoadSigns {
     })
 
     // Nothing to put up until all of them are painted
-    if (speed <= 0 || !this.names.every(name => this.scene.textures.exists(name))) return
+    if (speed <= 0 || (isLast && this.next === 0) || !this.names.every(name => this.scene.textures.exists(name))) return
     this.wait -= dt / 1000
     if (this.wait > 0 || isTaken(edge + PAST_EDGE)) return
     const { above, depth, tint, shadow } = this.place

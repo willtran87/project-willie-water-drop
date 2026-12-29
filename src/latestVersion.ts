@@ -61,8 +61,9 @@ export function useLatestVersion() {
     const holdOff = () => { isBusy = true }
     const look = async () => {
       const version = await findNewer()
-      // Loading again would end full screen, and lose whatever the browser won't keep
-      if (version && !isBusy && !document.fullscreenElement && isAllKept()) loadAgain(version)
+      // Loading again would end full screen, close a sign that is being read, and lose whatever the browser won't keep
+      const isReading = document.querySelector('[role="dialog"]') !== null
+      if (version && !isBusy && !isReading && !document.fullscreenElement && isAllKept()) loadAgain(version)
     }
     const onVisibilityChange = () => {
       if (document.hidden) return

@@ -4,6 +4,7 @@ import { PlayScene } from '../../src/game/scenes/PlayScene'
 import { play } from '../../src/audio/effects'
 import { gameEventEmitter, GameEvents } from '../../src/game/events'
 import { ROUNDS as AL_ROUNDS, WANTED } from '../../src/game/objects/AlGBloom'
+import { FROM_EDGE } from '../../src/game/objects/BossFight'
 import { ROUNDS as DRIPPY_ROUNDS } from '../../src/game/objects/Drippy'
 import { ROUNDS as MURK_ROUNDS } from '../../src/game/objects/Murk'
 import { prepareSprite } from '../../src/game/textures'
@@ -254,6 +255,58 @@ describe.each(BOSSES)('the fight with %s', boss => {
     expect(hisOwn()).toEqual([])
     expect(scene.score).toBe(0)
   })
+
+  it('hears about every jump and bump, though the score stands still', () => {
+    const [onScore, onBump] = [vi.fn(), vi.fn()]
+    gameEventEmitter.on(GameEvents.SCORE_CHANGED, onScore)
+    gameEventEmitter.on(GameEvents.BUMPED, onBump)
+    meet(boss)
+    playOn(() => scene.fight.phase === 'busy')
+    scene.handleJump()
+    expect(onScore).toHaveBeenLastCalledWith({ score: 400, jumps: scene.player.getJumpCount() })
+    playOn(() => scene.fight.isLaughing)
+    expect(onBump).toHaveBeenCalledTimes(played('bump'))
+    gameEventEmitter.off(GameEvents.SCORE_CHANGED, onScore)
+    gameEventEmitter.off(GameEvents.BUMPED, onBump)
+  })
+
+  it('stays in view when a phone is turned, and leaves the view as it was', () => {
+    game!.registry.set('aspect', 390 / 844)
+    scene.startLevel(LEVELS[boss], 0)
+    const { view } = scene
+    game!.registry.set('aspect', 844 / 390)
+    meet(boss)
+    playOn(() => scene.fight.phase === 'busy')
+    const wide = scene.view
+    game!.registry.set('aspect', 390 / 844)
+    scene.fitView()
+    expect(scene.view).toBeLessThan(wide)
+    step(1)
+    expect(scene.fight.x).toBe(scene.view - FROM_EDGE)
+    gameEventEmitter.emit(GameEvents.RESTART, true)
+    expect(scene.view).toBe(view)
+  })
+})
+
+it('sinks only once when Willie jumps right over the machine', () => {
+  meet('murk')
+  playOn(() => scene.fight.phase === 'waiting', 'murk')
+  const { height, machineX } = scene.fight
+  scene.fight.tryAgain()
+  for (let i = 0; i < 40; i++) {
+    step(1)
+    expect(scene.fight.height).toBeCloseTo(height)
+  }
+  expect(scene.fight.machineX).toBeGreaterThan(machineX - 1)
+})
+
+it('is not in front of the water tower, or of a rhyme that has only begun', () => {
+  for (const boss of BOSSES) {
+    meet(boss)
+    playOn(() => scene.fight.phase === 'busy')
+    const { body, x } = scene.fight
+    expect(scene.waterTower.x, boss).toBeLessThan(x - body.width / 2)
+  }
 })
 
 describe('room for error', () => {

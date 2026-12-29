@@ -56,7 +56,7 @@ function Actor({ name, density, scale = 1 }: { name: string; density: number; sc
 }
 
 /** Willie on his way along a pipe as it fills, to whatever is waiting for him at the other end. */
-function Approach({ level, progress }: { level: LevelConfig; progress: number }) {
+function Approach({ level, progress, onlyQuestionLeft }: { level: LevelConfig; progress: number; onlyQuestionLeft: boolean }) {
   const { day, levelInDay, playerType, obstacleTypes, state, boss } = level
   const isDriving = playerType === 'jet-willie'
   const [density] = useState(() => levelDensity(level))
@@ -69,7 +69,7 @@ function Approach({ level, progress }: { level: LevelConfig; progress: number })
           </div>
         </div>
         {boss
-          ? <Actor name={`portrait-${boss}`} density={density} scale={0.44} />
+          ? <Actor name={`portrait-${boss}${onlyQuestionLeft ? '-fixed' : ''}`} density={density} scale={0.44} />
           : <Actor name={obstacleTypes[(day + levelInDay - 2) % obstacleTypes.length]} density={density} />}
       </div>
       <Gauge level={progress} />
@@ -118,7 +118,7 @@ export function LevelIntro({ level, best, onlyQuestionLeft = false, started }: L
           <h1 className="headline intro-name">{opensStop ? DAY_INFO[day].title : name}</h1>
           {water && <p className="intro-goal">{STATE_INFO[water].news}</p>}
           <p className="intro-goal">{goal}</p>
-          <Approach level={level} progress={isReady ? 1 : progress} />
+          <Approach level={level} progress={isReady ? 1 : progress} onlyQuestionLeft={onlyQuestionLeft} />
         </div>
       </Water>
     </div>

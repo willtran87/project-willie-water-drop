@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     LOAD_PROGRESS: 'load-progress',
     PAUSE: 'pause',
     RESUME: 'resume',
+    BUMPED: 'bumped',
   },
   emit: vi.fn(),
   on: vi.fn(),
@@ -267,6 +268,14 @@ describe('GamePage', () => {
     mocks.getProgress.mockReturnValue({ completed: true, bestScore: 100, triviaCorrect: true, attempts: 1 })
     renderGame(51)
     expect(mocks.setPendingLevel).toHaveBeenLastCalledWith(51, 0)
+  })
+
+  it('counts a bump into a boss, which does not end the run', () => {
+    renderGame(15)
+    const [, onBumped] = mocks.on.mock.calls.find(([event]) => event === 'bumped')!
+    onBumped()
+    expect(mocks.addDeath).toHaveBeenCalledExactlyOnceWith(15)
+    expect(mocks.recordLevelAttempt).not.toHaveBeenCalled()
   })
 
   it('says who got him, and keeps the score', async () => {

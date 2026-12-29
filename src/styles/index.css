@@ -590,18 +590,27 @@ a.icon-button:active {
 
 /* Low, wide windows, such as a phone on its side */
 @media (height < 520px) {
+  .map-stop .stop-boss { scale: 0.85; transform-origin: 0 100%; }
   .credit { bottom: 0.1rem; font-size: 0.8rem; }
   .logo { margin-top: 7dvh; font-size: 17dvh; }
   /* Two rows, which are narrow enough to leave Willie room beside them */
   .title-menu { display: flex; flex-wrap: wrap; gap: 0.5rem 0.6rem; width: 26rem; align-items: center; justify-content: center; margin-top: 3dvh; }
+  .title-menu:has(.title-row-full) { width: 30rem; }
   .title-row { display: contents; }
   .title-row .button { flex: none; }
   .title-menu .button:not(.button-large) { padding-inline: 0.55rem; font-size: 1.15rem; }
   .title-menu .button-large { padding: 0.5rem 1rem 0.4rem; font-size: 1.5rem; }
 }
 
+/* The longer menu leaves Willie less room */
+@media (height < 520px) and (width < 760px) {
+  .title-menu:has(.title-row-full) { width: 26rem; }
+  .title-menu:has(.title-row-full) .button:not(.button-large) { padding-inline: 0.4rem; font-size: 1.03rem; }
+}
+
 @media (height < 520px) and (width < 640px) {
   .title-menu { gap: 0.4rem 0.45rem; width: 21rem; }
+  .title-menu:has(.title-row-full) { width: 25rem; }
   .title-menu .button:not(.button-large) { padding-inline: 0.4rem; font-size: 1rem; }
   .title-menu .button-large { padding-inline: 0.8rem; font-size: 1.3rem; }
 }
@@ -616,6 +625,7 @@ a.icon-button:active {
 .opening {
   background: #000;
   color: var(--color-cream);
+  outline: none;
 }
 
 .opening-picture {
@@ -1106,6 +1116,7 @@ a.icon-button:active {
 @media (width < 640px) {
   .title-screen { --tower: -3%; --sun-drop: 92; }
   .title-tower { translate: 0 max(0px, 28.6rem - 46dvh); }
+  .title-screen:has(.title-row-full) .title-tower { translate: 0 max(0px, 29.9rem - 46dvh); }
   .ending { --tower: -3%; --sun-drop: 84; }
   .ending-tower { translate: 0 calc(var(--u) * 88); }
 }
@@ -1353,10 +1364,17 @@ a.icon-button:active {
 /* Whoever is waiting there, beside its name */
 .map-stop .stop-boss {
   position: absolute;
-  left: calc(100% - 0.35rem);
+  left: calc(100% + 0.1rem);
   bottom: -0.5rem;
   width: max-content;
   pointer-events: none;
+}
+/* On the pipe, just past the valve */
+.map-stop .stop-boss-ahead {
+  left: calc(50% + var(--valve) / 2 + 0.6rem);
+  top: calc(var(--valve) / 2);
+  bottom: auto;
+  translate: 0 -50%;
 }
 
 .map-tag {

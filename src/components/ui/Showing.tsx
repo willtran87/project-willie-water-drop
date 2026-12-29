@@ -4,6 +4,7 @@ import type { Orchestra } from '../../opening/orchestra'
 import type { Projector } from '../../opening/projector'
 import type { Reel } from '../../opening/reel'
 import type { Caption } from '../../opening/script'
+import { useAwake } from '../../hooks/useAwake'
 import { isOff } from '../../settings'
 import { SettingButton } from './SettingButton'
 import { prefersStillness } from './Water'
@@ -39,6 +40,7 @@ interface ShowingProps {
 
 /** Shows a film, with its captions, its music and a way out. */
 export function Showing({ load, plot, captions, title, titleAt, end, isWanted, onEnd, children }: ShowingProps) {
+  const screen = useRef<HTMLElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [ready, setReady] = useState<{ projector: Projector; kit: Kit }>()
   const [progress, setProgress] = useState(0)
@@ -62,6 +64,10 @@ export function Showing({ load, plot, captions, title, titleAt, end, isWanted, o
       setReady(undefined)
     }
   }, [load])
+
+  useAwake(isWanted)
+  // The button that started it is gone. The keys go to the film, but not to Skip, or a stray Space would end it.
+  useEffect(() => { if (isWanted) screen.current?.focus({ preventScroll: true }) }, [isWanted])
 
   // The game does well enough without it
   useEffect(() => { if (isMissing && isWanted) onEnd() }, [isMissing, isWanted, onEnd])
@@ -102,10 +108,10 @@ export function Showing({ load, plot, captions, title, titleAt, end, isWanted, o
   }, [isWanted, ready, captions, titleAt, end, onEnd])
 
   return (
-    <main data-menu className="screen opening" style={{ '--bar': `${bars * 100}dvh` } as CSSProperties}>
+    <main ref={screen} tabIndex={-1} data-menu className="screen opening" style={{ '--bar': `${bars * 100}dvh` } as CSSProperties}>
       <canvas ref={canvas} role="img" aria-label={plot} className="opening-picture" />
       <div aria-live="polite" className="opening-captions">{caption && <p key={caption} className="opening-caption">{caption}</p>}</div>
-      {showsTitle && <div className="opening-title">{title}</div>}
+      <div aria-live="polite">{showsTitle && <div className="opening-title">{title}</div>}</div>
       {children}
       {isWanted && !ready && (
         <div role="progressbar" aria-label="Getting the film ready" aria-valuenow={Math.round(progress * 100)} className="opening-wait">

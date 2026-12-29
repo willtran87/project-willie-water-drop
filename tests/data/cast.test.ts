@@ -41,7 +41,7 @@ describe('the cast', () => {
 
   it('has met the boss of every level that has been cleared, and shows how he is now', () => {
     const played = (triviaCorrect: boolean) => ({ completed: true, triviaCorrect, bestScore: 500, attempts: 1 })
-    // Reaching the target isn't enough without the question
+    // Reaching the target isn't enough to be sure without the question, though it does take helping him
     const progress = { 15: played(true), 25: played(false) }
     for (const hasCounted of [true, false]) {
       const met = metSoFar({ progress, ducks: [], bumps: {}, taps: 0 }, hasCounted)
@@ -50,7 +50,8 @@ describe('the cast', () => {
     }
     const spriteOf = (id: string) => pictureOf(CAST.find(member => member.id === id)!, progress).sprite
     expect(spriteOf('drippy')).toBe('portrait-drippy-fixed')
-    expect(spriteOf('murk')).toBe('portrait-murk')
+    expect(spriteOf('murk')).toBe('portrait-murk-fixed')
+    expect(spriteOf('al')).toBe('portrait-al')
     expect(spriteOf('gus')).toBe('obsticle-4')
     expect(CAST.filter(({ helped }) => helped).map(({ id }) => id)).toEqual(levels.flatMap(({ boss }) => boss ?? []))
   })

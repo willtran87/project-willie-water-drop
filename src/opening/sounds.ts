@@ -182,8 +182,8 @@ export function sounds(): (readonly [at: number, sound: Sound])[] {
     ...EYES_OPEN.map((when, i) => [when, (out: AudioNode, at: number) => blink(out, at, [131, 139, 156, 147, 165, 175, 185, 196, 208, 220, 233][i])] as const),
     [CUES.storm - 1.3, (out, at) => swell(out, at + 1.3, 1.3, 0.13)],
     ...LIGHTNING.map((when, i) => [when, (out: AudioNode, at: number) => thunder(out, at, [0.48, 0.28, 0.4, 0.36, 0.24][i])] as const),
-    [CUES.storm, (out, at) => { rain = rainfall(out, at, 0.075) }],
-    ...patter.map(when => [when, (_out: AudioNode, at: number) => rain?.patter(at + Math.random() * 0.1)] as const),
+    // Whoever has been away for a moment may come back in the middle of it
+    ...patter.map(when => [when, (out: AudioNode, at: number) => (rain ??= rainfall(out, at, 0.075)).patter(at + Math.random() * 0.1)] as const),
     [45.7, (out, at) => laugh(out, at, 98, -0.6)],
     [46.2, (out, at) => laugh(out, at, 131, 0.6)],
     [46.6, (out, at) => laugh(out, at, 82, 0)],

@@ -145,6 +145,13 @@ function LevelView({ level }: { level: LevelConfig }) {
     }
   }, [isDead, hitBy, level, score, jumps, recordLevelAttempt, addDeath])
 
+  // Bumping into a boss doesn't end the run
+  useEffect(() => {
+    const onBumped = () => addDeath(level.id)
+    gameEventEmitter.on(GameEvents.BUMPED, onBumped)
+    return () => { gameEventEmitter.off(GameEvents.BUMPED, onBumped) }
+  }, [level, addDeath])
+
   const hasDuck = duckAt !== undefined
   useEffect(() => { if (hasDuck) catchDuck(level.id) }, [hasDuck, level, catchDuck])
 
