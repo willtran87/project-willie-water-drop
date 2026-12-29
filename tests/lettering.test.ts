@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { BOSS_INFO } from '../src/data/bosses'
 import { DAY_INFO } from '../src/data/days'
 import { LEVEL_NAMES } from '../src/data/levels'
 import { CAPTIONS } from '../src/opening/script'
@@ -24,7 +25,7 @@ describe('lettering', () => {
   // Anything missing would be shown in another font, in the middle of a word
   it('has every character of the names, numbers and buttons set in it', () => {
     const letters = charactersIn('src/assets/lettering.woff')
-    const names = [...Object.values(LEVEL_NAMES), ...Object.values(DAY_INFO).map(({ title }) => title)]
+    const names = [...Object.values(LEVEL_NAMES), ...Object.values(DAY_INFO).map(({ title }) => title), ...Object.values(BOSS_INFO).map(({ name }) => name)]
     const signs = ['Bump!', 'New best!', 'Erase your progress?', 'The night the water stopped', 'W\u0131ll\u0131e', '0123456789', "Willie's: 100%, 3-2-1.", 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz']
     const captions = CAPTIONS.map(({ text }) => text)
     const missing = [...names, ...signs, ...captions].flatMap(text => [...text]).filter(character => !letters.has(character))

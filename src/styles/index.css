@@ -361,6 +361,11 @@ a.icon-button:active {
   transition: transform 0.1s linear;
 }
 
+/* No phone held upright has room for the whole of a long name */
+@media (width < 480px) {
+  .hud-middle { display: none; }
+}
+
 /* Small phones only have room for the name and the number */
 @media (width < 400px) {
   .hud-extra { display: none; }

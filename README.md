@@ -67,7 +67,12 @@ src/
     maps.ts                # The map of the town, one of each stop, and the way through them
     backdrop.ts            # Sky, hills, town, river, road, ground, puddles and rain for each stop
     weather.ts             # How each kind of weather changes the light
+    boss.ts                # The moods that every boss has, his face, and the arrow at whatever needs doing
     drippy.ts              # Drippy the leaky faucet, his moods, and everything that comes out of him
+    murk.ts                # The Murk, his waves, and the machine that clears him up
+    al.ts                  # Al G. Bloom, his pond, and leaves in the wind and in the bag
+    flusher.ts             # The Phantom Flusher, dyed water, and heaps of meters
+    greasy.ts              # Big Greasy, lumps, wipes, and the jet of water
     film.ts                # What only the opening needs: the main from the inside, valves, a tap and the other drops
     sprites.ts             # List of sprites by name
     sheet.ts               # Draws one sprite, with all its frames, as plain pixels
@@ -75,7 +80,7 @@ src/
     studio.ts              # Shares the drawing between background threads, most urgent first
     worker.ts              # What each of those threads runs
   audio/                   # Every sound is made by code too, with Web Audio
-    songs.ts               # The menu theme and a song for each stop
+    songs.ts               # The menu theme and a song for each stop and each boss
     notation.ts            # How songs are written down, bar by bar
     instruments.ts         # Trumpet, clarinet, trombone, piano, banjo, drums, birds...
     effects.ts             # Jumps, splashes, fanfares, buttons and water
@@ -105,7 +110,9 @@ src/
       ObstacleSpawner.ts   # Spawn timing and placement logic
       RoadSigns.ts         # A rhyme beside the road, one sign at a time
       RunawayDuck.ts       # The rubber duck hidden in every level with a target
-      Drippy.ts            # The boss at the end of the first stop, and his three rounds
+      BossFight.ts         # What all bosses have in common, from coming up through the path to being fixed
+      Drippy.ts, Murk.ts, AlGBloom.ts, PhantomFlusher.ts, BigGreasy.ts # The three rounds of each boss
+      bosses.ts            # Which of them is which
   components/
     game/
       PhaserGame.tsx       # Phaser lifecycle wrapper
@@ -146,6 +153,7 @@ src/
   data/
     days.ts                # Name, story and tips for each stop
     levels.ts              # 30 level configurations
+    bosses.ts              # What the bosses are called, what to do about them, and how they are afterwards
     trivia.ts              # Three trivia questions per level, and one for each boss
     rhymes.ts              # The rhymes on the road signs, each with the fact it goes by
     states.ts              # What the bonus runs say about ice and steam
@@ -232,16 +240,21 @@ Two of the bonus runs change what Willie is made of. None of this happens on lev
 
 `STATES` in `src/game/objects/Player.ts` sets how he moves. A single jump still has to clear the widest row of hydrants, so run the tests after changing it.
 
-### Drippy
+### Bosses
 
-A giant leaky faucet waits at the end of the first stop, at 400 points in level 5. The score stops there, and the last 100 points come from tightening his handle three times.
+A boss waits at the end of every stop, at 400 points in level 5. The score stops there, and the last 100 points come from helping him three times. Each is a water problem that people can do something about.
 
-1. He shakes drips out of his spout, and Willie hops over them.
-2. He runs dry and sinks into his hole. An arrow points at his handle, and Willie lands on it.
+| Stop | Boss | What he does | What Willie does |
+| :--- | :--- | :--- | :--- |
+| Drip Training | **Drippy**, a leaky faucet | Shakes drips out of his spout | Hops over them, then lands on his handle to tighten it |
+| Double Splash | **The Murk**, a heap of cloudy water | Sends short and long waves | Jumps or double jumps them, then lands on the plunger of a machine that clumps, sinks and filters the dirt |
+| Current Affairs | **Al G. Bloom**, algae in a pond | Eats every leaf that blows past | Catches the leaves and hops over the bags, until Al has nothing left to grow on |
+| Meter Madness | **The Phantom Flusher**, a toilet that runs at night | Drops heaps of water meters | Follows the dyed water over or under them, then lands on his handle |
+| Jet-Willie | **Big Greasy**, a lump of grease and wipes | Rolls lumps down both lanes | Dodges them, then drives into his lane to wash him away |
 
-The first time round, one of his own drips shows how by landing on the handle. Nobody can lose: after a bump he giggles, and the round starts again a little slower and with a drip less. He is mended in the end, not beaten, and the question afterwards is about leaks. Anyone with only the question left doesn't meet him again.
+Before the first round, the player is shown how it is done, usually by a helpful little drop. Nobody can lose: after a bump the boss giggles, and the round starts again a little slower and with less to it. Whoever jumps right over the handle gets another go. Bosses are helped in the end, not beaten, and the question afterwards is about what the player has just done. Anyone with only the question left doesn't meet the boss again.
 
-`ROUNDS` in `src/game/objects/Drippy.ts` sets the speed and the drips of each round. The tests check that every jump in them leaves plenty of room, so run them after changing it. `BOSSES` in `src/data/levels.ts` says which level has a boss.
+`ROUNDS` in each boss's file in `src/game/objects/` sets the speed of the rounds and what happens in them. The tests play every fight from start to finish and check that the jumps leave room for error, so run them after changing it. `BOSSES` in `src/data/levels.ts` says which level has which boss.
 
 ### Runaway Rubber Ducks
 
@@ -269,7 +282,7 @@ Levels with a target above 100 have a checkpoint every 100 points, shown as valv
 
 When Willie reaches a level's score target he runs to a stop and asks a water trivia question. Players can take as long and guess as often as they like. A wrong guess is crossed off, and the right one clears the level, unlocks the next one and comes with a short explanation. Anyone who leaves before answering comes back to the question, not to the start of the level. `src/data/trivia.ts` lists where the answers were checked.
 
-Every level has three questions, and Drippy's level has a fourth about him that comes first, which makes 76 in all. Playing a cleared level again asks one the player hasn't answered yet. The answers collect on the **Water facts** page, which opens from the title screen once there is one to show.
+Every level has three questions, and each boss's level has a fourth about him that comes first, which makes 80 in all. Playing a cleared level again asks one the player hasn't answered yet. The answers collect on the **Water facts** page, which opens from the title screen once there is one to show.
 
 ### Playing Offline
 
@@ -296,7 +309,7 @@ The game uses a hybrid React + Phaser architecture:
 
 There are no sound files. Songs are written as text in `src/audio/songs.ts` and played live by small synthesizers, so a tune can be changed by editing its notes.
 
-- The songs are for a small hot-jazz band of the 1930s. Each stop has its own: a bandshell rag, a dance number in pairs of notes, a stomp by the creek, a prowl downtown with ticking meters, and a fast finale with tom-toms for the truck. The menus share an easy foxtrot.
+- The songs are for a small hot-jazz band of the 1930s. Each stop has its own: a bandshell rag, a dance number in pairs of notes, a stomp by the creek, a prowl downtown with ticking meters, and a fast finale with tom-toms for the truck. The menus share an easy foxtrot. The bosses share a tune, with another instrument in the lead for each.
 - Trees, benches and water towers bob to the beat of whichever song is playing.
 - Parts marked `from` join in as the score nears its target, and the tempo rises by up to 12%.
 - Rain is heard behind the music on rainy levels, even with the music turned off.

@@ -31,6 +31,18 @@ export function ellipse(cx: number, cy: number, rx: number, ry: number): Shape {
   }
 }
 
+/** An ellipse that is nearly flat. It takes a little longer to work out, but its outline is as thin at the ends as elsewhere. */
+export function oval(cx: number, cy: number, rx: number, ry: number): Shape {
+  return {
+    d: (x, y) => {
+      const [u, v] = [(x - cx) / rx, (y - cy) / ry]
+      const far = length(u, v)
+      return far < 0.01 ? -Math.min(rx, ry) : (far * (far - 1)) / length(u / rx, v / ry)
+    },
+    box: [cx - rx, cy - ry, cx + rx, cy + ry],
+  }
+}
+
 export function rect(left: number, top: number, right: number, bottom: number, radius = 0): Shape {
   const cx = (left + right) / 2
   const cy = (top + bottom) / 2

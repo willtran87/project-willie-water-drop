@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { getQuestions, pickQuestion, QUESTION_COUNT } from '../../src/data/trivia'
+import { BOSS_INFO } from '../../src/data/bosses'
 import { levels } from '../../src/data/levels'
 
 const questions = levels.flatMap(level => getQuestions(level.id))
@@ -7,7 +8,7 @@ const questions = levels.flatMap(level => getQuestions(level.id))
 describe('trivia', () => {
   it('has three questions for every level, another after a boss, and none for bonus runs', () => {
     for (const level of levels) expect(getQuestions(level.id)).toHaveLength(level.isBonus ? 0 : level.boss ? 4 : 3)
-    expect(QUESTION_COUNT).toBe(76)
+    expect(QUESTION_COUNT).toBe(80)
   })
 
   it('has ids that say which level they are from, and never asks the same thing twice', () => {
@@ -39,5 +40,6 @@ describe('trivia', () => {
     expect(pickQuestion(15, ['15-1'], 3)?.id).toBe('15-4')
     expect(pickQuestion(15, ['15-4'], 0)?.id).toBe('15-1')
     expect(pickQuestion(15, ['15-1', '15-4'], 0)?.id).toBe('15-2')
+    for (const { id, boss } of levels) if (boss) expect(pickQuestion(id, [], 0)?.question).toContain(BOSS_INFO[boss].name)
   })
 })

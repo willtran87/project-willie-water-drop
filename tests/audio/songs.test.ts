@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BEATS_IN_BAR, chordNotes, pitchOf, readBar, type Part, type Song } from '../../src/audio/notation'
-import { BOSS_SONG, DAY_SONGS, MENU_SONG } from '../../src/audio/songs'
+import { BOSS_SONGS, DAY_SONGS, MENU_SONG } from '../../src/audio/songs'
 import { DAYS } from '../../src/data/days'
 
 const song = (chords: string[], swing?: number): Song => ({ key: 'c4', bpm: 100, swing, chords, parts: [] })
@@ -32,7 +32,7 @@ describe('notation', () => {
   })
 })
 
-describe.each([['the menus', MENU_SONG], ['a boss', BOSS_SONG], ...DAYS.map(day => [`Day ${day}`, DAY_SONGS[day]] as const)])('the song for %s', (_name, song) => {
+describe.each([['the menus', MENU_SONG], ...Object.entries(BOSS_SONGS), ...DAYS.map(day => [`Day ${day}`, DAY_SONGS[day]] as const)])('the song for %s', (_name, song) => {
   const parts = song.parts.map((part, i) => [`${i + 1}, ${part.instrument}`, part] as const)
 
   it.each(parts)('can be played by part %s', (_part, part) => {

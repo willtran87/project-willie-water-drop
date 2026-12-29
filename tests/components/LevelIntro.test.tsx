@@ -18,6 +18,11 @@ describe('LevelIntro', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
+  it.each([[25, 'The Murk'], [35, 'Al G. Bloom'], [45, 'The Phantom Flusher'], [55, 'Big Greasy']])('says who is waiting in level %i', (levelId, name) => {
+    render(<LevelIntro level={getLevelById(levelId)!} best={0} started={false} />)
+    expect(screen.getByText(`${name} is waiting at 400`)).toBeInTheDocument()
+  })
+
   it('says who is waiting at the end, unless only his question is left', () => {
     const boss = (isLeft: boolean) => <LevelIntro level={getLevelById(15)!} best={0} onlyQuestionLeft={isLeft} started={false} />
     const { rerender } = render(boss(false))

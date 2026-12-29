@@ -1,3 +1,4 @@
+import type { Mood } from './boss'
 import { circle, drop, ellipse, intersect, line, polygon, rect, union, type Point } from './shapes'
 import { ball, cylinder, flat, paintSprite, ramp, rounded, vertical, type Painter, type Raster } from './raster'
 import { createRandom } from './noise'
@@ -27,13 +28,12 @@ export const DRIPPY = { width: 250, height: 236, middle: 160, neck: 30, mouth: [
 /** Seen from the side. `top` is what Willie lands on, and `reach` is how far it sticks out. */
 export const HANDLE = { width: 196, height: 84, top: 6, bar: 20, reach: 88 }
 
-export type DrippyMood = 'cheeky' | 'giggling' | 'tired' | 'squeezed' | 'fixed'
 export const DRIPPY_FRAMES = 6
 export const HANDLE_FRAMES = 6
 
 const EYES: Point = [150, 80]
 
-function paintEyes(p: Painter, mood: DrippyMood, phase: number) {
+function paintEyes(p: Painter, mood: Mood, phase: number) {
   const [x, y] = EYES
   const swing = Math.sin(phase)
   for (const side of [-1, 1]) {
@@ -58,7 +58,7 @@ function paintEyes(p: Painter, mood: DrippyMood, phase: number) {
   }
 }
 
-function paintMouth(p: Painter, mood: DrippyMood, phase: number) {
+function paintMouth(p: Painter, mood: Mood, phase: number) {
   const [x, y] = [164, 146]
   const swing = Math.sin(phase)
   if (mood === 'cheeky') openMouth(p, asIs, x, y, 23, 13 + 2 * swing, 6)
@@ -74,7 +74,7 @@ function paintMouth(p: Painter, mood: DrippyMood, phase: number) {
 }
 
 /** Everything but his handle and the pipe he stands on. */
-function paintDrippy(p: Painter, mood: DrippyMood, frame: number) {
+function paintDrippy(p: Painter, mood: Mood, frame: number) {
   const { middle: cx, neck, foot } = DRIPPY
   // It goes limp when he has other things on his mind, which also keeps it out of the way when he is deep in his hole
   const isLimp = mood === 'tired' || mood === 'squeezed'
@@ -127,7 +127,7 @@ function paintDrippy(p: Painter, mood: DrippyMood, frame: number) {
   }
 }
 
-export const renderDrippy = (mood: DrippyMood, frame: number): Raster =>
+export const renderDrippy = (mood: Mood, frame: number): Raster =>
   paintSprite(DRIPPY.width, DRIPPY.height, p => paintDrippy(p, mood, frame), { wash: 0.4 })
 
 /** His handle, a sixth of a quarter turn at a time, after which it looks the same again. */
@@ -155,7 +155,7 @@ function paintHandle(p: Painter, frame: number) {
 export const renderHandle = (frame: number): Raster => paintSprite(HANDLE.width, HANDLE.height, p => paintHandle(p, frame), { wash: 0.3 })
 
 /** All of him at once, for the maps and the signs. His handle is loose until he is fixed. */
-export const renderPortrait = (mood: DrippyMood): Raster => paintSprite(264, 272, p => {
+export const renderPortrait = (mood: Mood): Raster => paintSprite(264, 272, p => {
   const loose = mood === 'fixed' ? 2 : 22
   const top = 272 - DRIPPY.height
   paintHandle(p.at(DRIPPY.middle - HANDLE.width / 2, top + DRIPPY.neck - HANDLE.bar - HANDLE.top - loose), 0)
@@ -213,11 +213,4 @@ export const DRIBBLE = { width: 34, height: 44 }
 export const renderDribble = (): Raster => paintSprite(DRIBBLE.width, DRIBBLE.height, p => {
   inked(p, drop(17, 28, 12.5, 3, 0, 0.42), WATER, (x, y) => 0.6 - ((x - 17) / 13) * 0.25 - ((y - 28) / 13) * 0.25, 2)
   p.paint(ellipse(12, 26, 2.6, 4.4), WHITE, flat(0), { alpha: 0.9 })
-})
-
-export const CUE = { width: 60, height: 64 }
-
-/** Land here. */
-export const renderCue = (): Raster => paintSprite(CUE.width, CUE.height, p => {
-  inked(p, polygon([[20, 6], [40, 6], [40, 30], [54, 30], [30, 57], [6, 30], [20, 30]], 2.4), ramp('#e59a1d', '#ffd23f', '#fff1a8'), vertical(6, 57, 1, 0.3), 2.4)
 })

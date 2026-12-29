@@ -3,7 +3,8 @@ import { Player, ROAD_SHADOW_TINT } from '../objects/Player'
 import type { Obstacle } from '../objects/Obstacle'
 import { ObstacleSpawner } from '../objects/ObstacleSpawner'
 import { gameEventEmitter, GameEvents, pendingLevelId, pendingScore, setPendingLevel } from '../events'
-import { Drippy, ROUNDS } from '../objects/Drippy'
+import type { BossFight } from '../objects/BossFight'
+import { BOSS_FIGHTS } from '../objects/bosses'
 import { RoadSigns } from '../objects/RoadSigns'
 import { RunawayDuck } from '../objects/RunawayDuck'
 import { extraSprites, finaleSprites, levelSprites, orderGameSheet, prepareSprite, trafficSprites } from '../textures'
@@ -15,7 +16,7 @@ import { FRINGE_HEIGHT, GROUND_HEIGHT, MEADOW_HEIGHT } from '../../art/backdrop'
 import { BLOOM_FRAMES, BLOOMS } from '../../art/critters'
 import { DAY_INKS } from '../../art/palette'
 import { PLACES } from '../../art/places'
-import { daySprite } from '../../art/sprites'
+import { BOSS_SPRITES, daySprite } from '../../art/sprites'
 import { TOWER_FACE_AT } from '../../art/sun'
 import { inLight, RAIN_SLANT, WEATHER } from '../../art/weather'
 import { DRAIN_MS, prefersStillness } from '../../components/ui/Water'
@@ -80,7 +81,7 @@ const MOST_FLOWERS = 18
 // Bonus runs have no target, so the music has built up in full by this score
 const BONUS_BUILD_UP = 500
 // How much of the level has to be in view to see a boss coming
-const BOSS_VIEW = 800
+const BOSS_VIEW = { 'willie': 800, 'jet-willie': 1060 }
 
 interface Strip {
   pace: number
@@ -120,7 +121,7 @@ export class PlayScene extends Phaser.Scene {
   /** The score at which this level's rubber duck sets out. */
   private duckDue = Infinity
   /** Only there from the moment he turns up. */
-  private drippy?: Drippy
+  private fight?: BossFight
   /** The score at which he does. */
   private bossDue = Infinity
   private fireflies!: Phaser.GameObjects.Particles.ParticleEmitter
@@ -451,8 +452,8 @@ export class PlayScene extends Phaser.Scene {
     this.obstacleSpawner = new ObstacleSpawner(this, config, obstacleGroup, from > 0 ? HEAD_START_MS : 0)
     this.obstacleSpawner.standIn = x => this.releaseDuck(x)
     this.duck.putAway()
-    this.drippy?.destroy()
-    this.drippy = undefined
+    this.fight?.destroy()
+    this.fight = undefined
     // Whoever has only the question left has already dealt with him
     this.bossDue = from > getBossScore(config) ? Infinity : getBossScore(config)
     this.duckDue = config.isBonus || isDuckFound(levelId) ? Infinity : from + Phaser.Math.Between(...DUCK_DUE)
@@ -560,7 +561,7 @@ export class PlayScene extends Phaser.Scene {
     const { width, height, headroom } = pictureSize(this.config, aspect)
     const soon = (Math.floor(this.score / STEP_BACK_EVERY) + 1) * STEP_BACK_EVERY
     const needed = viewWidth(this.config, aspect, getSpeed(this.config, Math.min(soon, this.config.objective ?? soon)))
-    const view = this.drippy ? Math.max(needed, BOSS_VIEW) : needed
+    const view = this.fight ? Math.max(needed, BOSS_VIEW[this.config.playerType]) : needed
     const viewHeight = Math.round((height * view) / width)
     const pixels = sharpness(view, viewHeight, this.density)
     if (this.scale.width !== view * pixels || this.scale.height !== viewHeight * pixels) {
@@ -710,7 +711,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private handleJump() {
-    if (!this.isGameRunning || this.isDead || this.drippy?.isLaughing) return
+    if (!this.isGameRunning || this.isDead || this.fight?.isLaughing) return
     if (this.player.drop()) {
       this.jumpWanted = 0
       return
@@ -760,26 +761,40 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
-  /** The path clears, and somebody comes up through it. From here on, every turn of his handle counts. */
-  private meetDrippy() {
+  private get isBossReady(): boolean {
+    const { boss } = this.config
+    return boss !== undefined && this.score >= this.bossDue
+      && Object.entries(BOSS_SPRITES[boss]).every(([name, { fps }]) => this.textures.exists(name) && (!fps || this.anims.exists(name)))
+  }
+
+  /** The path clears, and somebody comes up through it. From here on, every round counts. */
+  private meetBoss() {
     if (this.collider) this.collider.active = false
     this.obstacleSpawner.stop()
     this.duckDue = Infinity
     const light = inLight(DAY_INKS[this.config.day].ambient, WEATHER[this.config.weather].land)
-    this.drippy = new Drippy(this, this.config.canvasSize[1], this.gameSpeed, light, (x, y, drops) => this.jumpParticles.emitParticleAt(x, y, drops))
+    this.fight = new BOSS_FIGHTS[this.config.boss!]({
+      scene: this,
+      ground: this.config.canvasSize[1],
+      speed: this.gameSpeed,
+      tint: light,
+      splash: (x, y, drops) => this.jumpParticles.emitParticleAt(x, y, drops),
+    })
     this.fitView()
-    gameEventEmitter.emit(GameEvents.BOSS_CHANGED, { turns: 0, of: ROUNDS.length })
+    gameEventEmitter.emit(GameEvents.BOSS_CHANGED, { turns: 0, of: this.fight.of })
   }
 
   /** Goes on with it, once everybody is where they should be. */
-  private standUpTo(drippy: Drippy, dt: number, distance: number) {
+  private standUpTo(fight: BossFight, dt: number, distance: number) {
     const { left, right, bottom, velocity } = this.player.body as Phaser.Physics.Arcade.Body
-    const wasLaughing = drippy.isLaughing
-    const outcome = drippy.update(dt, distance, this.view, { left, right, feet: bottom, isFalling: velocity.y > 0 })
+    const wasLaughing = fight.isLaughing
+    const outcome = fight.update(dt, distance, this.view, { left, right, feet: bottom, isFalling: velocity.y > 0, isFar: this.player.isInBackground() })
     if (outcome === 'bumped') this.sitDown()
-    else if (outcome === 'tightened') this.tighten(drippy.turns)
     else if (outcome === 'fixed') this.onObjectiveReached()
-    else if (wasLaughing && !drippy.isLaughing) {
+    else if (outcome) {
+      if (outcome === 'landed') this.player.bounce()
+      this.finishRound(fight)
+    } else if (wasLaughing && !fight.isLaughing) {
       this.player.startRunning()
       this.trailParticles.start()
       this.runUp = 0
@@ -797,18 +812,17 @@ export class PlayScene extends Phaser.Scene {
     if (!prefersStillness()) this.cameras.main.shake(120, 0.003)
   }
 
-  private tighten(turns: number) {
+  private finishRound({ turns, of }: BossFight) {
     const { objective } = this.config
     const from = getBossScore(this.config)
-    this.player.bounce()
     this.splash(9)
-    this.score = Math.round(from + ((objective! - from) * turns) / ROUNDS.length)
+    this.score = Math.round(from + ((objective! - from) * turns) / of)
     this.setSunMood('cheering', CHEER_MS)
     if (!prefersStillness()) this.cameras.main.shake(90, 0.0025)
     gameEventEmitter.emit(GameEvents.SCORE_CHANGED, { score: this.score, jumps: this.player.getJumpCount() })
-    gameEventEmitter.emit(GameEvents.BOSS_CHANGED, { turns, of: ROUNDS.length })
+    gameEventEmitter.emit(GameEvents.BOSS_CHANGED, { turns, of })
     // After the last one the level's own song is back, and it has to be told how far along it is
-    this.time.delayedCall(300, () => setMusicProgress(turns / ROUNDS.length))
+    this.time.delayedCall(300, () => setMusicProgress(turns / of))
   }
 
   /** Willie slows to a stop on the path before his question appears. */
@@ -912,9 +926,9 @@ export class PlayScene extends Phaser.Scene {
       if (this.player.onGround()) this.handleJump()
     }
 
-    if (!this.drippy && this.score >= this.bossDue && this.textures.exists('drippy-cue') && this.anims.exists('drippy-plop')) this.meetDrippy()
-    if (this.drippy) this.gameSpeed = this.drippy.speed
-    const pace = this.drippy?.isLaughing ? 0 : this.runOut === null ? Math.min(this.runUp / RUN_UP_MS, 1) : Math.max(0, 1 - this.runOut / RUN_OUT_MS)
+    if (!this.fight && this.isBossReady) this.meetBoss()
+    if (this.fight) this.gameSpeed = this.fight.speed
+    const pace = this.fight?.isLaughing ? 0 : this.runOut === null ? Math.min(this.runUp / RUN_UP_MS, 1) : Math.max(0, 1 - this.runOut / RUN_OUT_MS)
     this.player.setPace(pace)
     const speed = this.gameSpeed * pace
     const distance = speed * toReferenceFrames(dt)
@@ -952,7 +966,7 @@ export class PlayScene extends Phaser.Scene {
     this.obstacleSpawner.update(speed, dt)
     this.duck.float(distance, seconds)
     if (this.duck.isCaughtBy(this.player)) this.catchDuck()
-    if (this.drippy) this.standUpTo(this.drippy, dt, distance)
+    if (this.fight) this.standUpTo(this.fight, dt, distance)
   }
 
   /** What goes on whether or not Willie is running. `speed` is how fast the path goes by. */
@@ -1096,8 +1110,8 @@ export class PlayScene extends Phaser.Scene {
     const isPlowing = this.plow !== undefined && this.plowTurn === this.trafficTurn && !this.traffic[this.trafficTurn].vehicle.visible
     const { vehicle, passing } = isPlowing ? { vehicle: this.plow!, passing: undefined } : this.traffic[this.trafficTurn]
     if (!vehicle.visible) {
-      // Nobody drives in front of Drippy
-      if (this.drippy) return
+      // Nobody drives in front of a boss
+      if (this.fight) return
       this.trafficWait -= seconds
       if (this.trafficWait <= 0) vehicle.setPosition(-vehicle.width, canvasH - LANDSCAPE.traffic).setVisible(true)
       return
@@ -1113,7 +1127,7 @@ export class PlayScene extends Phaser.Scene {
 
     vehicle.setVisible(false)
     // Close to the camera, so its wheels are just out of the picture
-    if (passing && speed > 0 && !this.drippy) {
+    if (passing && speed > 0 && !this.fight) {
       passing.setPosition(canvasW + 400, canvasH + FOREGROUND + 25).setVisible(true)
       play('pass')
     }

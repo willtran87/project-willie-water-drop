@@ -43,9 +43,7 @@ const CHARACTERS: Record<number, Character> = {
 const BONUS_STATES: Record<number, State> = { 1: 'ice', 2: 'steam' }
 
 // Whoever has been keeping a stop's valve shut is waiting at the end of its last level
-const BOSSES: Record<number, Boss> = { 1: 'drippy' }
-
-export const BOSS_NAMES: Record<Boss, string> = { drippy: 'Drippy' }
+const BOSSES: Record<number, Boss> = { 1: 'drippy', 2: 'murk', 3: 'al', 4: 'flusher', 5: 'greasy' }
 
 const OBJECTIVES = [100, 200, 300, 400, 500]
 const CHECKPOINT_EVERY = 100

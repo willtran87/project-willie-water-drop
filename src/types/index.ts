@@ -5,7 +5,7 @@ export type Weather = 'clear' | 'puddles' | 'breezy' | 'cloudy' | 'rain'
 export type State = 'ice' | 'steam'
 
 /** Who is waiting at the end of a stop. */
-export type Boss = 'drippy'
+export type Boss = 'drippy' | 'murk' | 'al' | 'flusher' | 'greasy'
 
 export interface LevelConfig {
   id: number

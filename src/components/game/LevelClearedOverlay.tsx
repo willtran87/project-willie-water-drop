@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { play } from '../../audio/effects'
 import { DAY_INFO } from '../../data/days'
-import { BOSS_NAMES, getNextLevel, isComplete, LEVEL_NAMES } from '../../data/levels'
+import { BOSS_INFO } from '../../data/bosses'
+import { getNextLevel, isComplete, LEVEL_NAMES } from '../../data/levels'
 import type { GameState, LevelConfig } from '../../types'
 import { HydrantSpray } from '../ui/HydrantSpray'
 import { useMapAhead } from '../ui/MapSheet'
@@ -57,7 +58,7 @@ export function LevelClearedOverlay({ level, score, jumps, progress, isStopDone,
     : next ? describeNext(level, next) : []
 
   const inTruck = level.playerType === 'jet-willie'
-  const mended = level.boss && <Prop name="drippy-mended" left={fromMiddle(isStopDone ? 62 : 70)} scale={0.62} shadow />
+  const mended = level.boss && <Prop name={`portrait-${level.boss}-fixed`} left={fromMiddle(isStopDone ? 62 : 70)} scale={0.62} shadow />
   const picture = isStopDone ? (
     // The hydrants he has been jumping over are opened for him
     <div className="stop-picture framed">
@@ -89,7 +90,7 @@ export function LevelClearedOverlay({ level, score, jumps, progress, isStopDone,
         {isStopDone
           ? "That's all five levels."
           : <>You reached {score}{jumps !== undefined && ` in ${jumps} ${jumps === 1 ? 'jump' : 'jumps'}`}.</>}
-        {level.boss && ` ${BOSS_NAMES[level.boss]} doesn't leak anymore.`} {about}
+        {level.boss && ` ${BOSS_INFO[level.boss].name} ${BOSS_INFO[level.boss].since}.`} {about}
       </p>
       <div className="mt-7 flex flex-wrap gap-4 [@media(height<520px)]:mt-4">
         {(isLast || next) && (

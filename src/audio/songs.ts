@@ -1,3 +1,4 @@
+import type { Boss } from '../types'
 import type { Part, Song } from './notation'
 
 // Tunes for a small hot-jazz band of the 1930s: somebody carries the tune, somebody else answers,
@@ -49,6 +50,23 @@ export const BOSS_SONG: Song = {
     { instrument: 'banjo', volume: 0.085, pan: 0.4, low: 'e4', from: 0.6, bars: ['x x x x'] },
     { instrument: 'trumpet', volume: 0.12, pan: -0.1, low: 'd5', from: 0.6, bars: ['. . . . . . 1 .', '1 . . . . . . .', '. . . . . . 3 .', '3 . . . . . . .'] },
   ],
+}
+
+/** The same tune with somebody else in front of the band. */
+function ledBy({ bpm, swing, ...lead }: Pick<Song, 'bpm' | 'swing'> & Partial<Part>, ...extra: Part[]): Song {
+  const [tune, ...band] = BOSS_SONG.parts
+  return { ...BOSS_SONG, bpm, swing, parts: [{ ...tune, ...lead }, ...band, ...extra] }
+}
+
+export const BOSS_SONGS: Record<Boss, Song> = {
+  drippy: BOSS_SONG,
+  // Heavy on its feet
+  murk: ledBy({ bpm: 132, swing: 0.64, instrument: 'trombone', volume: 0.17 }, { instrument: 'tuba', volume: 0.16, low: 'd2', bars: ['1 . . . 3 . . .', '1 . . . 3 . 2 .'] }),
+  // Out in the country
+  al: ledBy({ bpm: 150, swing: 0.6, instrument: 'banjo', volume: 0.17 }, { instrument: 'bird', volume: 0.05, pan: 0.6, bars: ['. . . .', '. . . x', '. . . .', '. x . .'] }),
+  // Past midnight, in a house that is supposed to be empty
+  flusher: ledBy({ bpm: 138, swing: 0.62, instrument: 'celesta', volume: 0.2 }, { instrument: 'choir', volume: 0.05, low: 'd4', bars: ['x - - -'] }),
+  greasy: ledBy({ bpm: 156, swing: 0.58, instrument: 'trumpet', volume: 0.13 }, { instrument: 'tuba', volume: 0.15, low: 'd2', bars: ['1 . 3 .'] }),
 }
 
 /** The easy foxtrot of a theatre lobby. For the title screen, the maps and the facts. */

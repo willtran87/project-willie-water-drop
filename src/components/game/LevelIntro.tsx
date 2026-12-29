@@ -4,7 +4,8 @@ import { orderSheet } from '../../art/studio'
 import { DAY_INFO } from '../../data/days'
 import { STATE_INFO } from '../../data/states'
 import { gameEventEmitter, GameEvents } from '../../game/events'
-import { BOSS_NAMES, getBossScore, LEVEL_NAMES } from '../../data/levels'
+import { BOSS_INFO } from '../../data/bosses'
+import { getBossScore, LEVEL_NAMES } from '../../data/levels'
 import { levelDensity } from '../../game/layout'
 import type { LevelConfig } from '../../types'
 import { Gauge } from '../ui/Gauge'
@@ -68,7 +69,7 @@ function Approach({ level, progress }: { level: LevelConfig; progress: number })
           </div>
         </div>
         {boss
-          ? <Actor name="drippy-leaking" density={density} scale={0.44} />
+          ? <Actor name={`portrait-${boss}`} density={density} scale={0.44} />
           : <Actor name={obstacleTypes[(day + levelInDay - 2) % obstacleTypes.length]} density={density} />}
       </div>
       <Gauge level={progress} />
@@ -104,7 +105,7 @@ export function LevelIntro({ level, best, onlyQuestionLeft = false, started }: L
   const name = LEVEL_NAMES[levelInDay]
   const opensStop = levelInDay === 1
   const goal = onlyQuestionLeft ? 'One question to go' : boss
-    ? `${BOSS_NAMES[boss]} is waiting at ${getBossScore(level)}` : objective
+    ? `${BOSS_INFO[boss].name} is waiting at ${getBossScore(level)}` : objective
     ? `Reach ${objective} to clear ${opensStop ? name : 'it'}`
     : best > 0 ? `Your best is ${best}` : 'No target. See how far you get.'
 

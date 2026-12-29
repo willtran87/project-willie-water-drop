@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { HudOverlay } from '../../src/components/game/HudOverlay'
 import { STATE_INFO } from '../../src/data/states'
-import { getLevelById } from '../../src/data/levels'
+import { BOSS_INFO } from '../../src/data/bosses'
+import { getLevelById, levels } from '../../src/data/levels'
 
 vi.mock('../../src/audio/effects', () => ({ play: vi.fn() }))
 
@@ -40,6 +41,15 @@ describe('HudOverlay', () => {
     expect(screen.getByText('Drippy')).toBeInTheDocument()
     expect(screen.getByText('1 of 3')).toBeInTheDocument()
     expect(screen.queryByText('Checkpoint')).not.toBeInTheDocument()
+  })
+
+  it.each(levels.filter(({ boss }) => boss))('gives the whole name of who is there in level $id, and marks what narrow screens leave out', level => {
+    const { container } = render(<HudOverlay level={level} score={400} best={0} boss={{ turns: 0, of: 3 }} />)
+    const { name, middle = '' } = BOSS_INFO[level.boss!]
+    expect(container).toHaveTextContent(name)
+    expect(container.querySelector('.hud-middle')?.textContent ?? '').toBe(middle)
+    // Together with the count, more than this doesn't fit beside the score on a phone held upright
+    expect(name.replace(middle, '').length).toBeLessThanOrEqual(11)
   })
 
   it.each([[16, STATE_INFO.ice.tip], [26, STATE_INFO.steam.tip]])('explains what is different on bonus run %i', (levelId, tip) => {

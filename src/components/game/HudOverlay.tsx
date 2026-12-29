@@ -2,10 +2,11 @@ import { useEffect } from 'react'
 import { play } from '../../audio/effects'
 import { DAY_INFO } from '../../data/days'
 import { STATE_INFO } from '../../data/states'
-import { BOSS_NAMES, getCheckpoint, getCheckpoints, LEVEL_NAMES } from '../../data/levels'
+import { BOSS_INFO } from '../../data/bosses'
+import { getCheckpoint, getCheckpoints, LEVEL_NAMES } from '../../data/levels'
 import { howToJump } from '../../hooks/useMenuKeys'
 import type { BossState } from '../../hooks/useScores'
-import type { LevelConfig } from '../../types'
+import type { Boss, LevelConfig } from '../../types'
 import { Gauge } from '../ui/Gauge'
 import { PauseIcon } from '../ui/icons'
 import { hasDarkSky } from '../../art/weather'
@@ -43,7 +44,7 @@ export function HudOverlay({ level, score, startedFrom = 0, duckAt, boss, best, 
   useEffect(() => { if (isRecord) play('checkpoint') }, [isRecord])
   // What is left to do is all that matters once he is there
   const [name, count, gauge] = boss && level.boss
-    ? [BOSS_NAMES[level.boss], `${boss.turns} of ${boss.of}`, { level: boss.turns / boss.of, valves: Array.from({ length: boss.of - 1 }, (_, i) => (i + 1) / boss.of) }]
+    ? [<BossName key="name" boss={level.boss} />, `${boss.turns} of ${boss.of}`, { level: boss.turns / boss.of, valves: Array.from({ length: boss.of - 1 }, (_, i) => (i + 1) / boss.of) }]
     : [LEVEL_NAMES[levelInDay], objective, { level: score / goal, valves: getCheckpoints(level).map(valve => valve / goal) }]
   const ink = hasDarkSky(day, weather) ? 'text-white' : 'text-ink'
 
@@ -82,6 +83,13 @@ export function HudOverlay({ level, score, startedFrom = 0, duckAt, boss, best, 
       {tip && <Hint shown={score < HINT_UNTIL}>{tip}</Hint>}
     </>
   )
+}
+
+function BossName({ boss }: { boss: Boss }) {
+  const { name, middle } = BOSS_INFO[boss]
+  if (!middle) return name
+  const [first, last] = name.split(middle)
+  return <>{first}<span className="hud-middle">{middle}</span>{last}</>
 }
 
 /** The score on the number wheels of a water meter. */

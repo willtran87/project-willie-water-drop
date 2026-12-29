@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams } from 'react-router'
 import { whoLaughs } from '../art/obstacles'
 import { useRain, useSong } from '../audio/music'
-import { BOSS_SONG, DAY_SONGS } from '../audio/songs'
+import { BOSS_SONGS, DAY_SONGS } from '../audio/songs'
 import { PhaserGame } from '../components/game/PhaserGame'
 import { HudOverlay } from '../components/game/HudOverlay'
 import { TriviaModal } from '../components/game/TriviaModal'
@@ -59,7 +59,7 @@ function LevelView({ level }: { level: LevelConfig }) {
   useScreenName(`${DAY_INFO[level.day].title}: ${LEVEL_NAMES[level.levelInDay]}`)
   useRain(level.weather === 'rain')
   const { isDead, hitBy, objectiveReached, score, jumps, startedFrom, isRunning, duckAt, boss } = useScores()
-  useSong(boss && boss.turns < boss.of ? BOSS_SONG : DAY_SONGS[level.day])
+  useSong(level.boss && boss && boss.turns < boss.of ? BOSS_SONGS[level.boss] : DAY_SONGS[level.day])
   const { completeLevel, recordLevelAttempt, keepScore, catchDuck, addDeath, getProgress, state } = useGameProgress()
 
   // Whoever may turn up on a sign during the level

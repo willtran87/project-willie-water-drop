@@ -284,7 +284,8 @@ describe('GamePage', () => {
     mocks.scoreState = { ...mocks.scoreState, score: 513, isDead: true, isRunning: false }
     renderGame(36)
     expect(screen.getByText('New best')).toBeInTheDocument()
-    expect(await screen.findByRole('dialog')).toHaveTextContent('You scored 513. Your best was 512.')
+    // Everything is drawn on this thread here, which can take longer than the second that is usual
+    expect(await screen.findByRole('dialog', {}, { timeout: 4000 })).toHaveTextContent('You scored 513. Your best was 512.')
   })
 
   it('leaves out the gauge on a first bonus run, when there is nothing to beat', () => {
@@ -371,6 +372,21 @@ describe('GamePage', () => {
     expect(mocks.completeLevel).toHaveBeenCalledExactlyOnceWith(51, 100, true, 4, '51-2')
   })
 
+  it.each([
+    [25, 'The Murk is crystal clear now.'],
+    [35, 'Al G. Bloom is back to a healthy size.'],
+    [45, 'The Phantom Flusher sleeps through the night now.'],
+    [55, 'Big Greasy is out of the sewer and in a can.'],
+  ])('says how whoever was waiting in level %i is getting on', (levelId, news) => {
+    mocks.gameState = { progress: {}, facts: [] }
+    mocks.scoreState = { ...mocks.scoreState, objectiveReached: true, score: 500, isRunning: false }
+    renderGame(levelId)
+    fireEvent.click(screen.getByText('Answer Correct'))
+    expect(mocks.completeLevel).toHaveBeenLastCalledWith(levelId, 500, true, 4, `${levelId}-4`)
+    fireEvent.click(screen.getByText('Go on'))
+    expect(screen.getByRole('dialog')).toHaveTextContent(news)
+  })
+
   it('says that Drippy has been mended, each time he is', () => {
     const done = { completed: true, triviaCorrect: true, bestScore: 500, attempts: 1 }
     for (const progress of [{}, { 11: done, 12: done, 13: done, 14: done, 15: done }]) {
@@ -397,7 +413,7 @@ describe('GamePage', () => {
     mocks.gameState = { progress: day2, facts: [] }
     mocks.completeLevel.mockImplementationOnce(() => { mocks.gameState = { progress: { ...day2, 25: done }, facts: [] } })
     clear()
-    expect(screen.getByRole('dialog', { name: 'Double Splash complete' })).toHaveTextContent("That's all five levels. Next stop: Current Affairs.")
+    expect(screen.getByRole('dialog', { name: 'Double Splash complete' })).toHaveTextContent("That's all five levels. The Murk is crystal clear now. Next stop: Current Affairs.")
     expect(screen.getByRole('img', { name: '1 of 5 stops complete' })).toBeInTheDocument()
     expect(screen.getByText('Town map')).toBeInTheDocument()
     fireEvent.click(screen.getByText('Go to Current Affairs'))
