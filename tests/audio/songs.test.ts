@@ -59,6 +59,10 @@ describe.each([['the menus', MENU_SONG], ...Object.entries(BOSS_SONGS), ...DAYS.
     },
   )
 
+  it('is counted in halves, quarters or thirds of a beat', () => {
+    for (const { bars } of song.parts) for (const bar of bars) expect([16, 12].some(most => most % bar.split(' ').length === 0), bar).toBe(true)
+  })
+
   it('starts with a tune, and gets fuller as the level goes on', () => {
     expect(song.parts[0].from).toBeUndefined()
     if (song !== MENU_SONG) expect(song.parts.some(part => part.from && part.from > 0)).toBe(true)

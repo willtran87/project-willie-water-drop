@@ -38,11 +38,14 @@ export const currentKey = () => wanted?.key ?? 'c4'
 
 const secondsPerBeat = ({ bpm }: Song, progress: number) => 60 / (bpm * (1 + SPEED_UP * progress))
 
-/** How many beats of the music have gone by, so that the pictures can dance to it. It keeps count when the music is off. */
+/**
+ * How many beats of the music have gone by, so that the pictures can dance to it. It keeps count when the music is off, at
+ * the same pace throughout: this counts from when the page opened, so any change of pace would move every beat so far.
+ */
 export function beatNow(): number {
   const mixer = getMixer()
   if (band && mixer) return band.beat - (band.at - mixer.context.currentTime) / secondsPerBeat(band.song, progress)
-  return performance.now() / 1000 / (wanted ? secondsPerBeat(wanted, progress) : 0.5)
+  return performance.now() / 1000 / (wanted ? secondsPerBeat(wanted, 0) : 0.5)
 }
 
 /** The notes of the chord being played, from its root up, for anyone who wants to join in. */

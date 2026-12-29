@@ -1,8 +1,7 @@
-import { TAP } from '../art/film'
 import type { Point } from '../art/shapes'
 import { landscape, showing, sized, type Cast, type Shot } from './reel'
 import { CUES, LIGHTNING } from './script'
-import { bolt, dripInTheDark, eyes, fireflies, floorValve, foe, fringe, gate, geyser, housing, IN_THE_DARK, lamp, lightning, main, puffs, rain, rays, ROUTE, running, rush, SHUT, sky, STOPS, sun, swimmers, town, townMap, willie, type Hop } from './set'
+import { bolt, dripInTheDark, eyes, fireflies, floorValve, foe, fringe, gate, geyser, housing, IN_THE_DARK, lamp, lightning, main, puffs, rain, rays, ROUTE, running, rush, SHUT, sky, STOPS, sun, swimmers, tap, town, townMap, willie, type Hop } from './set'
 import { after, between, chance, clamp, during, ease, easeIn, easeOut, type Stage } from './stage'
 
 // The opening, one shot after another. Each shot draws whatever there is to see at a time.
@@ -208,17 +207,17 @@ function lastDrop(stage: Stage, t: number) {
       }
       brush.restore()
     }
-    const tap = 1.55
-    stage.put('tap', mx + (TAP.width / 2 - TAP.mouth[0]) * tap, my + (TAP.height - TAP.mouth[1]) * tap, { scale: tap })
+    const size = 1.55
+    tap(stage, mx, my, size)
     // The neck of water it hangs by
     if (age < 0.12) {
       const neck = 13 * swell * (1 - clamp(age / 0.12))
       brush.fillStyle = '#8dbdf6'
       brush.beginPath()
-      brush.moveTo(mx - 21 * tap * 0.6, my - 3)
+      brush.moveTo(mx - 21 * size * 0.6, my - 3)
       brush.quadraticCurveTo(mx - neck * 0.5, my + 6, mx - neck * 0.35 + tremble, my + 26 * swell)
       brush.lineTo(mx + neck * 0.35 + tremble, my + 26 * swell)
-      brush.quadraticCurveTo(mx + neck * 0.5, my + 6, mx + 21 * tap * 0.6, my - 3)
+      brush.quadraticCurveTo(mx + neck * 0.5, my + 6, mx + 21 * size * 0.6, my - 3)
       brush.fill()
     }
     const stretch = 1 + 0.12 * clamp(age * 2)
@@ -653,7 +652,7 @@ const FIRST_CAST: Cast = {
 }
 
 const LATER_CAST: Cast = {
-  'tap': 3.5, 'last-drop': 5, 'puddle-5': 3,
+  'tap': 3.5, 'tap-pipe': 3.5, 'last-drop': 5, 'puddle-5': 3,
   'willie-jump': 4, 'willie-land': 4, 'willie-idle': 3.5, 'willie-fall': 3, 'willie-spin': 3, 'willie': 2.5,
   'obsticle-4': 4, 'water-meter': 3.5, 'root-ball': 4, 'laughing-hydrant': 4, 'laughing-meter': 4, 'laughing-roots': 4,
   'rain': 2, 'droplet': 4, 'puff': 2, 'willie-afraid': 6, 'willie-resolved': 6.5,

@@ -4,7 +4,7 @@ import { BAG, LEAVES, renderAl, renderAlPortrait, renderBag, renderLeaf, renderL
 import { BIRD_FRAMES, BLOOM_FRAMES, BLOOMS, DUCK_FRAMES, GOOSE_FRAMES, PERISCOPE_FRAMES, RUNAWAY_FRAMES, renderBird, renderBloom, renderDucks, renderFirefly, renderGoose, renderPeriscope, renderPuff, renderRubberDuck, renderRunawayDuck } from './critters'
 import { BOSS_FRAMES, MOODS, renderCue, type Mood } from './boss'
 import { HANDLE_FRAMES, PLOP_FRAMES, renderDribble, renderDrippy, renderHandle, renderHole, renderPlop, renderPortrait, renderStandpipe } from './drippy'
-import { DRIP_FRAMES, LAST_DROP_FRAMES, renderDrip, renderEarth, renderGate, renderHousing, renderLastDrop, renderMain, renderScaredDrip, renderTap, renderWheel } from './film'
+import { DRIP_FRAMES, LAST_DROP_FRAMES, renderDrip, renderEarth, renderGate, renderHousing, renderLastDrop, renderMain, renderScaredDrip, renderTap, renderTapPipe, renderWheel } from './film'
 import { renderDyeDrop, renderFlusher, renderFlusherPortrait, renderFlusherWater, renderMist } from './flusher'
 import { JET, LUMP, renderGreasy, renderGreasyPortrait, renderJet, renderLump, renderSlick, renderSplat, renderWipe, renderWipes, SPLAT } from './greasy'
 import { renderHeadlights, renderLandmark, renderStreetLamp } from './landmarks'
@@ -156,6 +156,7 @@ export const FILM_SPRITES: Record<string, Sprite> = {
   'housing': still(renderHousing),
   'wheel': still(renderWheel),
   'tap': still(renderTap),
+  'tap-pipe': still(renderTapPipe),
   'street-lamp-out': still(() => renderStreetLamp(false)),
 }
 

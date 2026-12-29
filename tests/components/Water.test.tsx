@@ -36,6 +36,32 @@ describe('useWash', () => {
     expect(change).toHaveBeenCalledOnce()
   })
 
+  it('waits for the water of the last change to drain before it rises again', async () => {
+    const { container } = render(<MemoryRouter><WaterTransitions><Button /></WaterTransitions></MemoryRouter>)
+    fireEvent.click(screen.getByText('Carry on'))
+    await wait(430)
+    await wait(80)
+    expect(container.querySelector('.water-draining')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Carry on'))
+    expect(container.querySelector('.water-draining')).toBeInTheDocument()
+    await wait(650)
+    expect(container.querySelector('.water-rising')).toBeInTheDocument()
+    expect(change).toHaveBeenCalledOnce()
+    await wait(430)
+    expect(change).toHaveBeenCalledTimes(2)
+  })
+
+  it('changes it right away while water still hides everything', async () => {
+    const { container } = render(<MemoryRouter><WaterTransitions><Button /></WaterTransitions></MemoryRouter>)
+    fireEvent.click(screen.getByText('Carry on'))
+    await wait(425)
+    expect(container.querySelector('.water-full')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Carry on'))
+    await wait(5)
+    expect(change).toHaveBeenCalledTimes(2)
+    expect(container.querySelector('.water-rising')).not.toBeInTheDocument()
+  })
+
   it('changes it at once where there is no water', () => {
     render(<Button />)
     fireEvent.click(screen.getByText('Carry on'))

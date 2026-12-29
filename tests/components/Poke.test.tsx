@@ -28,6 +28,15 @@ describe('Poke', () => {
     expect(play).toHaveBeenCalledTimes(2)
   })
 
+  it.each([['jiggle', 60], ['toot', 0], ['sneeze', 720], ['burp', 420], ['squirt', 40]] as const)('lets whatever comes flying out (%s) land', async (trick, bang) => {
+    const poked = show(trick)
+    fireEvent.pointerDown(poked)
+    await act(() => vi.advanceTimersByTimeAsync(bang + 1000))
+    expect(poked.querySelector('.poke-bits')).toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(20))
+    expect(poked.querySelector('.poke-bits')).not.toBeInTheDocument()
+  })
+
   it('leaves the highlight in the menu where it was', () => {
     expect(fireEvent.mouseDown(show('jiggle'))).toBe(false)
   })

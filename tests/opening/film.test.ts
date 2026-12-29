@@ -1,4 +1,5 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { TAP_PIPE } from '../../src/art/film'
 import { SPRITES } from '../../src/art/sprites'
 import { castFor, film, SECOND_HALF, SHADOWS, SHOTS } from '../../src/opening/shots'
 import { BEAT, CAPTIONS, captionAt, CUES } from '../../src/opening/script'
@@ -46,6 +47,14 @@ describe('the opening', () => {
       isTidy = strict.isTidy
       stage = new Stage(strict.brush, wardrobeOf(CAST, SHADOWS), isSteady)
       stage.resize(width, height)
+    })
+
+    it('has a pipe behind the last tap for as far as the camera sees', () => {
+      const put = vi.spyOn(stage, 'put')
+      film(stage, 34)
+      const [, x, , { scale = 1 } = {}] = put.mock.calls.findLast(([name]) => name.startsWith('tap'))!
+      put.mockRestore()
+      expect(x - (TAP_PIPE.width / 2) * scale).toBeLessThan(stage.left)
     })
 
     it('can be shown at any moment', () => {

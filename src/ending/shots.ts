@@ -1,6 +1,6 @@
-import { TAP } from '../art/film'
+import { drawJet } from '../art/jet'
 import { landscape, showing, sized, type Cast, type Shot } from '../opening/reel'
-import { dripInTheDark, fireflies, fringe, gate, geyser, housing, lamp, main, puffs, rain, rays, ROUTE, running, rush, SHUT, sky, STOPS, sun, swimmers, town, townMap, willie } from '../opening/set'
+import { dripInTheDark, fireflies, fringe, gate, geyser, housing, lamp, main, puffs, rain, rays, ROUTE, running, rush, SHUT, sky, STOPS, sun, swimmers, tap, town, townMap, willie } from '../opening/set'
 import { after, between, chance, clamp, during, ease, easeIn, easeOut, type Stage } from '../opening/stage'
 import { CUES } from './script'
 
@@ -290,20 +290,9 @@ function rainbow({ brush }: Stage, x: number, y: number, r: number, alpha: numbe
 function spray({ brush }: Stage, t: number, x: number, y: number, toward: number) {
   const [across, up, gravity] = [410, 480, 900]
   const at = (age: number, wide = 0, high = 0) => [x + toward * (across + wide) * age, y - (up + high) * age + (gravity / 2) * age * age] as const
+  drawJet(brush, at)
   brush.save()
   brush.lineCap = 'round'
-  // It breaks up as it goes
-  for (const [color, more] of [['#151a2e', 5], ['#9cc6f5', 0]] as const) {
-    brush.strokeStyle = color
-    for (let age = 0; age < 0.95; age += 0.05) {
-      brush.globalAlpha = 0.8 * (1 - age)
-      brush.lineWidth = 7 + age * 9 + more
-      brush.beginPath()
-      brush.moveTo(...at(age))
-      brush.lineTo(...at(age + 0.05))
-      brush.stroke()
-    }
-  }
   for (let i = 0; i < 90; i++) {
     const age = ((t * 0.85 + chance(i, 100)) % 1) * 1.2
     const stray = chance(i, 101) < 0.25 ? 60 : 20
@@ -512,8 +501,7 @@ function backToYou(stage: Stage, t: number) {
     brush.lineTo(stage.right, foot - 14)
     brush.stroke()
 
-    const tap = 1.2
-    stage.put('tap', mx + (TAP.width / 2 - TAP.mouth[0]) * tap, my + (TAP.height - TAP.mouth[1]) * tap, { scale: tap })
+    tap(stage, mx, my, 1.2)
     if (since < 0) {
       stage.glow(mx, my + 34 + fallen, 80, '#7db0f2', 0.4)
       stage.put('last-drop', mx + tremble, my + 62 * swell + fallen, { scale: 1.25 * swell, frame: age < 0 ? 0 : 1, scaleY: 1 + 0.1 * during(age, 0, 0.3) })
@@ -603,10 +591,12 @@ const LATER_CAST: Cast = {
   'willie-idle': 4, 'willie-cool': 4, 'willie': 3, 'willie-jump': 3, 'willie-fall': 3.5, 'willie-land': 3, 'willie-spin': 3.5, 'puff': 2, 'droplet': 4,
   ...Object.fromEntries(FRIENDS.map(({ portrait }) => [portrait, 2.5])),
   ...landscape(2, 1.5), ...withoutTower(3), ...withoutTower(4),
+  // Close enough to touch
+  'cloud-a-1': 5, 'cloud-b-1': 3.5, 'cloud-c-1': 3.5, 'cloud-a-2': 5, 'cloud-b-2': 3.5, 'cloud-c-2': 3.5,
   'river-3': 1.5, 'sun-cheering-2': 3, 'sun-cheering-3': 3, 'sun-cheering-4': 3,
   'jet-willie-cool': 1.5,
   'hydrant-open': 3.5, 'laughing-hydrant': 2.5, 'laughing-meter': 3, 'laughing-roots': 2, 'rubber-duck': 2,
-  'willie-steam': 4, 'goose': 2.5, 'puddle-2': 3, 'rain': 2, 'tap': 3, 'last-drop': 3,
+  'willie-steam': 4, 'goose': 2.5, 'puddle-2': 3, 'rain': 2, 'tap': 3, 'tap-pipe': 3, 'last-drop': 3,
 }
 
 /** From here on, the film needs the second half of the cast. */
