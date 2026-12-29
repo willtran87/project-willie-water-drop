@@ -33,4 +33,9 @@ describe('maps', () => {
     const [x, y] = MAPS[map][shape].sun
     for (const [px, py] of mapRoute(map, shape).flat()) expect(Math.hypot(px - x, py - y)).toBeGreaterThan(58)
   })
+
+  it.each(each)('map %i (%s) leaves room under the compass for Willie to stand on a stop', (map, shape) => {
+    const [x, y] = MAPS[map][shape].sun
+    for (const [sx, sy] of mapStops(map, shape)) if (Math.abs(sx - x) < 60) expect(sy - y).toBeGreaterThan(160)
+  })
 })

@@ -175,6 +175,28 @@ describe('what goes on around Willie', () => {
     expect(up()).toEqual([])
   })
 
+  it('gives the signs a shadow on the lawn, which goes with them', () => {
+    const shadows = () => scene.children.list.filter((object: Internals) => object.texture?.key === 'shadow').length
+    startLevel(11)
+    scene.obstacleSpawner.update = () => {}
+    for (const sign of [0, 1, 2, 3]) prepareSprite(scene, `rhyme-1-0-${sign}`)
+    const before = shadows()
+    step(60, 75)
+    const { signs } = scene.roadSigns
+    expect(signs).toHaveLength(1)
+    expect(signs[0].shadow.x).toBe(signs[0].board.x)
+    expect(shadows()).toBe(before + 1)
+    step(60, 60 * 13)
+    expect(signs[0].board.active).toBe(false)
+    expect(shadows()).toBe(before)
+
+    // Nothing beside the road has one at night
+    startLevel(51)
+    for (const sign of [0, 1, 2, 3]) prepareSprite(scene, `rhyme-5-0-${sign}`)
+    step(60, 75)
+    expect(scene.roadSigns.signs[0]).toMatchObject({ shadow: undefined })
+  })
+
   it('opens a flower when he lands on the beat, and only then', () => {
     startLevel(12)
     scene.obstacleSpawner.update = () => {}
@@ -220,6 +242,14 @@ describe('what goes on around Willie', () => {
     step(60, 60 * 4)
     expect(scene.bird.anims.getName()).toBe('goose')
     expect(played('honk')).toBeGreaterThan(0)
+
+    // It flies on over a sign, but lets the player read
+    vi.mocked(play).mockClear()
+    scene.onPlayerHit()
+    scene.bird.x = scene.honkAt + 5
+    step(60, 60)
+    expect(scene.bird.x).toBeLessThan(scene.honkAt + 280)
+    expect(played('honk')).toBe(0)
   })
 
   it('has somebody look out of the creek, where there is one', () => {

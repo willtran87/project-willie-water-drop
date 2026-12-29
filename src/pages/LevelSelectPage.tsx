@@ -4,7 +4,7 @@ import { useSong } from '../audio/music'
 import { MENU_SONG } from '../audio/songs'
 import { BackLink } from '../components/ui/BackLink'
 import { CheckIcon, LockIcon } from '../components/ui/icons'
-import { LevelStop } from '../components/ui/LevelStop'
+import { DuckMark, LevelStop } from '../components/ui/LevelStop'
 import { MapSheet, useMapAhead } from '../components/ui/MapSheet'
 import { GoLink } from '../components/ui/Water'
 import { DAY_INFO, DAYS } from '../data/days'
@@ -35,7 +35,7 @@ function MapHeader({ title, back, backTo }: { title: string; back: string; backT
 
 /** The whole town, with every stop along the water main. */
 function TownMap() {
-  const { state: { progress } } = useGameProgress()
+  const { state: { progress, ducks } } = useGameProgress()
   const current = DAYS.indexOf(getContinueLevel(progress).day)
   const [stop, setStop] = useState(current)
   const stops = useStartAtCurrent()
@@ -72,11 +72,12 @@ function TownMap() {
               // The bonus run is an extra
               const levels = getLevelsByDay(day).filter(level => !level.isBonus)
               const done = levels.filter(level => isCleared(progress[level.id])).length
+              const hasDucks = levels.every(level => ducks.includes(level.id))
               return (
                 <li key={day} className="stop map-stop map-place" style={places[i]}>
                   <GoLink
                     to={`/levels?stop=${day}`}
-                    aria-label={`${DAY_INFO[day].title}, ${isDone ? 'complete' : `${done} of ${levels.length} levels cleared`}`}
+                    aria-label={`${DAY_INFO[day].title}, ${isDone ? 'complete' : `${done} of ${levels.length} levels cleared`}${hasDucks ? ', every rubber duck caught' : ''}`}
                     data-current={i === current || undefined}
                     onFocus={() => setStop(i)}
                     onMouseEnter={() => setStop(i)}
@@ -84,6 +85,7 @@ function TownMap() {
                   >
                     <span className={`valve ${isDone ? 'valve-open' : i === current ? 'valve-next' : ''}`}>{day}</span>
                     {isDone && <span className="stop-done"><CheckIcon /></span>}
+                    {hasDucks && <DuckMark />}
                     <span className="map-tag">
                       <span className="map-name">{DAY_INFO[day].title}</span>
                       <span className="map-note">{isDone ? 'Complete' : `${done} of ${levels.length}`}</span>

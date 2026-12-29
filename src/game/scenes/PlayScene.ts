@@ -606,7 +606,9 @@ export class PlayScene extends Phaser.Scene {
 
     this.roadSigns?.destroy()
     this.roadSigns = new RoadSigns(this, config, {
-      ...playerType === 'jet-willie' ? { above: LANDSCAPE.roadside, depth: DEPTH.roadside + 0.1 } : { above: LANDSCAPE.furniture, depth: DEPTH.lawnFurniture + 0.1 },
+      ...playerType === 'jet-willie'
+        ? { above: LANDSCAPE.roadside, depth: DEPTH.roadside + 0.1 }
+        : { above: LANDSCAPE.furniture, depth: DEPTH.lawnFurniture + 0.1, shadow: { depth: DEPTH.lawn + 0.1, alpha: WEATHER[weather].shadows } },
       tint: inLight(DAY_INKS[day].ambient, land),
     })
 
@@ -965,7 +967,8 @@ export class PlayScene extends Phaser.Scene {
     }
     if (bird.x < this.honkAt) {
       this.honkAt -= HONK_EVERY
-      play('honk')
+      // Not while the player is reading a sign
+      if (speed > 0) play('honk')
     }
     bird.x -= (95 + 4 * speed) * seconds
     bird.y += 9 * Math.sin(bird.x / 45) * seconds

@@ -11,8 +11,9 @@ import { highlightsChoices } from '../hooks/useMenuKeys'
 import { useScreenName } from '../hooks/useScreenName'
 
 const count = (number: number, thing: string) => `${number.toLocaleString('en-US')} ${thing}${number === 1 ? '' : 's'}`
-// How far apart the rubber ducks line up, so that all of them fit across a phone
-const DUCK_ROW = 21
+// The rubber ducks line up in two rows, close enough together for all of them to fit across a phone
+const DUCK_EVERY = 21
+const DUCK_ROWS = [-27, -52]
 const fromMiddle = (distance: number) => `calc(50% + ${units(distance)})`
 
 /** The morning after: the hydrants Willie has been dodging all week are opened for him. */
@@ -42,7 +43,7 @@ export function EndingPage() {
           <Prop name="laughing-roots" left={fromMiddle(290)} shadow />
           <HydrantSpray />
           {ducks.map((id, i) => (
-            <Prop key={id} name="rubber-duck" left={fromMiddle((i - (ducks.length - 1) / 2) * DUCK_ROW - 17)} above={i % 2 ? -44 : -38} scale={0.64} className="ending-duck" />
+            <Prop key={id} name="rubber-duck" left={fromMiddle((i - (ducks.length - 1) / 2) * DUCK_EVERY - 17)} above={DUCK_ROWS[i % 2]} scale={0.64} shadow />
           ))}
         </div>
       </Scene>

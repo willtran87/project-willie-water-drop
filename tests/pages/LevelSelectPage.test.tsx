@@ -60,6 +60,18 @@ describe('LevelSelectPage', () => {
     expect(screen.getByRole('link', { name: /Free Flow/ })).toHaveAttribute('href', '/game/16')
   })
 
+  it('shows which ducks have been caught, and which stops have none left', () => {
+    clear(...upTo(2))
+    const saved = JSON.parse(localStorage.getItem('willie-water-drop')!)
+    localStorage.setItem('willie-water-drop', JSON.stringify({ ...saved, ducks: [11, 12, 13, 14, 15, 22] }))
+    const { unmount } = render(<MemoryRouter initialEntries={['/levels']}><LevelSelectPage /></MemoryRouter>)
+    expect(screen.getByRole('link', { name: 'Drip Training, complete, every rubber duck caught' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Double Splash, complete' })).toBeInTheDocument()
+    unmount()
+    render(<MemoryRouter initialEntries={['/levels?stop=2']}><LevelSelectPage /></MemoryRouter>)
+    expect(screen.getAllByRole('link').filter(link => link.textContent?.includes('Rubber duck caught')).map(link => link.getAttribute('href'))).toEqual(['/game/22'])
+  })
+
   it('goes back from a stop to the town', () => {
     clear(...upTo(2))
     render(<MemoryRouter initialEntries={['/levels?stop=3']}><LevelSelectPage /></MemoryRouter>)
