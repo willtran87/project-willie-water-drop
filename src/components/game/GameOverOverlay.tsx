@@ -21,12 +21,13 @@ export function GameOverOverlay({ level, score, best, onRestart, onExit }: GameO
     onRestart()
   }
   const goal = target ?? best
+  const isRecord = !target && best > 0 && score > best
 
   return (
-    <Sign title={checkpoint ? 'Bump!' : 'Game over'} delayMs={550}>
+    <Sign title={isRecord ? 'New best!' : checkpoint ? 'Bump!' : 'Game over'} delayMs={550}>
       <p className="mt-2 text-lg">
         You scored <strong>{score}</strong>
-        {target ? ` of the ${target} you need.` : score > best ? ', your best yet.' : `. Your best is ${best}.`}
+        {target ? ` of the ${target} you need.` : best === 0 ? '.' : isRecord ? `. Your best was ${best}.` : `. Your best is ${best}.`}
       </p>
       {goal > 0 && (
         <div className="mt-5">
@@ -34,7 +35,7 @@ export function GameOverOverlay({ level, score, best, onRestart, onExit }: GameO
             level={score / goal}
             mark={target ? best / target : 0}
             valves={getCheckpoints(level).map(valve => valve / goal)}
-            golden={!target && score > best}
+            golden={isRecord}
           />
         </div>
       )}

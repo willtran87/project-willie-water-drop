@@ -87,6 +87,13 @@ export class Raster {
     const { data } = this
     const i = (y * this.width + x) * 4
     const under = alpha >= 1 ? 0 : (data[i + 3] / 255) * (1 - alpha)
+    if (under === 0) {
+      data[i] = color[0]
+      data[i + 1] = color[1]
+      data[i + 2] = color[2]
+      data[i + 3] = alpha >= 1 ? 255 : alpha * 255
+      return
+    }
     const total = alpha + under
     data[i] = (color[0] * alpha + data[i] * under) / total
     data[i + 1] = (color[1] * alpha + data[i + 1] * under) / total
@@ -186,23 +193,25 @@ export class Painter {
   }
 
   paint(shape: Shape, colors: Ramp, shade: Shade = flat(0), { alpha = 1, clip }: PaintOptions = {}): this {
-    const { scale, within } = this
+    const { scale, within, raster, cos, sin, flip, stretch, originX, originY } = this
     const [left, top, right, bottom] = this.pixelBounds(grow(shape, 1 / scale))
     const surface: Surface = { shape, light: this.light }
     const steps = blended(colors)
+    const outside = 3 / scale
     for (let py = top; py < bottom; py++) {
       for (let px = left; px < right; px++) {
-        const wx = (px + 0.5 - this.originX) / scale
-        const wy = (py + 0.5 - this.originY) / scale
-        const x = (wx * this.cos + wy * this.sin) * this.flip * this.stretch
-        const y = (-wx * this.sin + wy * this.cos) / this.stretch
+        const wx = (px + 0.5 - originX) / scale
+        const wy = (py + 0.5 - originY) / scale
+        const x = (wx * cos + wy * sin) * flip * stretch
+        const y = (-wx * sin + wy * cos) / stretch
         const d = shape.d(x, y)
+        if (d > outside) continue
         let cover = coverage(shape, x, y, d, scale)
         if (cover > 0 && clip) cover *= coverage(clip, x, y, clip.d(x, y), scale)
         if (cover > 0 && within) cover *= coverage(within, x, y, within.d(x, y), scale)
         if (cover <= 0) continue
         const strength = typeof alpha === 'number' ? alpha : clamp(alpha(x, y, d, surface))
-        this.raster.blend(px, py, steps[Math.round(clamp(shade(x, y, d, surface)) * STEPS)], cover * strength)
+        raster.blend(px, py, steps[Math.round(clamp(shade(x, y, d, surface)) * STEPS)], cover * strength)
       }
     }
     return this

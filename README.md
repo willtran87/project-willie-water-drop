@@ -59,7 +59,10 @@ src/
     places.ts              # Which trees, buildings and hills each day has
     backdrop.ts            # Sky, hills, town, river, road and ground for each day
     sprites.ts             # List of sprites by name
+    sheet.ts               # Draws one sprite, with all its frames, as plain pixels
     canvas.ts              # Turns sprites into images for Phaser and React
+    studio.ts              # Shares the drawing between background threads, most urgent first
+    worker.ts              # What each of those threads runs
   audio/                   # Every sound is made by code too, with Web Audio
     songs.ts               # The menu theme and a song for each day
     notation.ts            # How songs are written down, bar by bar
@@ -101,10 +104,12 @@ src/
       ChannelButton.tsx    # Turns sound or music on and off
       Sprite.tsx           # Generated sprite as an image
       Scene.tsx            # A day's landscape for the menus, still or moving
+      whenDrawn.ts         # Waits until the screen's pictures are complete
   pages/
     TitlePage.tsx          # Title screen and main menu
     LevelSelectPage.tsx    # Level map for each day
     GamePage.tsx           # Game + HUD + modals
+    lazyGame.ts            # Fetches the game and its engine after the menus
     EndingPage.tsx         # After every level has been cleared
     NotFoundPage.tsx       # Unknown addresses and level numbers
   data/
@@ -135,10 +140,13 @@ public/
 
 ### Controls
 
-- **Keyboard:** Press `SPACE` to jump
+- **Keyboard:** Press `SPACE`, `W` or the up arrow to jump
 - **Mouse/Touch:** Click or tap to jump
 - **Pause:** Press `Esc`, or use the button at the top left. The game also pauses when you switch tabs.
 - **Menus:** Arrow keys move between choices, `Enter` or `SPACE` picks one, `Esc` goes back
+- **Questions:** `A` to `D`, or `1` to `4`, pick an answer
+
+A jump asked for just before landing still counts.
 
 ### Day Progression
 
@@ -160,7 +168,11 @@ Levels with a target above 400 have a checkpoint every 400 points, shown as valv
 
 ### Trivia
 
-When Willie reaches a level's score target he runs to a stop and asks a water conservation trivia question. Every answer comes with a short explanation. Answer correctly to clear the level and unlock the next one. After a wrong answer, Willie runs the last 400 points again and gets another go. `src/data/trivia.ts` lists where the answers were checked.
+When Willie reaches a level's score target he runs to a stop and asks a water conservation trivia question. Every answer comes with a short explanation. Answer correctly to clear the level and unlock the next one. After a wrong answer, Willie runs the last 400 points again and gets another go, with the answers in different places. `src/data/trivia.ts` lists where the answers were checked.
+
+### Starting Again
+
+Progress is kept in the browser. On a shared computer, **How to play** has a **Start again from Day 1** link that erases it, after asking.
 
 ### Day 5 Lane Mechanic
 

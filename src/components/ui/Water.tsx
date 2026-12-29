@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { Link, useLocation, useNavigate, type LinkProps } from 'react-router'
 import { play } from '../../audio/effects'
 import { useUnderwater } from '../../audio/music'
+import { isScreenDrawn } from './whenDrawn'
 
 // These match the animations in index.css
 const RISE_MS = 420
@@ -49,8 +50,7 @@ export function WaterTransitions({ children }: { children: ReactNode }) {
     if (state !== 'full') return
     const since = performance.now()
     const waiting = setInterval(() => {
-      const isDrawn = !document.querySelector('.landscape.opacity-0')
-      if (isDrawn || performance.now() - since > DRAW_MS) setState('draining')
+      if (isScreenDrawn() || performance.now() - since > DRAW_MS) setState('draining')
     }, 40)
     return () => clearInterval(waiting)
   }, [state])

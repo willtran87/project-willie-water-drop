@@ -103,6 +103,15 @@
   font-size: 1.9rem;
 }
 
+.text-button {
+  padding: 0.35rem 0.75rem;
+  color: rgb(255 255 255 / 0.85);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.text-button:hover { color: white; }
+
 .button-with-icon {
   display: flex;
   align-items: center;

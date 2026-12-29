@@ -142,5 +142,10 @@ export function useGameProgress() {
     })
   }, [])
 
-  return { isLevelUnlocked, recordLevelAttempt, completeLevel, getProgress, addJumps, addDeath, state }
+  const eraseProgress = useCallback(() => {
+    saveState(EMPTY_STATE)
+    setState(EMPTY_STATE)
+  }, [])
+
+  return { isLevelUnlocked, eraseProgress, recordLevelAttempt, completeLevel, getProgress, addJumps, addDeath, state }
 }

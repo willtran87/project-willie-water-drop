@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { DAY_INFO } from '../../data/days'
 import { gameEventEmitter, GameEvents } from '../../game/events'
 import { LEVEL_NAMES } from '../../data/levels'
 import type { LevelConfig } from '../../types'
@@ -35,15 +36,18 @@ export function LevelIntro({ level, best, started }: LevelIntroProps) {
 
   if (state === 'gone') return null
 
-  const goal = level.objective
-    ? `Reach ${level.objective} to clear it`
+  const { day, levelInDay, objective } = level
+  const name = LEVEL_NAMES[levelInDay]
+  const opensDay = levelInDay === 1
+  const goal = objective
+    ? opensDay ? `Day ${day}. Reach ${objective} to clear ${name}` : `Reach ${objective} to clear it`
     : best > 0 ? `Your best is ${best}` : 'No target. See how far you get.'
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
       <Water state={state}>
         <div className="flex h-full flex-col items-center justify-center px-6 text-center text-white">
-          <h1 className="text-5xl font-semibold sm:text-7xl">{LEVEL_NAMES[level.levelInDay]}</h1>
+          <h1 className="text-5xl font-semibold sm:text-7xl">{opensDay ? DAY_INFO[day].title : name}</h1>
           <p className="mt-3 text-xl">{goal}</p>
           <div className="mt-9 w-64"><Gauge level={started ? 1 : progress} /></div>
         </div>
