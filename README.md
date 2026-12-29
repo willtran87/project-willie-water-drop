@@ -128,6 +128,7 @@ src/
       LevelStop.tsx        # One level's valve on the stop's water main
       icons.tsx            # Button icons
       SettingButton.tsx    # Turns sound or music on and off
+      HoldButton.tsx       # Has to be held down, for what can't be undone
       StopTiles.tsx        # The five stops as small squares of sky
       BackLink.tsx         # The way back up, from a level's map to the town to the title screen
       Sprite.tsx           # Generated sprite as an image
@@ -137,7 +138,7 @@ src/
   pages/
     Guard.tsx              # Asks whether to play the opening or skip it, every time the game is loaded
     OpeningPage.tsx        # The opening, with that question, its captions and a way out
-    TitlePage.tsx          # Title screen and main menu
+    TitlePage.tsx          # Title screen, main menu and settings
     LevelSelectPage.tsx    # Map of the town, and one for each stop
     FactsPage.tsx          # Every water fact the player has found, on slips of paper taped to the table
     GamePage.tsx           # Game + HUD + modals
@@ -279,7 +280,7 @@ After the first visit the game opens without a connection. A new version is used
 
 ### Starting Again
 
-Progress is kept in the browser, and every open tab shares it. If the browser won't keep anything, such as in some private windows, it lasts until the page is closed. On a shared computer, **How to play** has an **Erase my progress** link that does so, after asking.
+Progress is kept in the browser, and every open tab shares it. If the browser won't keep anything, such as in some private windows, it lasts until the page is closed. To start again, such as on a shared computer, open **Settings** on the title screen and hold down **Hold to reset progress** until it fills up. Letting go early changes nothing. How long it takes is set in `src/components/ui/HoldButton.tsx`.
 
 ### Jet-Willie Lane Mechanic
 
