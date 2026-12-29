@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useSearchParams } from 'react-router'
-import { hasDarkSky } from '../art/weather'
+import { hasDarkSky, inLight, WEATHER } from '../art/weather'
 import { DAY_INKS } from '../art/palette'
 import { PLACES } from '../art/places'
 import { mix, rgb } from '../art/raster'
@@ -10,7 +10,7 @@ import { FOREGROUND } from '../game/layout'
 import { DayNav } from '../components/ui/DayTiles'
 import { BackIcon } from '../components/ui/icons'
 import { LevelStop } from '../components/ui/LevelStop'
-import { Character, css, Prop, Scene, units } from '../components/ui/Scene'
+import { Character, css, hex, Prop, Scene, units } from '../components/ui/Scene'
 import { GoLink } from '../components/ui/Water'
 import { DAY_INFO, DAYS } from '../data/days'
 import { getLevelsByDay, isCleared, isComplete } from '../data/levels'
@@ -84,6 +84,7 @@ function DayView({ day }: { day: number }) {
   const { verge } = DAY_INKS[day]
   // The town has the weather of whichever level Willie is standing at
   const { weather } = levels[stop]
+  const grass = verge[0].reduce((color, value) => color * 256 + value, 0)
   return (
     <>
       <section className="map-town">
@@ -93,7 +94,7 @@ function DayView({ day }: { day: number }) {
           <p className="mt-3 hidden max-w-md text-lg font-medium leading-snug text-pretty sm:[@media(height>=520px)]:block">{DAY_INFO[day].flavor}</p>
         </div>
       </section>
-      <section className="map-ground" style={{ background: css(mix(verge[0], rgb('#142030'), 0.35)), borderColor: css(verge[0]) }}>
+      <section className="map-ground" style={{ background: css(mix(verge[0], rgb('#142030'), 0.35)), borderColor: hex(inLight(grass, WEATHER[weather].land)) }}>
         <ol ref={stops}>
           {levels.map((level, i) => (
             <LevelStop

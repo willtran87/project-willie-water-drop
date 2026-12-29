@@ -667,7 +667,9 @@ a.icon-button:active {
 .map-ground {
   position: relative;
   overflow: hidden;
+  /* The last of the grass, which changes with the light on the town above it */
   border-top: 0.875rem solid;
+  transition: border-color 0.5s;
   padding: 1.6rem 0 max(1.4rem, env(safe-area-inset-bottom));
   color: white;
 }

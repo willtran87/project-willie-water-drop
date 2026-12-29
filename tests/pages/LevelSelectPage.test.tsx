@@ -36,12 +36,15 @@ describe('LevelSelectPage', () => {
     const { container } = render(<MemoryRouter initialEntries={['/levels']}><LevelSelectPage /></MemoryRouter>)
     const light = () => container.querySelector<HTMLElement>('.light')!.style.getPropertyValue('--land')
     const title = container.querySelector('.map-title')!
+    const ground = container.querySelector('.map-ground')!
 
     // Waterfall is next, and it rains there
     expect(light()).toBe('#b4c0cb')
     expect(title).toHaveClass('text-white')
+    expect(ground).toHaveStyle({ borderColor: 'rgb(44, 92, 82)' })
     fireEvent.focus(screen.getByRole('link', { name: /Drip Start/ }))
     expect(light()).toBe('#ffffff')
     expect(title).toHaveClass('text-ink')
+    expect(ground).toHaveStyle({ borderColor: 'rgb(63, 122, 103)' })
   })
 })

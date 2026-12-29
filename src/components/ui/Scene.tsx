@@ -12,7 +12,7 @@ import type { Weather } from '../../types'
 // Scenes are laid out in the game's own units, measured up from the bottom edge.
 // The --u custom property says how large a unit is, so CSS can resize a whole scene.
 export const units = (count: number) => `calc(var(--u) * ${count})`
-const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`
+export const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`
 export const css = ([r, g, b]: RGB, alpha = 1) => `rgb(${r} ${g} ${b} / ${alpha})`
 
 // Pixels drawn per unit. More than the screen can show would only take longer to draw.
