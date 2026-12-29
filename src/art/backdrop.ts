@@ -1,7 +1,7 @@
-import { circle, clamp, custom, ellipse, intersect, length, line, polygon, polyline, rect, subtract, union, type Point, type Shape } from './shapes'
-import { ball, currentDensity, flat, mix, paintSprite, Raster, rgb, vertical, type Painter, type RGB } from './raster'
+import { circle, clamp, custom, ellipse, intersect, line, polygon, polyline, rect, union, type Point, type Shape } from './shapes'
+import { currentDensity, flat, mix, paintSprite, Raster, rgb, vertical, type Painter, type RGB } from './raster'
 import { coarsely, createRandom, noise } from './noise'
-import { place, star } from './toon'
+import { star } from './toon'
 import { DAY_INKS } from './palette'
 import { PLACES } from './places'
 import { curl } from './scenery'
@@ -95,40 +95,6 @@ export function renderGrain(): Raster {
 }
 const PIGMENT = rgb('#33261c')
 const PULP = rgb('#fff6df')
-
-/** The sun or moon, in the middle of its own glow. */
-export function renderSun(day: number): Raster {
-  const { sun: { r, color }, sky, stars } = DAY_INKS[day]
-  const ink = mix(mix(color, sky[1], 0.25), [92, 52, 30], stars ? 0.45 : 0.6)
-  const reach = r * 6
-  return paintSprite(reach * 2, reach * 2, p => {
-    p.paint(circle(reach, reach, reach), [color], flat(0), {
-      alpha: (x, y) => 0.42 * clamp(1 - length(x - reach, y - reach) / reach) ** 2,
-      dry: true,
-    })
-    if (!stars) {
-      // Rays, long and short, like the ones around the title of an old cartoon
-      const rays = Array.from({ length: 16 }, (_, i) => {
-        const [a, long] = [(i / 16) * Math.PI * 2, r * (i % 2 ? 1.32 : 1.5)]
-        const at = (angle: number, away: number): Point => [reach + Math.cos(angle) * away, reach + Math.sin(angle) * away]
-        return polygon([at(a - 0.11, r * 1.14), at(a, long), at(a + 0.11, r * 1.14)], 0.6)
-      })
-      for (const ray of rays) p.paint(ray, [color], flat(0), { alpha: 0.9 })
-    }
-    p.paint(circle(reach, reach, r), [mix(color, sky[2], 0.55), color], ball(reach, reach, r * 1.1, r * 1.1), { outline: { color: mix(color, ink, 0.55), weight: 0.6 } })
-    // By day it beams, and by night it dozes
-    const face = p.at(reach, reach, r / 27)
-    for (const side of [-1, 1]) {
-      face.paint(ellipse(side * 15.5, 5, 4.6, 3), [rgb('#f0876a')], flat(0), { alpha: stars ? 0.2 : 0.42 })
-      if (stars) face.paint(place(curl(0, 0, 4.4, 0.8), side * 8.5, -3, Math.PI), [ink])
-      else {
-        const eye = ellipse(side * 7, -4.5, 2.7, 5)
-        face.paint(subtract(eye, polygon([[side * 7, -5], [side * 7 + 4, -11], [side * 7 + 6, -5.5]])), [ink])
-      }
-    }
-    face.paint(place(curl(0, 0, stars ? 5 : 9.5, 0.95), 0, stars ? 6 : 3, Math.PI), [ink])
-  }, { wash: 0.5 })
-}
 
 /** River bluffs, with mist gathering at the foot of each range. */
 export function renderHills(day: number): Raster {
@@ -291,6 +257,58 @@ export function renderLawn(day: number, seed: number): Raster {
 /** Where Willie's feet land, measured from the top of the ground sprite. */
 export const PATH_LINE = 68
 export const GROUND_HEIGHT = 128
+
+export const FRINGE_HEIGHT = 46
+
+/** What grows nearest to the camera, and goes by fastest. It stays below the path, out of the way of whatever is on it. */
+export function renderFringe(day: number, seed: number): Raster {
+  const { verge } = DAY_INKS[day]
+  const shade = mix(verge[0], rgb('#10182c'), 0.42)
+  const leaf = [shade, mix(verge[0], rgb('#10182c'), 0.16)]
+  const petals = [mix(rgb('#f2c14e'), shade, 0.22), mix(rgb('#ea7f6c'), shade, 0.2), mix(rgb('#f6ead2'), shade, 0.2)]
+  const base = FRINGE_HEIGHT + 4
+  return paintSprite(LAYER_WIDTH, FRINGE_HEIGHT, p => {
+    const random = createRandom(seed + 71)
+    const blade = (x: number, lean: number, height: number, r: number) => {
+      const middle: Point = [x + lean * 0.3, base - height * 0.6]
+      p.paint(polyline([[x, base], middle, [x + lean, base - height]], r, 0.5), leaf, vertical(base - height, base, 1, 0))
+    }
+    const plants: Record<string, (x: number) => void> = {
+      flower: x => {
+        const [lean, height] = [random.between(-7, 7), random.between(30, 38)]
+        blade(x, lean, height, 1.5)
+        for (const side of [-1, 1]) p.paint(ellipse(x + lean * 0.4 + side * 5, base - height * 0.45 - side, 5, 2.3), leaf, flat(0.6))
+        p.paint(star(x + lean, base - height, 7, 7, 0.62, random.next()), [petals[random.next() < 0.5 ? 0 : 1]])
+        p.paint(circle(x + lean, base - height, 2.6), [petals[2]])
+      },
+      reed: x => {
+        const [lean, height] = [random.between(-5, 5), random.between(34, 41)]
+        blade(x, lean, height, 1.2)
+        p.paint(line(x + lean * 0.82, base - height * 0.86, x + lean * 0.62, base - height * 0.62, 2.7), [mix(rgb('#7a4a2c'), shade, 0.35)])
+      },
+      // Fronds arching out from the middle, with leaflets that get shorter towards the tip
+      fern: x => {
+        for (const reach of [-30, 27, -15, 13]) {
+          const height = 40 - Math.abs(reach) * 0.42
+          const at = (t: number): Point => [x + reach * t, base - height * (2.1 * t - 1.1 * t * t)]
+          for (let i = 2; i < 10; i++) {
+            const [t, size] = [i / 10, 8.6 * (1 - i / 11)]
+            const [px, py] = at(t)
+            for (const side of [-1, 1]) p.paint(line(px, py, px + Math.sign(reach) * size * 0.35 + side * size * 0.3, py + side * size, 1.25, 0.5), leaf, flat(1 - t * 0.6))
+          }
+          p.paint(polyline(Array.from({ length: 9 }, (_, i) => at(i / 8)), 1.2, 0.5), leaf, flat(0.1))
+        }
+      },
+    }
+    const kinds = { 1: ['flower', 'flower', 'fern'], 2: ['fern', 'flower'], 3: ['reed', 'reed', 'flower'], 4: ['fern', 'reed'], 5: ['fern'] }[day] ?? ['fern']
+    // Clumps with long gaps between them, so it never becomes a hedge
+    for (let x = 90; x < LAYER_WIDTH - 90; x += random.between(190, 330)) {
+      for (let i = 0; i < 9; i++) blade(x + random.between(-30, 30), random.between(-11, 11), random.between(13, 27), random.between(1.3, 2.2))
+      const count = 1 + Math.floor(random.next() * 2.4)
+      for (let i = 0; i < count; i++) plants[kinds[Math.floor(random.next() * kinds.length)]](x + (i - (count - 1) / 2) * 24 + random.between(-4, 4))
+    }
+  }, { wash: 0.7, contour: { color: shade, weight: 0.9 } })
+}
 
 /** The path Willie runs on, then a dark verge that frames the bottom of the picture. */
 export function renderGround(day: number, seed: number): Raster {

@@ -1,8 +1,11 @@
 import type { Raster } from './raster'
-import { renderGround, renderHills, renderGrain, renderLawn, renderPaper, renderPuddle, renderRain, renderRiver, renderRoad, renderSky, renderSun, renderTown } from './backdrop'
+import { renderFringe, renderGround, renderHills, renderGrain, renderLawn, renderPaper, renderPuddle, renderRain, renderRiver, renderRoad, renderSky, renderTown } from './backdrop'
+import { BIRD_FRAMES, DUCK_FRAMES, renderBird, renderDucks, renderFirefly, renderPuff } from './critters'
 import { renderHeadlights, renderLandmark, renderStreetLamp } from './landmarks'
-import { HYDRANT_FRAMES, HYDRANTS, METER_FRAMES, renderRootBall, renderShadow, renderTrafficCone, renderWaterMeter, ROOT_FRAMES } from './obstacles'
+import { renderFlag, renderMap } from './maps'
+import { HYDRANT_FRAMES, HYDRANTS, LAUGH_FRAMES, LAUGHING, METER_FRAMES, renderRootBall, renderShadow, renderTrafficCone, renderWaterMeter, ROOT_FRAMES } from './obstacles'
 import { renderBench, renderCloud, renderFountain, renderSignpost, renderTree, renderWaterTower } from './scenery'
+import { renderSun, renderSunFace, renderTowerFace, SUN_FRAMES, TOWER_FACE_FRAMES } from './sun'
 import { DRIVE_FRAMES, renderJetBig, renderJetSmall, renderJetWillie, renderMeterVan, renderStepVanBig, renderStepVanSmall, renderUtilityTruck } from './vehicles'
 import { renderDroplet, renderLogo, renderWillie, WILLIE_FRAMES } from './willie'
 
@@ -27,14 +30,18 @@ export const arrangeBy = (value: number) => { seed = value }
 /** Drawn separately for each day, in that day's colours, and named like `sky-3`. */
 const DAY_SPRITES: Record<string, (day: number) => Raster> = {
   'sky': renderSky,
+  // The light around it. Its face is a drawing of its own.
   'sun': renderSun,
   'hills': renderHills,
   'town': day => renderTown(day, seed),
   'river': renderRiver,
   'landmark': renderLandmark,
+  'map-wide': day => renderMap(day, 'wide'),
+  'map-tall': day => renderMap(day, 'tall'),
   'road': renderRoad,
   'lawn': day => renderLawn(day, seed),
   'ground': day => renderGround(day, seed),
+  'fringe': day => renderFringe(day, seed),
   'puddle': renderPuddle,
   'cloud-a': day => renderCloud(0, day),
   'cloud-b': day => renderCloud(1, day),
@@ -47,6 +54,14 @@ const DAY_SPRITES: Record<string, (day: number) => Raster> = {
   'tree-poplar': day => renderTree('poplar', day, seed + 5),
   'water-tower-1': day => renderWaterTower(1, day),
   'water-tower-2': day => renderWaterTower(2, day),
+}
+
+/** The same, for those that move. */
+const MOVING_DAY_SPRITES: Record<string, (day: number) => Sprite> = {
+  'sun-face': day => animated(SUN_FRAMES.beaming, 10, frame => renderSunFace(day, 'beaming', frame)),
+  'sun-shocked': day => animated(SUN_FRAMES.shocked, 12, frame => renderSunFace(day, 'shocked', frame)),
+  'sun-cheering': day => animated(SUN_FRAMES.cheering, 12, frame => renderSunFace(day, 'cheering', frame)),
+  'tower-face': day => animated(TOWER_FACE_FRAMES, 6, frame => renderTowerFace(day, frame)),
 }
 
 export const daySprite = (name: string, day: number) => `${name}-${day}`
@@ -72,14 +87,19 @@ export const SPRITES: Record<string, Sprite> = {
   'jet-willie-professor': still(() => renderJetWillie('professor')),
   'droplet': still(renderDroplet),
   'logo': still(renderLogo),
+  'puff': still(renderPuff),
   'shadow': still(renderShadow),
   'rain': still(renderRain),
+  'town-wide': still(() => renderMap(0, 'wide')),
+  'town-tall': still(() => renderMap(0, 'tall')),
+  'flag': still(renderFlag),
   'paper': still(renderPaper),
   'grain': still(renderGrain),
 
   ...Object.fromEntries(Object.entries(HYDRANTS).map(([name, render]) => [name, animated(HYDRANT_FRAMES, 12, render)])),
   // Opened for Willie once the work is done, so it is pleased to see him
   'hydrant-open': still(() => HYDRANTS['obsticle-4'](0, 'merry')),
+  ...Object.fromEntries(Object.entries(LAUGHING).map(([name, render]) => [name, animated(LAUGH_FRAMES, 12, render)])),
   'water-meter': animated(METER_FRAMES, 16, renderWaterMeter),
   'root-ball': animated(ROOT_FRAMES, 16, renderRootBall),
 
@@ -90,6 +110,10 @@ export const SPRITES: Record<string, Sprite> = {
   'meter-van': animated(DRIVE_FRAMES, 10, renderMeterVan),
   'utility-truck': animated(DRIVE_FRAMES, 10, renderUtilityTruck),
 
+  'bird': animated(BIRD_FRAMES, 14, renderBird),
+  'ducks': animated(DUCK_FRAMES, 7, renderDucks),
+  'firefly': still(renderFirefly),
+
   'bench': still(renderBench),
   'signpost': still(renderSignpost),
   'traffic-cone': still(renderTrafficCone),
@@ -97,8 +121,13 @@ export const SPRITES: Record<string, Sprite> = {
   'street-lamp': still(renderStreetLamp),
   'headlights': still(renderHeadlights),
 
-  ...Object.fromEntries([1, 2, 3, 4, 5].flatMap(day =>
-    Object.entries(DAY_SPRITES).map(([name, render]) => [daySprite(name, day), still(() => render(day))]))),
+  ...Object.fromEntries([1, 2, 3, 4, 5].flatMap(day => [
+    ...Object.entries(DAY_SPRITES).map(([name, render]) => [daySprite(name, day), still(() => render(day))]),
+    ...Object.entries(MOVING_DAY_SPRITES).map(([name, sprite]) => [daySprite(name, day), sprite(day)]),
+  ])),
 }
 
-export const isDaySprite = (name: string) => /^(.+)-[1-5]$/.test(name) && name.replace(/-[1-5]$/, '') in DAY_SPRITES
+export const isDaySprite = (name: string) => {
+  const plain = name.replace(/-[1-5]$/, '')
+  return plain !== name && (plain in DAY_SPRITES || plain in MOVING_DAY_SPRITES)
+}

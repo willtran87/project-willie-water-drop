@@ -1,4 +1,4 @@
-import { circle, clamp, drop, ellipse, intersect, line, polygon, rect, subtract, union, type Shape } from './shapes'
+import { circle, clamp, drop, ellipse, intersect, line, polygon, polyline, rect, subtract, union, type Point, type Shape } from './shapes'
 import { cylinder, flat, mix, paintSprite, ramp, vertical, type Painter, type Raster } from './raster'
 import { createRandom } from './noise'
 import { DAY_INKS, type DayInks } from './palette'
@@ -68,33 +68,91 @@ function treatmentPlant(p: Painter, inks: DayInks) {
   shrubs(p, inks, [[12, 10], [26, 13], [186, 9], [283, 9], [366, 12]])
 }
 
-/** Low stone arches standing in the creek. */
+/** A humpbacked bridge that takes a lane from the road, over the creek, and up to the village on the hill. */
 function stoneBridge(p: Painter, inks: DayInks) {
-  const { houses, trunk, tower } = inks
-  const stone = [mix(houses[0], trunk, 0.25), houses[0], houses[1]]
-  const deck = BASE - 58
-  const arches = [62, 146, 234, 318]
-  const opening = (grow: number) => union(...arches.map(x =>
-    union(within(0, 0, LANDMARK_WIDTH, BASE - 14, ellipse(x, BASE - 14, 33 + grow, 32 + grow)), rect(x - 33 - grow, BASE - 14.5, x + 33 + grow, BASE + 4))))
-  const [left, right] = [24, LANDMARK_WIDTH - 24]
-  const wall = rect(left, deck, right, BASE)
-  p.paint(subtract(wall, opening(0)), stone, (_x, y) => 0.95 - 0.35 * clamp((y - deck) / 58))
-  // The ring of cut stones around each arch
-  p.paint(subtract(intersect(opening(4.5), wall), opening(0)), stone, flat(0.2), { alpha: 0.55 })
-  for (const x of [104, 190, 276]) {
-    p.paint(polygon([[x - 7, BASE - 26], [x, BASE - 31], [x + 7, BASE - 26], [x + 8, BASE], [x - 8, BASE]], 0.6), stone, cylinder(x, 11))
+  const { houses, trunk, tower, path, lawn, hills, town, foliage, windows } = inks
+  const stone = [mix(houses[0], trunk, 0.3), houses[0], houses[1]]
+  const pen = mix(trunk, [30, 24, 34], 0.3)
+  // Where the far bank of the creek is
+  const BANK = BASE - 13
+
+  // The hill beyond, with a church, a farm and their trees
+  const meadow = [mix(town, lawn[0], 0.35), mix(hills, lawn[1], 0.55)]
+  const hill = within(0, 0, LANDMARK_WIDTH, BANK + 3, union(ellipse(296, BANK + 6, 84, 58), ellipse(226, BANK + 4, 60, 24)))
+  p.paint(hill, meadow, (x, y) => 0.95 - 0.5 * clamp((x - 250) / 130) - 0.35 * clamp((y - BANK + 50) / 60))
+  const tree = (x: number, y: number, r: number) => {
+    p.paint(rect(x - 0.8, y - r, x + 0.8, y + 1), [trunk])
+    p.paint(union(circle(x, y - r * 1.6, r), circle(x - r * 0.6, y - r * 1.05, r * 0.75), circle(x + r * 0.6, y - r * 1.05, r * 0.75)), [foliage[0], foliage[1]], (px) => clamp(0.8 - (px - x + r) / (2 * r)))
   }
-  p.paint(rect(left, deck - 2, right, deck + 2.4), stone, flat(0.15))
-  p.paint(rect(left, deck - 9, right, deck - 2, 0.6), stone, flat(1))
-  for (let x = 36; x < right; x += 22) p.paint(rect(x, deck - 9, x + 1, deck - 2), stone, flat(0.3), { alpha: 0.6 })
-  for (const x of [62, 190, 318]) {
-    p.paint(rect(x - 0.9, deck - 28, x + 0.9, deck - 8), [trunk])
-    p.paint(circle(x, deck - 30, 3.4), tower, flat(1))
+  const house = (x: number, y: number, width: number, height: number) => {
+    p.paint(rect(x, y - height, x + width, y), houses.slice(1), flat(1))
+    p.paint(polygon([[x - 2, y - height + 0.6], [x + width / 2, y - height - width * 0.42], [x + width + 2, y - height + 0.6]], 0.5), [houses[0]])
+    p.paint(rect(x + width / 2 - 1.3, y - 5, x + width / 2 + 1.3, y), [windows])
   }
-  // Tree-covered banks at both ends
-  const bank = (x: number, side: number) => union(...[[0, 44, 21], [15, 58, 17], [-3, 18, 20], [24, 30, 17], [22, 10, 13]].map(([dx, up, r]) => circle(x + dx * side, BASE - up, r)))
-  p.paint(within(0, 0, LANDMARK_WIDTH, BASE, union(bank(24, 1), bank(LANDMARK_WIDTH - 24, -1))), [inks.town])
+  for (const [x, y, r] of [[262, 88, 6], [336, 84, 6.5], [350, 92, 7.5], [242, 108, 5]]) tree(x, y, r)
+  house(311, 82, 17, 9)
+  // The steeple stands above everything else, so it is plain where the lane is going
+  p.paint(rect(281, 52, 290, 80), houses.slice(1), flat(1))
+  p.paint(polygon([[279, 53], [285.5, 30], [292, 53]], 0.4), [houses[0]])
+  p.paint(rect(284.4, 57, 286.6, 62, 1), [windows])
+  house(289, 81, 16, 10)
+
+  // The lane, narrower and narrower on its way up
+  const bends: Point[] = [[258, BANK + 1], [290, 122], [319, 113], [309, 104], [277, 98], [276, 91], [296, 83]]
+  const lane = polyline(smooth(bends), 7.4, 1.5)
+  p.paint(lane, path, (x) => 0.9 - 0.2 * clamp((x - 260) / 60), { clip: hill })
+
+  // The bridge itself, further away and narrower towards its right-hand end
+  const steps = Array.from({ length: 25 }, (_, i) => i / 24)
+  const water = (t: number) => BASE - 1 - 11 * t
+  const near = (t: number): Point => [64 + 196 * t, water(t) - 3 - 38 * Math.sin(Math.PI * Math.min(1, t * 1.04)) ** 0.85 + 2 * t]
+  const across = (t: number) => 30 - 15 * t
+  const beyond = (t: number): Point => [near(t)[0] - 0.42 * across(t), near(t)[1] - 0.42 * across(t)]
+  const band = (from: (t: number) => Point, up: (t: number) => number, down = 0) =>
+    polygon([...steps.map((t): Point => [from(t)[0], from(t)[1] - up(t)]), ...[...steps].reverse().map((t): Point => [from(t)[0], from(t)[1] + down])], 0.3)
+
+  p.paint(band(beyond, t => 7 - 3 * t), stone, flat(0.5))
+  p.paint(polygon([...steps.map(near), ...[...steps].reverse().map(beyond)]), path, (x) => 0.55 + 0.4 * clamp((x - 60) / 110))
+  // Where the lane leaves the road
+  p.paint(within(0, 0, LANDMARK_WIDTH, BASE, polygon([beyond(0), near(0), [72, BASE + 4], [14, BASE + 4]], 1)), path, flat(0.75))
+
+  const arches = ([[0.3, 27, 25], [0.65, 22, 21], [0.9, 9, 8]] as const).map(([t, half, height]) => {
+    const [x, foot] = [near(t)[0], water(t)]
+    return (grow: number) => union(within(0, 0, LANDMARK_WIDTH, foot, ellipse(x, foot, half + grow, height + grow)), rect(x - half - grow, foot - 3, x + half + grow, foot + 8))
+  })
+  const openings = (grow: number) => union(...arches.map(arch => arch(grow)))
+  const wall = polygon([...steps.map(near), ...[...steps].reverse().map((t): Point => [near(t)[0], water(t) + 1])], 0.3)
+  p.paint(subtract(wall, openings(0)), stone, (x, y) => 0.95 - 0.35 * clamp((y - 92) / 48) - 0.15 * clamp((x - 90) / 160))
+  // The ring of cut stones around each arch, and a few in the wall
+  p.paint(subtract(intersect(openings(4), wall), openings(0)), stone, flat(0.2), { alpha: 0.6 })
+  for (const [x, y] of [[84, 124], [90, 114], [104, 106], [156, 100], [170, 104], [162, 112], [168, 120], [214, 108], [228, 113], [232, 121]]) {
+    p.paint(subtract(rect(x, y, x + 7, y + 3.4, 1), openings(4.5)), stone, flat(0.3), { alpha: 0.5, clip: wall })
+  }
+  p.paint(band(near, t => 9 - 4 * t, 1), stone, flat(1))
+  for (const t of steps.slice(1, -1)) p.paint(line(near(t)[0], near(t)[1] - 8 + 4 * t, near(t)[0], near(t)[1], 0.4), [pen], flat(0), { alpha: 0.5 })
+  for (const t of [0.02, 0.5, 0.96]) {
+    const [x, y] = near(t)
+    const size = 1.15 - 0.4 * t
+    p.paint(rect(x - 3.4 * size, y - 12 * size, x + 3.4 * size, t < 0.1 || t > 0.9 ? water(t) + 1 : y + 1, 0.8), stone, flat(0.85))
+    p.paint(rect(x - 0.9 * size, y - 30 * size, x + 0.9 * size, y - 11 * size), [trunk])
+    p.paint(circle(x, y - 32 * size, 3.5 * size), tower, flat(1))
+  }
+  // Reeds at the water's edge
+  for (const [x, h] of [[74, 11], [78, 15], [82, 9], [252, 7], [256, 10], [30, 6], [8, 9], [12, 6]]) {
+    p.paint(line(x, BASE + 1 - (x > 200 ? 11 : 0), x + h * 0.18, BASE - h - (x > 200 ? 11 : 0), 1, 0.3), [foliage[0]])
+  }
 }
+
+/** More points along a path, so that it bends instead of turning corners. */
+export const smooth = (points: readonly Point[], steps = 8): Point[] => points.flatMap((from, i) => {
+  if (i === points.length - 1) return [from]
+  const [before, to, after] = [points[Math.max(0, i - 1)], points[i + 1], points[Math.min(points.length - 1, i + 2)]]
+  return Array.from({ length: steps }, (_, step): Point => {
+    const t = step / steps
+    const at = (k: 0 | 1) => 0.5 * (2 * from[k] + (to[k] - before[k]) * t + (2 * before[k] - 5 * from[k] + 4 * to[k] - after[k]) * t * t + (3 * from[k] - before[k] - 3 * to[k] + after[k]) * t ** 3)
+    return [at(0), at(1)]
+  })
+})
 
 /** Office towers with their first lights on. */
 function skyline(p: Painter, { hills, town, far, windows }: DayInks) {

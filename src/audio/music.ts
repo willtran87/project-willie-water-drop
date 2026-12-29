@@ -34,6 +34,15 @@ let rain: ReturnType<typeof rainfall> | undefined
 
 export const currentKey = () => wanted?.key ?? 'c4'
 
+const secondsPerBeat = ({ bpm }: Song, progress: number) => 60 / (bpm * (1 + SPEED_UP * progress))
+
+/** How many beats of the music have gone by, so that the pictures can dance to it. It keeps count when the music is off. */
+export function beatNow(): number {
+  const mixer = getMixer()
+  if (band && mixer) return band.beat - (band.at - mixer.context.currentTime) / secondsPerBeat(band.song, progress)
+  return performance.now() / 1000 / (wanted ? secondsPerBeat(wanted, progress) : 0.5)
+}
+
 /** How far the player is through the level, from 0 to 1. The music fills out and speeds up along the way. */
 export function setMusicProgress(value: number) { progress = Math.min(1, value) }
 
@@ -116,7 +125,7 @@ export function takeStage({ context, music }: Mixer, song: Song, at: number): Ba
 
 export function playBeat(band: Band, progress: number) {
   const { song, stands, isPlaying, beat, at } = band
-  const seconds = 60 / (song.bpm * (1 + SPEED_UP * progress))
+  const seconds = secondsPerBeat(song, progress)
   const bar = Math.floor(beat / BEATS_IN_BAR)
   const beatInBar = beat % BEATS_IN_BAR
 

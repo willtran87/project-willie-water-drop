@@ -27,7 +27,17 @@ function glare(p: Painter, x: number, y: number, size: number, lids: Ramp) {
   }
 }
 
-export type HydrantMood = 'cross' | 'merry'
+/** Eyes screwed up with laughter, under the same cross brows, and a mouth to go with them. */
+function laugh(p: Painter, x: number, y: number, size: number, mouthY: number) {
+  for (const side of [-1, 1]) {
+    const cx = x + side * 5.6 * size
+    stroke(p, asIs, [[cx - 4 * size, y + 2.6 * size], [cx - 2 * size, y - 1.2 * size], [cx, y - 2.4 * size], [cx + 2 * size, y - 1.2 * size], [cx + 4 * size, y + 2.6 * size]], 1.1 * size)
+    stroke(p, asIs, [[x + side * 1.6 * size, y - 5 * size], [x + side * 10 * size, y - 8.6 * size]], 1.15 * size)
+  }
+  openMouth(p, asIs, x, mouthY, 8.6 * size, 9.4 * size, 1.2 * size)
+}
+
+export type HydrantMood = 'cross' | 'merry' | 'laughing'
 
 /**
  * Draws one hydrant in 50x96 units, standing on the bottom edge. `scale` is its size, so that every line is as heavy
@@ -69,6 +79,8 @@ function hydrant(p: Painter, scale: number, sink = 0, mood: HydrantMood = 'cross
   if (mood === 'cross') {
     glare(p, cx, 38.6 + sink, 1, RED)
     gritted(p, asIs, cx, 61 + sink * 0.7, 7.6, 3.6)
+  } else if (mood === 'laughing') {
+    laugh(p, cx, 38.6 + sink, 1, 55 + sink * 0.7)
   } else {
     for (const side of [-1, 1]) pieEye(p, asIs, cx + side * 5.3, 38 + sink, { rx: 4.5, ry: 6.2, pupil: 0.8, lidColors: RED })
     openMouth(p, asIs, cx, 56 + sink * 0.7, 7.6, 7, 1.4)
@@ -106,84 +118,108 @@ const METER_DIGITS: readonly Point[][] = [
   [[0, 0], [2, 0], [0.8, 4]],
 ]
 
-/** A tumbling water meter: a length of pipe with a cast body, bolted down, and a row of number wheels for teeth. */
-export function renderWaterMeter(frame: number): Raster {
+/** A tumbling water meter. */
+export const renderWaterMeter = (frame: number): Raster =>
+  paintSprite(90, 90, p => meter(p), { x: 45, y: 45, rotate: (frame / METER_FRAMES) * Math.PI * 2 })
+
+/** A length of pipe with a cast body, bolted down, and a row of number wheels for teeth. */
+function meter(p: Painter, isLaughing = false) {
   const bronze = ramp('#7d4a22', '#b9783a', '#e2ae6c')
   const steel = ramp('#5d6b78', '#9aa8b2', '#dbe3e6')
   const face = ramp('#dfe6e8', '#fbfaf5')
-  return paintSprite(90, 90, p => {
-    const span = (side: number, from: number, to: number, half: number, r: number) =>
-      rect(Math.min(side * from, side * to), -half, Math.max(side * from, side * to), half, r)
-    const ends = [-1, 1].map(side => ({ side, pipe: span(side, 30, 41, 9.5, 1), nut: span(side, 25, 35, 14, 1.6) }))
-    const body = rect(-27, -21, 27, 21, 9)
-    for (const part of [...ends.flatMap(({ pipe, nut }) => [pipe, nut]), body]) inked(p, part, bronze, flat(0), AROUND)
-    for (const { side, pipe, nut } of ends) {
-      // Pipe, then the six-sided nut that joins it to the meter
-      p.paint(pipe, steel, vertical(-10, 10, 1, 0.05))
-      inked(p, nut, bronze, vertical(-14, 14, 0.95, 0.1), BETWEEN)
-      p.paint(span(side, 25.6, 34.4, 5.2, 0.4), bronze, flat(0.72))
-      for (const y of [-5.2, 5.2]) p.paint(line(side * 25.6, y, side * 34.4, y, 0.5), bronze, flat(0))
-    }
-    // The body, with a bolt at each corner
-    inked(p, body, bronze, rounded(9), BETWEEN)
-    for (const [x, y] of [[-21, -15], [21, -15], [-21, 15], [21, 15]]) {
-      inked(p, circle(x, y, 2.2), steel, ball(x, y, 2.6, 2.6), 0.8)
-    }
-    inked(p, rect(-17, -16, 17, 16, 7), face, vertical(-16, 16, 0.4, 1), BETWEEN)
-    glare(p, 0, -6.4, 1.05, bronze)
-    // Number wheels
-    p.paint(rect(-14.8, 1.8, 14.8, 13.4, 2.6), INK)
-    METER_DIGITS.forEach((strokes, i) => {
-      const left = -13.2 + i * 6.8
-      p.paint(rect(left, 2.9, left + 6, 12.3, 1), WHITE)
-      p.paint(polyline(strokes.map(([x, y]): Point => [left + 1.9 + x * 1.1, 4.7 + y * 1.45]), 0.62), INK)
-    })
-  }, { x: 45, y: 45, rotate: (frame / METER_FRAMES) * Math.PI * 2 })
+  const span = (side: number, from: number, to: number, half: number, r: number) =>
+    rect(Math.min(side * from, side * to), -half, Math.max(side * from, side * to), half, r)
+  const ends = [-1, 1].map(side => ({ side, pipe: span(side, 30, 41, 9.5, 1), nut: span(side, 25, 35, 14, 1.6) }))
+  const body = rect(-27, -21, 27, 21, 9)
+  for (const part of [...ends.flatMap(({ pipe, nut }) => [pipe, nut]), body]) inked(p, part, bronze, flat(0), AROUND)
+  for (const { side, pipe, nut } of ends) {
+    // Pipe, then the six-sided nut that joins it to the meter
+    p.paint(pipe, steel, vertical(-10, 10, 1, 0.05))
+    inked(p, nut, bronze, vertical(-14, 14, 0.95, 0.1), BETWEEN)
+    p.paint(span(side, 25.6, 34.4, 5.2, 0.4), bronze, flat(0.72))
+    for (const y of [-5.2, 5.2]) p.paint(line(side * 25.6, y, side * 34.4, y, 0.5), bronze, flat(0))
+  }
+  // The body, with a bolt at each corner
+  inked(p, body, bronze, rounded(9), BETWEEN)
+  for (const [x, y] of [[-21, -15], [21, -15], [-21, 15], [21, 15]]) {
+    inked(p, circle(x, y, 2.2), steel, ball(x, y, 2.6, 2.6), 0.8)
+  }
+  inked(p, rect(-17, -16, 17, 16, 7), face, vertical(-16, 16, 0.4, 1), BETWEEN)
+  if (isLaughing) return laugh(p, 0, -5.4, 0.95, 1.6)
+  glare(p, 0, -6.4, 1.05, bronze)
+  // Number wheels
+  p.paint(rect(-14.8, 1.8, 14.8, 13.4, 2.6), INK)
+  METER_DIGITS.forEach((strokes, i) => {
+    const left = -13.2 + i * 6.8
+    p.paint(rect(left, 2.9, left + 6, 12.3, 1), WHITE)
+    p.paint(polyline(strokes.map(([x, y]): Point => [left + 1.9 + x * 1.1, 4.7 + y * 1.45]), 0.62), INK)
+  })
 }
 
-/** Tree roots dug out of a pipe, rolling along: a tangle wound round a clod of earth, with loose ends sticking out. */
-export function renderRootBall(frame: number): Raster {
+/** Tree roots dug out of a pipe, rolling along. */
+export const renderRootBall = (frame: number): Raster =>
+  paintSprite(84, 84, p => roots(p), { x: 42, y: 42, rotate: -(frame / ROOT_FRAMES) * Math.PI * 2 })
+
+/** A tangle wound round a clod of earth, with loose ends sticking out. */
+function roots(p: Painter, isLaughing = false) {
   const root = ramp('#6b4a30', '#a37a4f', '#d3ab79')
   const soil = ramp('#3d2c22', '#5c4433')
-  return paintSprite(84, 84, p => {
-    const random = createRandom(5)
-    /** A root that wanders on from a point, getting thinner. */
-    const grow = (x: number, y: number, angle: number, steps: number, bend: number): Point[] => {
-      const points: Point[] = [[x, y]]
-      for (let i = 0; i < steps; i++) {
-        angle += bend + random.between(-0.22, 0.22)
-        x += Math.cos(angle) * 4
-        y += Math.sin(angle) * 4
-        points.push([x, y])
-      }
-      return points
+  const random = createRandom(5)
+  /** A root that wanders on from a point, getting thinner. */
+  const grow = (x: number, y: number, angle: number, steps: number, bend: number): Point[] => {
+    const points: Point[] = [[x, y]]
+    for (let i = 0; i < steps; i++) {
+      angle += bend + random.between(-0.22, 0.22)
+      x += Math.cos(angle) * 4
+      y += Math.sin(angle) * 4
+      points.push([x, y])
     }
-    const loose: Shape[] = []
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2 + random.between(-0.25, 0.25)
-      const end = grow(Math.cos(a) * 22, Math.sin(a) * 22, a + 0.5, 4, 0.12)
-      const [x, y] = end[2]
-      loose.push(polyline(end, 2.6, 1.2), polyline(grow(x, y, a - 0.5, 2, 0), 1.7, 1))
-    }
-    for (const end of loose) inked(p, end, root, flat(0), AROUND)
-    for (const end of loose) p.paint(end, root, rounded(3))
-    inked(p, circle(0, 0, 27), soil, ball(0, 0, 30, 30), AROUND)
-    // The tangle, clipped to the ball it is wound round
-    for (let i = 0; i < 15; i++) {
-      const a = i * 2.4
-      const start = 27 - (i % 3) * 7
-      // Every third one goes across the middle instead of round the edge
-      const strand = i % 3 === 0 ? grow(Math.cos(a) * 27, Math.sin(a) * 27, a + 2.75, 13, 0.05) : grow(Math.cos(a) * start, Math.sin(a) * start, a + 1.9, 11, 0.13)
-      p.paint(polyline(strand, 2.6 + BETWEEN, 1.5 + BETWEEN), INK, flat(0), { clip: circle(0, 0, 27) })
-      p.paint(polyline(strand, 2.6, 1.5), root, rounded(3), { clip: circle(0, 0, 27) })
-    }
-    // Something looks out from between them
-    inked(p, union(ellipse(0, -5, 14, 9.6), ellipse(0, 9, 11, 6.4)), soil, flat(0.1), BETWEEN)
-    glare(p, 0, -4.4, 1.05, root)
-    const teeth = Array.from({ length: 9 }, (_, i): Point => [-8 + i * 2, i % 2 ? 11.6 : 7.4])
-    inked(p, polygon([...teeth, [8, 12.4], [5, 14], [-5, 14], [-8, 12.4]], 0.3), ramp('#fff6dd'), flat(0), 0.7)
-  }, { x: 42, y: 42, rotate: -(frame / ROOT_FRAMES) * Math.PI * 2 })
+    return points
+  }
+  const loose: Shape[] = []
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + random.between(-0.25, 0.25)
+    const end = grow(Math.cos(a) * 22, Math.sin(a) * 22, a + 0.5, 4, 0.12)
+    const [x, y] = end[2]
+    loose.push(polyline(end, 2.6, 1.2), polyline(grow(x, y, a - 0.5, 2, 0), 1.7, 1))
+  }
+  for (const end of loose) inked(p, end, root, flat(0), AROUND)
+  for (const end of loose) p.paint(end, root, rounded(3))
+  inked(p, circle(0, 0, 27), soil, ball(0, 0, 30, 30), AROUND)
+  // The tangle, clipped to the ball it is wound round
+  for (let i = 0; i < 15; i++) {
+    const a = i * 2.4
+    const start = 27 - (i % 3) * 7
+    // Every third one goes across the middle instead of round the edge
+    const strand = i % 3 === 0 ? grow(Math.cos(a) * 27, Math.sin(a) * 27, a + 2.75, 13, 0.05) : grow(Math.cos(a) * start, Math.sin(a) * start, a + 1.9, 11, 0.13)
+    p.paint(polyline(strand, 2.6 + BETWEEN, 1.5 + BETWEEN), INK, flat(0), { clip: circle(0, 0, 27) })
+    p.paint(polyline(strand, 2.6, 1.5), root, rounded(3), { clip: circle(0, 0, 27) })
+  }
+  // Something looks out from between them
+  inked(p, union(ellipse(0, -5, 14, 9.6), ellipse(0, 9, 11, 6.4)), soil, flat(0.1), BETWEEN)
+  if (isLaughing) return laugh(p.outlined({ color: ramp('#fff6dd')[0], weight: 0 }), 0, -4, 0.95, 4.6)
+  glare(p, 0, -4.4, 1.05, root)
+  const teeth = Array.from({ length: 9 }, (_, i): Point => [-8 + i * 2, i % 2 ? 11.6 : 7.4])
+  inked(p, polygon([...teeth, [8, 12.4], [5, 14], [-5, 14], [-8, 12.4]], 0.3), ramp('#fff6dd'), flat(0), 0.7)
 }
+
+export const LAUGH_FRAMES = 6
+
+/** Each of them holding its sides after Willie has run into it. They stand on the bottom edge, rocking as they laugh. */
+export const LAUGHING: Record<string, (frame: number) => Raster> = {
+  'laughing-hydrant': frame => paintSprite(50, 92, p => hydrant(p.at(0.8, 92 - 95 * 0.93 - AROUND - 0.3, 0.93), 0.93, BOB[frame], 'laughing')),
+  'laughing-meter': frame => paintSprite(92, 60, p => meter(p, true), rocking(46, 33, frame)),
+  'laughing-roots': frame => paintSprite(88, 88, p => roots(p, true), rocking(44, 43, frame)),
+}
+
+function rocking(x: number, y: number, frame: number) {
+  const turn = (frame / LAUGH_FRAMES) * Math.PI * 2
+  return { x, y: y - 3 * Math.abs(Math.sin(turn)), rotate: 0.09 * Math.sin(turn) }
+}
+
+/** Who is laughing when Willie has run into something. */
+export const whoLaughs = (obstacle?: string) =>
+  obstacle === 'water-meter' ? 'laughing-meter' : obstacle === 'root-ball' ? 'laughing-roots' : 'laughing-hydrant'
 
 /** A traffic cone; decoration only. */
 export function renderTrafficCone(): Raster {

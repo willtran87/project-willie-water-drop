@@ -6,11 +6,12 @@ import { finaleSprites, levelSprites, orderGameSheet, prepareSprite, trafficSpri
 import { clampFrameDelta, toReferenceFrames } from '../timing'
 import { FOREGROUND, LANDSCAPE, pictureSize, sharpness, townLine, viewWidth } from '../layout'
 import { play } from '../../audio/effects'
-import { setMusicProgress } from '../../audio/music'
-import { GROUND_HEIGHT } from '../../art/backdrop'
+import { beatNow, setMusicProgress } from '../../audio/music'
+import { FRINGE_HEIGHT, GROUND_HEIGHT } from '../../art/backdrop'
 import { DAY_INKS } from '../../art/palette'
 import { PLACES } from '../../art/places'
 import { daySprite } from '../../art/sprites'
+import { TOWER_FACE_AT } from '../../art/sun'
 import { inLight, RAIN_SLANT, WEATHER } from '../../art/weather'
 import { prefersStillness } from '../../components/ui/Water'
 import { getCheckpoint, getCheckpoints, getLevelById, getSpeed } from '../../data/levels'
@@ -18,26 +19,29 @@ import type { LevelConfig } from '../../types'
 
 // The landscape is stacked behind everything that moves at Willie's depth or closer
 const DEPTH = {
-  rain: 150, puddles: 11, sky: -30, sun: -29, clouds: -28, hills: -27, waterTower: -26, distantLandmark: -25, town: -24, river: -23, landmark: -22,
+  rain: 150, fringe: 140, fireflies: 12, puddles: 11, sky: -30, sun: -29, birds: -27.5, clouds: -28, hills: -27, waterTower: -26, distantLandmark: -25, town: -24, river: -23, ducks: -22.5, landmark: -22,
   farTrees: -21, road: -20, roadside: -19, traffic: -18, lawnFurniture: 1, lawn: 9, ground: 10,
 }
 
 // How fast each strip of ground goes by, compared with the path. Whatever stands on a strip moves with it.
-const PACE = { lawn: 0.45, road: 0.2, town: 0.05 }
+const PACE = { fringe: 1.7, lawn: 0.45, road: 0.2, town: 0.05 }
 // The skyline is far enough away that it barely moves, in units per second
 const DRIFT = 0.5
 // Scenery goes back to the start of its strip once it is this far out of view
 const OUT_OF_VIEW = 400
 // The landscape reaches this far past the picture, so a shaking camera never sees its edge
 const OVERSCAN = 16
+// The most that plants along the bottom edge are enlarged, and how much path there is below Willie's feet
+const NEAREST = 2.6
+const PATH_BELOW = 22
 // How long Willie takes to stop once he has reached his target
 const RUN_OUT_MS = 1100
 // A run from a checkpoint sets off fast, so give the player a moment to settle in
 const HEAD_START_MS = 900
 // A jump asked for this soon before landing still counts
 const EARLY_JUMP_MS = 130
-// Where the truck's headlamp is in its picture
-const HEADLAMP = { x: 379, y: 178 }
+// Where the light of the truck's headlamps starts in its picture
+const HEADLAMP = { x: 370, y: 150 }
 // How fast rain falls, in units per second
 const RAINFALL = 1100
 // Phones held upright show a little more of the level each time this many points go by
@@ -46,6 +50,10 @@ const STEP_BACK_EVERY = 400
 const TRAFFIC_GAP = 2.5
 const TRAFFIC_SPEED = 190
 const PASSING_SPEED = 1600
+// How long the sun cheers when Willie passes a checkpoint
+const CHEER_MS = 1800
+// Seconds between one bird and the next
+const BIRD_GAP = 9
 // Bonus runs have no target, so the music has built up in full by this score
 const BONUS_BUILD_UP = 1000
 
@@ -54,20 +62,39 @@ interface Strip {
   /** How long the strip is before it repeats. */
   loop: number
   travelled: number
-  items: { object: Phaser.GameObjects.Image; x: number }[]
+  items: Standing[]
 }
+
+interface Standing {
+  object: Phaser.GameObjects.Image
+  x: number
+  /** Its size at rest, for whatever dances to the music. */
+  dances?: { size: number; sway: number }
+}
+
+type SunMood = 'face' | 'shocked' | 'cheering'
 
 export class PlayScene extends Phaser.Scene {
   private player!: Player
   private obstacleSpawner!: ObstacleSpawner
   private sky!: Phaser.GameObjects.Image
   private sun!: Phaser.GameObjects.Image
+  private sunFace!: Phaser.GameObjects.Sprite
+  private calmSun?: Phaser.Time.TimerEvent
+  private towerFace!: Phaser.GameObjects.Sprite
+  /** How large the sun, clouds, hills and water tower are drawn. */
+  private grandeur = 1
+  private bird!: Phaser.GameObjects.Sprite
+  private birdWait = 3
+  private ducks!: Phaser.GameObjects.Sprite
+  private fireflies!: Phaser.GameObjects.Particles.ParticleEmitter
   private hills!: Phaser.GameObjects.TileSprite
   private town!: Phaser.GameObjects.TileSprite
   private river!: Phaser.GameObjects.TileSprite
   private road!: Phaser.GameObjects.TileSprite
   private lawn!: Phaser.GameObjects.TileSprite
   private ground!: Phaser.GameObjects.TileSprite
+  private fringe!: Phaser.GameObjects.TileSprite
   private apron!: Phaser.GameObjects.Rectangle
   private clouds: Phaser.GameObjects.Image[] = []
   private waterTower!: Phaser.GameObjects.Image
@@ -104,6 +131,7 @@ export class PlayScene extends Phaser.Scene {
 
   private jumpParticles!: Phaser.GameObjects.Particles.ParticleEmitter
   private trailParticles!: Phaser.GameObjects.Particles.ParticleEmitter
+  private puffs!: Phaser.GameObjects.Particles.ParticleEmitter
 
   constructor() {
     super('PlayScene')
@@ -117,15 +145,20 @@ export class PlayScene extends Phaser.Scene {
       this.add.tileSprite(0, height, width, layerHeight, '__DEFAULT').setOrigin(0, 1).setDepth(depth)
     this.sky = this.add.image(0, height, '__DEFAULT').setOrigin(0, 1).setDepth(DEPTH.sky)
     this.sun = this.add.image(0, 0, '__DEFAULT').setDepth(DEPTH.sun)
+    this.sunFace = this.add.sprite(0, 0, '__DEFAULT').setDepth(DEPTH.sun)
+    this.bird = this.add.sprite(0, 0, '__DEFAULT').setDepth(DEPTH.birds).setVisible(false)
+    this.ducks = this.add.sprite(0, 0, '__DEFAULT').setOrigin(0.5, 1).setDepth(DEPTH.ducks).setVisible(false)
     // The second three only come out when it is overcast
     this.clouds = [500, 920, 250, 710, 60, 1080].map(x => this.add.image(x, 0, '__DEFAULT').setDepth(DEPTH.clouds))
     this.hills = layer(128, DEPTH.hills)
     this.waterTower = this.add.image(0, 0, '__DEFAULT').setOrigin(0.5, 1).setDepth(DEPTH.waterTower)
+    this.towerFace = this.add.sprite(0, 0, '__DEFAULT').setDepth(DEPTH.waterTower)
     this.town = layer(64, DEPTH.town)
     this.river = layer(32, DEPTH.river)
     this.road = layer(32, DEPTH.road)
     this.lawn = layer(32, DEPTH.lawn)
     this.ground = layer(GROUND_HEIGHT, DEPTH.ground)
+    this.fringe = layer(FRINGE_HEIGHT, DEPTH.fringe)
     this.apron = this.add.rectangle(0, 0, width, 1).setOrigin(0, 0).setDepth(DEPTH.ground - 0.5)
     this.rain = this.add.tileSprite(0, 0, width, height, '__DEFAULT').setOrigin(0, 1).setDepth(DEPTH.rain).setVisible(false)
 
@@ -134,6 +167,7 @@ export class PlayScene extends Phaser.Scene {
     this.player = new Player(this, 50, height)
     this.player.on('land', () => {
       this.jumpParticles.emitParticleAt(this.player.x + 48, this.player.y - 2, 3)
+      this.puffs.emitParticleAt(this.player.getFooting(0).center, this.player.y - 4, 4)
       play('land')
     })
 
@@ -148,6 +182,31 @@ export class PlayScene extends Phaser.Scene {
       quantity: 6,
     })
     this.jumpParticles.setDepth(98)
+
+    // Dust kicked up by a landing
+    this.puffs = this.add.particles(0, 0, 'puff', {
+      speedX: { min: -190, max: 130 },
+      speedY: { min: -60, max: -10 },
+      scale: { start: 0.55, end: 1.15 },
+      alpha: { start: 0.95, end: 0, ease: 'Quad.easeIn' },
+      lifespan: 380,
+      emitting: false,
+    })
+    this.puffs.setDepth(97)
+
+    // Lights drifting over the grass on the last night
+    this.fireflies = this.add.particles(0, 0, '__DEFAULT', {
+      x: { onEmit: () => Phaser.Math.Between(0, this.view + 300) },
+      y: { onEmit: () => this.config.canvasSize[1] - Phaser.Math.Between(20, 170) },
+      speedX: { onEmit: () => -22 * this.pathSpeed + Phaser.Math.Between(-20, 20) },
+      speedY: { min: -16, max: 16 },
+      alpha: { onEmit: () => 0, onUpdate: (_particle: unknown, _key: unknown, t: number) => Math.sin(t * Math.PI) * (0.65 + 0.35 * Math.sin(t * 19)) },
+      scale: { min: 0.7, max: 1.5 },
+      lifespan: 3200,
+      frequency: 260,
+      emitting: false,
+    })
+    this.fireflies.setDepth(DEPTH.fireflies).setVisible(false)
 
     // Running trail
     this.trailParticles = this.add.particles(0, 0, 'droplet', {
@@ -282,6 +341,7 @@ export class PlayScene extends Phaser.Scene {
       { layer: this.road, name: 'road', y: canvasH - LANDSCAPE.road },
       { layer: this.lawn, name: 'lawn', y: canvasH - LANDSCAPE.lawn },
       { layer: this.ground, name: 'ground', y: canvasH + FOREGROUND },
+      { layer: this.fringe, name: 'fringe', y: canvasH + FOREGROUND },
     ]
     if (river) layers.push({ layer: this.river, name: 'river', y: canvasH - LANDSCAPE.river })
     this.river.setVisible(Boolean(river))
@@ -292,13 +352,27 @@ export class PlayScene extends Phaser.Scene {
     const [top, horizon] = light.sky
     this.sky.setTexture(daySprite('sky', day)).setTint(top, top, horizon, horizon)
     this.sun.setTexture(daySprite('sun', day)).setAlpha(light.sun)
+    // Behind thin cloud its light is weaker, but its face is as plain as ever
+    this.sunFace.setTint(horizon).setVisible(light.sun > 0)
+    this.setSunMood('face')
     this.clouds.forEach((cloud, i) => cloud
       .setTexture(daySprite(['cloud-a', 'cloud-b', 'cloud-c'][i % 3], day)).setTint(horizon).setVisible(i < 3 || light.overcast))
     this.waterTower.setTexture(daySprite(config.waterTower, day)).setTint(light.land)
+    this.towerFace.setTint(light.land).play(daySprite('tower-face', day))
+    if (prefersStillness()) this.towerFace.stop()
+    this.bird.setVisible(false)
+    this.birdWait = 3
+    this.ducks.setVisible(Boolean(river)).setPosition(760, canvasH - LANDSCAPE.river - 9).setTint(light.land)
+    if (river) this.ducks.play('ducks')
     this.fitPicture()
     this.waterTower.x = this.waterTowerX
+    this.placeTowerFace()
     this.placeScenery(config)
     this.startRain(config.weather === 'rain' && !prefersStillness())
+    const hasFireflies = config.playerType === 'jet-willie' && config.weather !== 'rain' && !prefersStillness()
+    this.fireflies.setVisible(hasFireflies)
+    if (hasFireflies) this.fireflies.setTexture('firefly').start()
+    else this.fireflies.stop()
 
     // Vehicles take on the colour of the day's light; obstacles stay bright so they stand out
     void this.bringTraffic(config)
@@ -322,7 +396,7 @@ export class PlayScene extends Phaser.Scene {
     this.collider = this.physics.add.collider(
       this.player,
       obstacleGroup,
-      () => this.onPlayerHit(),
+      (_player, obstacle) => this.onPlayerHit(obstacle as Phaser.Physics.Arcade.Sprite),
       // processCallback: for Day 5, only collide if player and obstacle are in the same lane
       (_player, obstacle) => {
         if (config.playerType === 'jet-willie') {
@@ -375,12 +449,18 @@ export class PlayScene extends Phaser.Scene {
     const bottom = canvasH + FOREGROUND
     const verge = Phaser.Display.Color.GetColor(...DAY_INKS[day].verge[0] as [number, number, number])
     this.apron.setPosition(-OVERSCAN, bottom - 1).setSize(width + 2 * OVERSCAN, apron + OVERSCAN + 1).setFillStyle(inLight(verge, WEATHER[weather].land))
+    // What grows nearest stands along the bottom edge, as large as it can be without reaching the path
+    const edge = height - headroom
+    const size = Math.min(NEAREST, (edge - canvasH - PATH_BELOW) / FRINGE_HEIGHT)
+    this.fringe.setVisible(size > 0.5).setY(edge).setTileScale(size / density).height = FRINGE_HEIGHT * size
     this.rain.setPosition(-OVERSCAN, bottom + apron + OVERSCAN).setSize(width + 2 * OVERSCAN, height + 2 * OVERSCAN)
     this.sky.setPosition(-OVERSCAN, bottom).setScale((bottom + headroom + 2 * OVERSCAN) / bottom)
 
     // The higher the sun already is, the more it makes of a taller sky
     const { sun } = DAY_INKS[day]
+    this.grandeur = grandeur
     this.sun.setPosition(sun.x + WEATHER[weather].sunShift, sun.y - headroom * Math.max(0, 1 - sun.y / 200)).setScale(grandeur)
+    this.sunFace.setPosition(this.sun.x, this.sun.y).setScale(grandeur)
     this.clouds.forEach((cloud, i) => {
       cloud.setScale(grandeur * (i < 3 ? 1 : 1.25)).y = [130, 60, 85, 100, 40, 72][i] - headroom * [0.28, 0.72, 0.5, 0.4, 0.6, 0.16][i]
     })
@@ -430,17 +510,23 @@ export class PlayScene extends Phaser.Scene {
     const { land, wet } = WEATHER[weather]
     this.strips.forEach(strip => strip.items.forEach(({ object }) => object.destroy()))
 
-    const stand = (name: string, x: number, above: number, depth: number, scale = 1) => ({
+    const stand = (name: string, x: number, above: number, depth: number, scale = 1): Standing => ({
       x, object: this.add.image(x, canvasH - above, name).setOrigin(0, 1).setDepth(depth).setScale(scale).setTint(land),
     })
+    // Dancers keep their feet where they are, so they stretch and lean from the middle of their base
+    const dancer = (standing: Standing, sway: number): Standing => {
+      const { object, x } = standing
+      object.setOrigin(0.5, 1)
+      return { object, x: x + object.displayWidth / 2, dances: { size: object.scaleX, sway } }
+    }
     const { trees: [first, second, far], distantLandmark } = PLACES[day]
     const tree = (kind: string, x: number, above: number, depth: number, scale?: number) =>
-      stand(daySprite(`tree-${kind}`, day), x, above, depth, scale)
+      dancer(stand(daySprite(`tree-${kind}`, day), x, above, depth, scale), 0.035)
     const farTree = (kind: string, x: number, scale: number) => tree(kind, x, LANDSCAPE.roadside, DEPTH.farTrees, scale)
     const furniture = (name: string, x: number, above: number, depth: number) => {
       const item = stand(name, x, above, depth)
       item.object.setTint(inLight(DAY_INKS[day].ambient, land))
-      return item
+      return dancer(item, 0)
     }
 
     const landmark = stand(daySprite('landmark', day), 250, LANDSCAPE.landmark, distantLandmark ? DEPTH.distantLandmark : DEPTH.landmark)
@@ -518,7 +604,9 @@ export class PlayScene extends Phaser.Scene {
     if (this.config.objective && this.score >= this.config.objective) {
       this.onObjectiveReached()
     } else if (this.score % 100 === 0) {
-      play(getCheckpoints(this.config).includes(this.score) ? 'checkpoint' : 'milestone')
+      const isCheckpoint = getCheckpoints(this.config).includes(this.score)
+      play(isCheckpoint ? 'checkpoint' : 'milestone')
+      if (isCheckpoint) this.setSunMood('cheering', CHEER_MS)
     }
   }
 
@@ -530,6 +618,7 @@ export class PlayScene extends Phaser.Scene {
     if (this.collider) this.collider.active = false
     this.obstacleSpawner.stop()
     this.trailParticles.stop()
+    this.setSunMood('cheering', CHEER_MS)
     play('goal')
   }
 
@@ -545,7 +634,7 @@ export class PlayScene extends Phaser.Scene {
     })
   }
 
-  private onPlayerHit() {
+  private onPlayerHit(obstacle?: Phaser.Physics.Arcade.Sprite) {
     if (this.isDead) return
     this.isDead = true
     this.isGameRunning = false
@@ -559,19 +648,24 @@ export class PlayScene extends Phaser.Scene {
     this.splash(16)
     play('hit')
 
+    this.setSunMood('shocked')
     if (!prefersStillness()) {
       this.cameras.main.shake(160, 0.004)
+      // Whatever he ran into can't help hopping with glee
+      if (obstacle) this.tweens.add({ targets: obstacle, y: obstacle.y - 16, duration: 130, ease: 'Quad.easeOut', yoyo: true, repeat: 5, delay: 350 })
     }
 
     gameEventEmitter.emit(GameEvents.PLAYER_DIED, {
       score: this.score,
       jumps: this.player.getJumpCount(),
       levelId: this.config.id,
+      hitBy: obstacle?.texture.key,
     })
   }
 
   private onTriviaAnswered(correct: boolean) {
     play(correct ? 'right' : 'wrong')
+    this.setSunMood(correct ? 'cheering' : 'shocked')
     if (correct) {
       this.player.celebrate()
       this.time.addEvent({ delay: 170, repeat: 5, callback: () => this.splash(7) })
@@ -614,6 +708,7 @@ export class PlayScene extends Phaser.Scene {
     // On Day 5 the truck drives on the road and the lawn's edge, so they keep up with the path
     const isTruckDay = this.config.playerType === 'jet-willie'
     this.scroll(this.ground, distance)
+    this.scroll(this.fringe, (distance * PACE.fringe) / (this.fringe.tileScaleX * this.density))
     this.scroll(this.lawn, distance * (isTruckDay ? 1 : PACE.lawn))
     this.scroll(this.road, distance * (isTruckDay ? 1 : PACE.road))
     this.scroll(this.town, distance * PACE.town)
@@ -631,6 +726,7 @@ export class PlayScene extends Phaser.Scene {
     this.placeShadow()
     this.placeHeadlights()
     this.wade()
+    this.dance()
 
     // Update obstacles (pass clamped delta for timer-based spawning)
     this.obstacleSpawner.update(speed, dt)
@@ -651,12 +747,69 @@ export class PlayScene extends Phaser.Scene {
     })
 
     // Decorative vehicles (Days 1-4 only, matching reference behavior)
-    if (this.config.playerType !== 'jet-willie') this.updateTraffic(speed, seconds)
+    if (this.config.playerType !== 'jet-willie') {
+      this.updateTraffic(speed, seconds)
+      this.updateBird(speed, seconds)
+    }
+    // The ducks swim against the creek, so they fall behind slowly
+    this.ducks.x = Phaser.Math.Wrap(this.ducks.x - (speed * toReferenceFrames(dt) * PACE.town + 5 * seconds), -OUT_OF_VIEW / 2, 1700)
 
     if (this.rain.visible) {
       this.scroll(this.rain, RAINFALL * RAIN_SLANT * seconds)
       this.rain.tilePositionY -= RAINFALL * seconds * this.density
     }
+  }
+
+  /** Trees, benches and the water tower bob to the music, like everything in an old cartoon. */
+  private dance() {
+    if (prefersStillness()) return
+    // Down on one beat and up on the next
+    const beat = beatNow() * Math.PI
+    for (const { items } of this.strips) {
+      for (const { object, dances } of items) {
+        if (!dances) continue
+        const { size, sway } = dances
+        const bob = Math.cos(beat) * (sway ? 0.022 : 0.045)
+        object.setScale(size * (1 + bob * 0.7), size * (1 - bob)).setRotation(sway * Math.sin(beat / 2))
+      }
+    }
+    const bob = 0.012 * Math.cos(beat)
+    this.waterTower.setScale(this.grandeur * (1 + bob), this.grandeur * (1 - bob))
+    this.placeTowerFace()
+    this.sunFace.setRotation(0.05 * Math.sin(beat / 4))
+  }
+
+  /** Its face moves with the tank. */
+  private placeTowerFace() {
+    const { x, y, scaleX, scaleY, displayHeight } = this.waterTower
+    this.towerFace.setPosition(x, y - displayHeight + TOWER_FACE_AT[this.config.waterTower] * scaleY).setScale(scaleX, scaleY)
+  }
+
+  /** Changes how the sun looks, for a while or until something else happens. */
+  private setSunMood(mood: SunMood, forMs?: number) {
+    this.calmSun?.remove()
+    const key = daySprite(`sun-${mood}`, this.config.day)
+    // Its other moods are drawn while the level is under way
+    if (mood !== 'face' && !this.anims.exists(key)) return
+    this.sunFace.play(key)
+    if (prefersStillness()) this.sunFace.stop()
+    if (forMs) this.calmSun = this.time.delayedCall(forMs, () => this.setSunMood('face'))
+  }
+
+  /** Now and then a bird flies over the other way. */
+  private updateBird(speed: number, seconds: number) {
+    const { bird } = this
+    if (!bird.visible) {
+      this.birdWait -= seconds
+      if (this.birdWait > 0 || this.config.weather === 'rain' || prefersStillness()) return
+      bird.setPosition(this.view + 40, Phaser.Math.Between(40, 120)).setTint(WEATHER[this.config.weather].land).setVisible(true).play('bird')
+      return
+    }
+    bird.x -= (95 + 4 * speed) * seconds
+    bird.y += 9 * Math.sin(bird.x / 45) * seconds
+    if (bird.x > -40) return
+    bird.setVisible(false)
+    this.birdWait = BIRD_GAP
   }
 
   /** Canvas pixels per game unit. */

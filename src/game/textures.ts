@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import { spriteSheet } from '../art/canvas'
-import { HYDRANTS } from '../art/obstacles'
+import { HYDRANTS, LAUGHING } from '../art/obstacles'
 import { orderSheet } from '../art/studio'
 import { PLACES } from '../art/places'
 import { daySprite, isDaySprite, SPRITES } from '../art/sprites'
@@ -8,7 +8,8 @@ import { WEATHER } from '../art/weather'
 import type { LevelConfig } from '../types'
 
 const TRAFFIC = ['vroom-vroom_small', 'vroom-vroom_big', 'jet-small', 'jet-big', 'meter-van', 'utility-truck']
-const ANIMATIONS: { key: string; sprite: string; repeat?: number }[] = [
+interface Animation { key: string; sprite: string; repeat?: number }
+const ANIMATIONS: Animation[] = [
   { key: 'willie-run', sprite: 'willie' },
   { key: 'willie-land', sprite: 'willie-land', repeat: 0 },
   { key: 'willie-spin', sprite: 'willie-spin', repeat: 0 },
@@ -21,6 +22,8 @@ const ANIMATIONS: { key: string; sprite: string; repeat?: number }[] = [
   { key: 'floating-water-meter', sprite: 'water-meter' },
   { key: 'floating-root-ball', sprite: 'root-ball' },
   ...Object.keys(HYDRANTS).map(name => ({ key: `bob-${name}`, sprite: name })),
+  { key: 'bird', sprite: 'bird' },
+  { key: 'ducks', sprite: 'ducks' },
   { key: 'vroom-vroom', sprite: 'vroom-vroom_small' },
   { key: 'anim-vroom-big', sprite: 'vroom-vroom_big' },
   { key: 'anim-jet-small', sprite: 'jet-small' },
@@ -29,15 +32,17 @@ const ANIMATIONS: { key: string; sprite: string; repeat?: number }[] = [
   { key: 'anim-utility-truck', sprite: 'utility-truck' },
 ]
 
-const DAYLIGHT_ONLY = ['water-fountain', 'traffic-cone']
-const MENUS_ONLY = ['logo', 'paper', 'grain', 'willie-idle', 'hydrant-open']
-const NIGHT_ONLY = ['street-lamp', 'headlights']
-const LANDSCAPE = ['sky', 'sun', 'hills', 'town', 'landmark', 'road', 'lawn', 'ground', 'cloud-a', 'cloud-b', 'cloud-c']
+const DAYLIGHT_ONLY = ['water-fountain', 'traffic-cone', 'bird']
+const MENUS_ONLY = ['logo', 'town-wide', 'town-tall', 'flag', 'paper', 'grain', 'willie-idle', 'hydrant-open', ...Object.keys(LAUGHING)]
+const NIGHT_ONLY = ['street-lamp', 'headlights', 'firefly']
+const LANDSCAPE = ['sky', 'sun', 'sun-face', 'tower-face', 'hills', 'town', 'landmark', 'road', 'lawn', 'ground', 'fringe', 'cloud-a', 'cloud-b', 'cloud-c']
 // What Willie does once a run is over, and how he waits in the menus
 const FINALE = ['willie-professor', 'willie-cool', 'willie-sobbing']
+// How the sun, or the moon, takes what happens to him
+const SUN_MOODS = ['sun-shocked', 'sun-cheering']
 const ON_FOOT = /^willie(-|$)/
 const OBSTACLES = /^(obsticle-\d|water-meter|root-ball)$/
-const TILED = /^(hills|town|river|road|lawn|ground)-|^rain$/
+const TILED = /^(hills|town|river|road|lawn|ground|fringe)-|^rain$/
 
 /** Everything a level shows from the start. Drawing takes time, so nothing else is included. */
 export function levelSprites({ day, waterTower, playerType, obstacleTypes, weather, canDoubleJump }: LevelConfig): string[] {
@@ -46,6 +51,7 @@ export function levelSprites({ day, waterTower, playerType, obstacleTypes, weath
     || (name === 'willie-spin' && !canDoubleJump)
     || (OBSTACLES.test(name) && !obstacleTypes.includes(name))
     || (name === 'rain' && weather !== 'rain')
+    || (name === 'ducks' && !river)
     || (playerType === 'jet-willie' ? DAYLIGHT_ONLY.includes(name) || ON_FOOT.test(name) : NIGHT_ONLY.includes(name) || name.startsWith('jet-willie'))
   const landscape = [...LANDSCAPE, waterTower, ...new Set(trees.map(kind => `tree-${kind}`))]
   if (river) landscape.push('river')
@@ -60,12 +66,15 @@ export function levelSprites({ day, waterTower, playerType, obstacleTypes, weath
 export const trafficSprites = ({ playerType }: LevelConfig): string[] => playerType === 'jet-willie' ? [] : TRAFFIC
 
 /** How Willie takes the end of a run. There is time to draw these while he is still running. */
-export const finaleSprites = ({ playerType }: LevelConfig): string[] => playerType === 'jet-willie' ? [] : FINALE
+export const finaleSprites = ({ day, playerType }: LevelConfig): string[] =>
+  [...SUN_MOODS.map(name => daySprite(name, day)), ...playerType === 'jet-willie' ? [] : FINALE]
 
 /** Makes a sprite and its animation ready to use in a scene, if they aren't already. */
 export function prepareSprite({ textures, anims, registry }: Phaser.Scene, name: string) {
   addSpriteTexture(textures, name, registry.get('density') ?? 1)
-  for (const { key, sprite, repeat = -1 } of ANIMATIONS) {
+  // Whatever moves in the landscape has the same name as its picture
+  const inLandscape: Animation[] = isDaySprite(name) && SPRITES[name].frames > 1 ? [{ key: name, sprite: name }] : []
+  for (const { key, sprite, repeat = -1 } of [...ANIMATIONS, ...inLandscape]) {
     if (sprite !== name || anims.exists(key)) continue
     const { frames, fps } = SPRITES[sprite]
     anims.create({ key, frames: anims.generateFrameNumbers(sprite, { start: 0, end: frames - 1 }), frameRate: fps, repeat })
@@ -73,7 +82,7 @@ export function prepareSprite({ textures, anims, registry }: Phaser.Scene, name:
 }
 
 // Soft gradients gain nothing from extra pixels, which would only make them slower to draw
-const detail = (name: string, density: number) => /^sky-|^headlights$/.test(name) ? 1 : density
+const detail = (name: string, density: number) => /^sky-|^sun-\d$|^headlights$/.test(name) ? 1 : density
 
 /** Has a sprite drawn at the detail the game wants. */
 export const orderGameSheet = (name: string, density: number, urgent?: boolean) => orderSheet(name, detail(name, density), urgent)

@@ -57,7 +57,7 @@ export function LevelClearedOverlay({ level, score, jumps, progress, isDayDone, 
   const picture = isDayDone ? (
     // The hydrants he has been jumping over are opened for him
     <div className="day-picture framed">
-      <Scene day={day} density={1} sunLeft="72%" landmark="30%">
+      <Scene day={day} density={1} sunLeft="80%" landmark="30%" cheering>
         <Prop name="hydrant-open" left={fromMiddle(-255)} scale={1.15} shadow />
         <Prop name="hydrant-open" left={fromMiddle(201)} scale={1.15} shadow />
         {inTruck
@@ -68,7 +68,7 @@ export function LevelClearedOverlay({ level, score, jumps, progress, isDayDone, 
     </div>
   ) : (
     <div className="framed relative m-3 mb-0 h-52 overflow-hidden [--u:0.035rem] sm:h-56 sm:[--u:0.0375rem] [@media(height<520px)]:h-28">
-      <Scene day={day} weather={level.weather} density={1} sunLeft="74%" landmark="40%">
+      <Scene day={day} weather={level.weather} density={1} sunLeft="74%" landmark="40%" cheering>
         {inTruck
           ? <Prop name="jet-willie-cool" left="8%" scale={0.72} shadow />
           : <Prop name="willie-cool" left="14%" scale={1.35} shadow />}

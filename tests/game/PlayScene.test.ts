@@ -355,6 +355,29 @@ describe('PlayScene', () => {
     expect(level()).toEqual(before)
   })
 
+  it.each([undefined, 0.46, 2.2, 3])('keeps the plants along the bottom edge clear of the path, in a picture of shape %s', aspect => {
+    game!.registry.set('aspect', aspect)
+    startLevel(11)
+    const { fringe } = scene
+    if (fringe.visible) expect(fringe.y - fringe.height).toBeGreaterThanOrEqual(340 + 21)
+    expect(fringe.visible).toBe(aspect !== 3)
+  })
+
+  it('makes whatever he ran into hop with glee', async () => {
+    startLevel(11)
+    const hydrant = scene.obstacleSpawner.pool[0]
+    hydrant.spawn(500, 340, 'obsticle-1')
+    const died = vi.fn()
+    gameEventEmitter.once(GameEvents.PLAYER_DIED, died)
+    scene.onPlayerHit(hydrant)
+    expect(died).toHaveBeenCalledWith(expect.objectContaining({ levelId: 11, hitBy: 'obsticle-1' }))
+    // Movements like this one go by the real time
+    await vi.waitFor(() => {
+      step(60, 1)
+      expect(hydrant.y).toBeLessThan(335)
+    }, { timeout: 3000, interval: 10 })
+  })
+
   it('carries on from the last checkpoint after a bump, at the speed it had there', () => {
     const started = vi.fn()
     gameEventEmitter.on(GameEvents.GAME_STARTED, started)

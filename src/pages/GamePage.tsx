@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams } from 'react-router'
+import { whoLaughs } from '../art/obstacles'
 import { useRain, useSong } from '../audio/music'
 import { DAY_SONGS } from '../audio/songs'
 import { PhaserGame } from '../components/game/PhaserGame'
@@ -10,6 +11,7 @@ import { LevelClearedOverlay } from '../components/game/LevelClearedOverlay'
 import { LevelIntro } from '../components/game/LevelIntro'
 import { PauseMenu } from '../components/game/PauseMenu'
 import { ResumeCountdown } from '../components/game/ResumeCountdown'
+import { useCastAhead } from '../components/ui/Scene'
 import { useGo } from '../components/ui/Water'
 import { useScores } from '../hooks/useScores'
 import { saveLevelAttemptSnapshot, useGameProgress } from '../hooks/useGameProgress'
@@ -31,8 +33,11 @@ function LevelView({ level }: { level: LevelConfig }) {
   const go = useGo()
   useSong(DAY_SONGS[level.day])
   useRain(level.weather === 'rain')
-  const { isDead, objectiveReached, score, jumps, startedFrom, isRunning } = useScores()
+  const { isDead, hitBy, objectiveReached, score, jumps, startedFrom, isRunning } = useScores()
   const { completeLevel, recordLevelAttempt, addDeath, getProgress, state } = useGameProgress()
+
+  // Whoever may turn up on a sign during the level
+  useCastAhead([...new Set(['willie-idle', ...level.obstacleTypes.map(whoLaughs)])], isRunning)
 
   const [showTrivia, setShowTrivia] = useState(false)
   const [hasMissed, setHasMissed] = useState(false)
@@ -194,7 +199,7 @@ function LevelView({ level }: { level: LevelConfig }) {
         />
       )}
       {isDead && (
-        <GameOverOverlay level={level} score={score} best={best} onRestart={handleRestart} onExit={handleExitToLevels} />
+        <GameOverOverlay hitBy={hitBy} level={level} score={score} best={best} onRestart={handleRestart} onExit={handleExitToLevels} />
       )}
     </main>
   )

@@ -14,6 +14,7 @@ import { FullScreenIcon } from '../components/ui/icons'
 import { Character, css, Prop, Scene, Strip, units } from '../components/ui/Scene'
 import { Sign } from '../components/ui/Sign'
 import { Sprite } from '../components/ui/Sprite'
+import { useMapAhead } from '../components/ui/MapSheet'
 import { GoLink } from '../components/ui/Water'
 import type { LevelConfig } from '../types'
 
@@ -30,7 +31,7 @@ function RunningScene({ level: { day, weather, playerType } }: { level: LevelCon
       clouds
       moving
       // Just clear of the menu, whatever the size of the window
-      sunLeft={`calc(50% + 13.5rem + ${units(36)})`}
+      sunLeft={`max(11%, ${units(60)})`}
       landmark={units(420)}
       distant={
         <Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="var(--tower)" above={-90} />
@@ -175,6 +176,7 @@ function About({ onClose }: { onClose: () => void }) {
 }
 
 export function TitlePage() {
+  useMapAhead(0)
   useSong(MENU_SONG)
   const { state, eraseProgress } = useGameProgress()
   const [sign, setSign] = useState<'how' | 'about' | 'home-screen' | 'start-fresh' | null>(null)
@@ -202,7 +204,7 @@ export function TitlePage() {
               </span>
             )}
           </GoLink>
-          <GoLink to={`/levels${level.day > 1 ? `?day=${level.day}` : ''}`} className="button">Level map</GoLink>
+          <GoLink to="/levels" className="button">Level map</GoLink>
           <button onClick={() => setSign('how')} className="button">How to play</button>
           {state.facts.length > 0 && <GoLink to="/facts" className="button col-span-2">Water facts</GoLink>}
         </div>

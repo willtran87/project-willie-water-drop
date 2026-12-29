@@ -156,60 +156,57 @@ export const INSTRUMENTS = {
     tone(out, at, { pitch, attack: 0.002, decay: ring(0.9, pitch), level })
     tone(out, at, { pitch: pitch * 3.93, attack: 0.001, decay: 0.1, level: level * 0.25 })
   },
-  vibraphone(out, at, pitch, _length, level) {
-    tone(out, at, { pitch, attack: 0.003, decay: ring(2.2, pitch), level: level * 0.85 })
-    tone(out, at, { pitch: pitch * 4, attack: 0.002, decay: 0.5, level: level * 0.12 })
-  },
-  kalimba(out, at, pitch, _length, level) {
-    tone(out, at, { pitch, attack: 0.002, decay: ring(0.85, pitch), level })
-    tone(out, at, { pitch: pitch * 5.4, attack: 0.001, decay: 0.05, level: level * 0.2 })
-  },
-  steelPan(out, at, pitch, _length, level) {
-    tone(out, at, { pitch: pitch * 1.012, to: pitch, glide: 0.05, decay: ring(1, pitch), level: level * 0.8 })
-    tone(out, at, { pitch: pitch * 2, attack: 0.008, decay: 0.55, level: level * 0.35 })
-    tone(out, at, { pitch: pitch * 3.01, attack: 0.004, decay: 0.2, level: level * 0.12 })
-  },
-  ukulele(out, at, pitch, _length, level) {
-    const body = softened(out, at, 3200, 700, 0.25)
-    tone(body, at, { wave: 'triangle', pitch, attack: 0.002, decay: ring(0.55, pitch), level })
-    tone(body, at, { wave: 'sawtooth', pitch, attack: 0.002, decay: 0.12, level: level * 0.2 })
-  },
-  whistle(out, at, pitch, length, level) {
-    tone(out, at, { pitch: pitch * 0.97, to: pitch, glide: 0.05, attack: 0.035, hold: length * 0.7, decay: 0.16, level, vibrato: true })
-    noise(out, at, { filter: 'bandpass', pitch, focus: 6, attack: 0.03, hold: length * 0.5, decay: 0.12, level: level * 0.12 })
-  },
-  flute(out, at, pitch, length, level) {
-    const body = softened(out, at, pitch * 4, pitch * 3, length)
-    tone(body, at, { wave: 'triangle', pitch, attack: 0.045, hold: length * 0.7, decay: 0.2, level, vibrato: true })
-    noise(out, at, { filter: 'bandpass', pitch: pitch * 2, focus: 3, attack: 0.02, decay: 0.12, level: level * 0.1 })
-  },
-  brass(out, at, pitch, length, level) {
-    const bell = softened(out, at, pitch * 5, pitch * 2.5, length + 0.1)
-    tone(bell, at, { wave: 'sawtooth', pitch, attack: 0.02, hold: length * 0.7, decay: 0.22, level: level * 0.6 })
-    tone(bell, at, { wave: 'triangle', pitch, attack: 0.02, hold: length * 0.7, decay: 0.22, level: level * 0.5 })
-  },
-  synth(out, at, pitch, length, level) {
-    const body = softened(out, at, 3400, 1500, length + 0.1)
-    for (const drift of [0.997, 1.003]) {
-      tone(body, at, { wave: 'sawtooth', pitch: pitch * drift, attack: 0.008, hold: length * 0.7, decay: 0.18, level: level * 0.4, vibrato: true })
+  // An upright piano that nobody has tuned for a while
+  piano(out, at, pitch, _length, level) {
+    const body = softened(out, at, 3600, 700, 0.3)
+    for (const drift of [0.9975, 1.0035]) {
+      tone(body, at, { wave: 'triangle', pitch: pitch * drift, attack: 0.002, decay: ring(0.6, pitch), level: level * 0.55 })
     }
-    tone(body, at, { wave: 'square', pitch: pitch / 2, attack: 0.008, hold: length * 0.7, decay: 0.18, level: level * 0.18 })
+    tone(body, at, { wave: 'sawtooth', pitch, attack: 0.001, decay: 0.09, level: level * 0.25 })
   },
-  pad(out, at, pitch, length, level) {
-    const body = softened(out, at, 1400, 900, length)
-    for (const drift of [0.998, 1.002]) {
-      tone(body, at, { wave: 'triangle', pitch: pitch * drift, attack: 0.18, hold: length * 0.75, decay: 0.6, level: level * 0.5 })
-    }
+  // Its strings stop almost as soon as they start
+  banjo(out, at, pitch, _length, level) {
+    const body = softened(out, at, 5200, 1300, 0.12)
+    tone(body, at, { wave: 'sawtooth', pitch, attack: 0.001, decay: 0.16, level: level * 0.55 })
+    tone(body, at, { wave: 'triangle', pitch: pitch * 2.004, attack: 0.001, decay: 0.09, level: level * 0.5 })
   },
-  bass(out, at, pitch, length, level) {
-    const body = softened(out, at, 900, 260, 0.3)
-    tone(body, at, { wave: 'triangle', pitch, attack: 0.006, hold: length * 0.6, decay: 0.45, level })
-    tone(out, at, { pitch, attack: 0.006, hold: length * 0.6, decay: 0.45, level: level * 0.5 })
+  // With a plunger over the bell, which opens and shuts for every note
+  trumpet(out, at, pitch, length, level) {
+    const mute = out.context.createBiquadFilter()
+    mute.type = 'bandpass'
+    mute.Q.value = 1.1
+    const open = 0.05 + Math.min(length, 0.4) * 0.4
+    mute.frequency.setValueAtTime(700, at)
+    mute.frequency.linearRampToValueAtTime(2100, at + open)
+    mute.frequency.linearRampToValueAtTime(1150, at + Math.max(length, open + 0.08))
+    mute.connect(out)
+    tone(mute, at, { wave: 'sawtooth', pitch: pitch * 0.965, to: pitch, glide: 0.045, attack: 0.014, hold: length * 0.72, decay: 0.12, level: level * 1.1, vibrato: true })
+    tone(out, at, { wave: 'triangle', pitch: pitch * 0.965, to: pitch, glide: 0.045, attack: 0.014, hold: length * 0.72, decay: 0.12, level: level * 0.28, vibrato: true })
   },
-  synthBass(out, at, pitch, length, level) {
-    const body = softened(out, at, 1100, 180, 0.22)
-    tone(body, at, { wave: 'sawtooth', pitch, attack: 0.004, hold: length * 0.6, decay: 0.12, level: level * 0.7 })
-    tone(out, at, { pitch, attack: 0.004, hold: length * 0.6, decay: 0.12, level: level * 0.6 })
+  // Woody and hollow, sliding up into its notes
+  clarinet(out, at, pitch, length, level) {
+    const body = softened(out, at, pitch * 5, pitch * 3, length + 0.1)
+    tone(body, at, { wave: 'square', pitch: pitch * 0.955, to: pitch, glide: 0.04, attack: 0.018, hold: length * 0.75, decay: 0.1, level: level * 0.5, vibrato: true })
+    tone(body, at, { pitch: pitch * 0.955, to: pitch, glide: 0.04, attack: 0.018, hold: length * 0.75, decay: 0.1, level: level * 0.45, vibrato: true })
+  },
+  // The slide takes its time
+  trombone(out, at, pitch, length, level) {
+    const bell = softened(out, at, pitch * 6, pitch * 3, length + 0.15)
+    const glide = Math.min(0.13, length * 0.5)
+    tone(bell, at, { wave: 'sawtooth', pitch: pitch * 0.87, to: pitch, glide, attack: 0.025, hold: length * 0.75, decay: 0.14, level: level * 0.6, vibrato: true })
+    tone(bell, at, { wave: 'triangle', pitch: pitch * 0.87, to: pitch, glide, attack: 0.025, hold: length * 0.75, decay: 0.14, level: level * 0.5, vibrato: true })
+  },
+  tuba(out, at, pitch, length, level) {
+    const bell = softened(out, at, pitch * 6, pitch * 2.5, 0.25)
+    tone(bell, at, { wave: 'sawtooth', pitch: pitch * 0.96, to: pitch, glide: 0.03, attack: 0.016, hold: Math.min(length, 0.3) * 0.6, decay: 0.16, level: level * 0.55 })
+    tone(out, at, { wave: 'triangle', pitch, attack: 0.016, hold: Math.min(length, 0.3) * 0.6, decay: 0.16, level: level * 0.6 })
+  },
+  // A double bass, plucked, with the thump of the string on the wood
+  upright(out, at, pitch, length, level) {
+    const body = softened(out, at, 1100, 240, 0.22)
+    tone(body, at, { wave: 'triangle', pitch: pitch * 0.985, to: pitch, glide: 0.04, attack: 0.004, hold: length * 0.45, decay: 0.32, level })
+    tone(out, at, { pitch, attack: 0.004, hold: length * 0.45, decay: 0.32, level: level * 0.45 })
+    noise(out, at, { filter: 'bandpass', pitch: 1500, focus: 1.4, decay: 0.03, level: level * 0.12 })
   },
 
   kick(out, at, _pitch, _length, level) {
@@ -225,8 +222,13 @@ export const INSTRUMENTS = {
   hat(out, at, _pitch, _length, level) {
     noise(out, at, { filter: 'highpass', pitch: 7500, decay: 0.07, level })
   },
-  shaker(out, at, _pitch, _length, level) {
-    noise(out, at, { filter: 'bandpass', pitch: 5800, focus: 1.2, attack: 0.02, decay: 0.07, level })
+  ride(out, at, _pitch, _length, level) {
+    noise(out, at, { filter: 'highpass', pitch: 6800, decay: 0.3, level: level * 0.6 })
+    for (const pitch of [3170, 4410]) tone(out, at, { wave: 'square', pitch, attack: 0.001, decay: 0.22, level: level * 0.09 })
+  },
+  tom(out, at, pitch, _length, level) {
+    tone(out, at, { pitch: pitch * 1.5, to: pitch, glide: 0.06, attack: 0.002, decay: 0.32, level })
+    noise(out, at, { filter: 'lowpass', pitch: 900, decay: 0.05, level: level * 0.35 })
   },
   woodblock(out, at, pitch, _length, level) {
     tone(out, at, { pitch, attack: 0.001, decay: 0.07, level })

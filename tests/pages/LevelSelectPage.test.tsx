@@ -19,32 +19,39 @@ describe('LevelSelectPage', () => {
     expect(screen.getByLabelText(/^Day 5,/)).toHaveAttribute('aria-current', 'page')
   })
 
-  it('falls back to day 1 when the query string day is invalid', () => {
-    render(
-      <MemoryRouter initialEntries={['/levels?day=99']}>
-        <LevelSelectPage />
-      </MemoryRouter>,
-    )
+  it('shows the whole town when no day is asked for, or one that is not there', () => {
+    for (const address of ['/levels', '/levels?day=99']) {
+      const { unmount } = render(<MemoryRouter initialEntries={[address]}><LevelSelectPage /></MemoryRouter>)
+      expect(screen.getByRole('heading', { name: 'Bloomington' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Day 1, Drip Training, 0 of 5 levels cleared' })).toHaveAttribute('href', '/levels?day=1')
+      expect(screen.getByRole('link', { name: /^Day 5, Jet-Willie/ })).toHaveAttribute('href', '/levels?day=5')
+      expect(screen.getByRole('link', { name: 'Title screen' })).toHaveAttribute('href', '/')
+      unmount()
+    }
+  })
 
-    expect(screen.getByText('Drip Training')).toBeInTheDocument()
-    expect(screen.getByLabelText(/^Day 1,/)).toHaveAttribute('aria-current', 'page')
+  it('goes back from a day to the town', () => {
+    render(<MemoryRouter initialEntries={['/levels?day=3']}><LevelSelectPage /></MemoryRouter>)
+    expect(screen.getByRole('link', { name: 'Town map' })).toHaveAttribute('href', '/levels')
   })
 
   it('has the weather of whichever level is chosen', () => {
     const progress = Object.fromEntries([11, 12, 13, 14].map(id => [id, { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 }]))
     localStorage.setItem('willie-water-drop', JSON.stringify({ progress, totalJumps: 0, totalDeaths: 0, facts: [] }))
-    const { container } = render(<MemoryRouter initialEntries={['/levels']}><LevelSelectPage /></MemoryRouter>)
-    const light = () => container.querySelector<HTMLElement>('.light')!.style.getPropertyValue('--land')
-    const title = container.querySelector('.map-title')!
-    const ground = container.querySelector('.map-ground')!
+    const { container } = render(<MemoryRouter initialEntries={['/levels?day=1']}><LevelSelectPage /></MemoryRouter>)
+    const light = () => container.querySelector<HTMLElement>('.light')?.style.getPropertyValue('--land')
 
     // Waterfall is next, and it rains there
     expect(light()).toBe('#b4c0cb')
-    expect(title).toHaveClass('text-white')
-    expect(ground).toHaveStyle({ borderColor: 'rgb(41, 80, 61)' })
     fireEvent.focus(screen.getByRole('link', { name: /Drip Start/ }))
     expect(light()).toBe('#ffffff')
-    expect(title).toHaveClass('text-ink')
-    expect(ground).toHaveStyle({ borderColor: 'rgb(58, 106, 77)' })
+  })
+
+  it('fills the pipe as far as the water has got', () => {
+    const progress = Object.fromEntries([11, 12].map(id => [id, { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 }]))
+    localStorage.setItem('willie-water-drop', JSON.stringify({ progress, totalJumps: 0, totalDeaths: 0, facts: [] }))
+    const { container } = render(<MemoryRouter initialEntries={['/levels?day=1']}><LevelSelectPage /></MemoryRouter>)
+    expect(container.querySelectorAll('.pipe-full')).toHaveLength(3)
+    expect(container.querySelectorAll('.pipe-dry')).toHaveLength(3)
   })
 })

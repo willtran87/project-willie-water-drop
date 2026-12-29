@@ -25,6 +25,7 @@ export function EndingPage() {
       <Scene
         day={1}
         sunLeft="16%"
+        cheering
         landmark="calc(50% - var(--u) * 560)"
         distant={<Prop name="water-tower-2" right="var(--tower)" above={-90} />}
       >
@@ -32,6 +33,9 @@ export function EndingPage() {
           <Prop name="hydrant-open" left={fromMiddle(-255)} scale={1.15} shadow />
           <Prop name="hydrant-open" left={fromMiddle(201)} scale={1.15} shadow />
           <Prop name="willie-cool" left={fromMiddle(-36)} scale={1.4} shadow />
+          {/* No hard feelings */}
+          <Prop name="laughing-meter" left={fromMiddle(-385)} scale={1.1} shadow />
+          <Prop name="laughing-roots" left={fromMiddle(290)} shadow />
           <HydrantSpray />
         </div>
       </Scene>

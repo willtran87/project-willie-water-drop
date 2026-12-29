@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { isCleared, LEVEL_NAMES } from '../../data/levels'
 import type { LevelConfig, LevelProgress } from '../../types'
 import { LockIcon } from './icons'
@@ -21,36 +21,47 @@ interface LevelStopProps {
   onSelect?: () => void
   /** Said under the name of an open level, instead of its best score. */
   note?: string
+  /** Where it is on a map, instead of in a row along the pipe. */
+  place?: CSSProperties
   /** Goes below the valve. */
   children?: ReactNode
 }
 
 /** One valve on the day's water main. Clearing a level lets the water through to the next. */
-export function LevelStop({ level, progress, unlocked, supplied = false, current = false, onSelect, note, children }: LevelStopProps) {
+export function LevelStop({ level, progress, unlocked, supplied = false, current = false, onSelect, note, place, children }: LevelStopProps) {
   const { levelInDay, objective } = level
   const cleared = isCleared(progress)
   const bestScore = progress?.bestScore ?? 0
   const hasBestScore = (progress?.attempts ?? 0) > 0 || bestScore > 0 || cleared
 
   const look = !unlocked ? 'valve-shut' : cleared ? 'valve-open' : current ? 'valve-next' : ''
-  const content = (
+  const standing = !unlocked
+    ? `Clear level ${levelInDay - 1} first`
+    : note ?? (hasBestScore
+      ? <><span>Best: {bestScore}</span>{!cleared && objective && <span> of {objective}</span>}</>
+      : objective ? `Reach ${objective}` : 'Bonus run')
+  const valve = <Valve level={level} look={look} locked={!unlocked} />
+  const content = place ? (
     <>
-      <Valve level={level} look={look} locked={!unlocked} />
-      <span className="mt-3 block font-display text-[1.35rem] leading-none sm:text-[min(1.6rem,2.7vw)]">{LEVEL_NAMES[levelInDay]}</span>
-      <span className="mt-1 block text-sm leading-tight opacity-90 sm:text-base">
-        {!unlocked
-          ? `Clear level ${levelInDay - 1} first`
-          : note ?? (hasBestScore
-            ? <><span>Best: {bestScore}</span>{!cleared && objective && <span> of {objective}</span>}</>
-            : objective ? `Reach ${objective}` : 'Bonus run')}
+      {valve}
+      <span className="map-tag">
+        <span className="map-name">{LEVEL_NAMES[levelInDay]}</span>
+        {/* The lock says as much to anyone who can see it */}
+        <span className={unlocked ? 'map-note' : 'sr-only'}>{standing}</span>
       </span>
+    </>
+  ) : (
+    <>
+      {valve}
+      <span className="mt-3 block font-display text-[1.35rem] leading-none sm:text-[min(1.6rem,2.7vw)]">{LEVEL_NAMES[levelInDay]}</span>
+      <span className="mt-1 block text-sm leading-tight opacity-90 sm:text-base">{standing}</span>
     </>
   )
 
   return (
-    <li className="stop">
-      <span aria-hidden="true" className={`main-in ${supplied ? 'main-full' : ''}`} />
-      <span aria-hidden="true" className={`main-out ${cleared ? 'main-full' : ''}`} />
+    <li className={place ? 'stop map-stop' : 'stop'} style={place}>
+      {!place && <span aria-hidden="true" className={`main-in ${supplied ? 'main-full' : ''}`} />}
+      {!place && <span aria-hidden="true" className={`main-out ${cleared ? 'main-full' : ''}`} />}
       {unlocked
         ? <GoLink to={`/game/${level.id}`} data-current={current || undefined} onFocus={onSelect} onMouseEnter={onSelect} className="stop-label">{content}</GoLink>
         : <div className="stop-label">{content}</div>}

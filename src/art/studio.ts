@@ -66,8 +66,8 @@ export function orderSheet(name: string, density: number, urgent = true): Order<
 }
 
 /** Has a sprite drawn for use in HTML. */
-export function orderSpriteImage(name: string, density: number, whole = false): Order<SpriteImage> {
-  const { ready, cancel } = orderSheet(name, density)
+export function orderSpriteImage(name: string, density: number, whole = false, urgent = true): Order<SpriteImage> {
+  const { ready, cancel } = orderSheet(name, density, urgent)
   return {
     ready: ready.then(sheet => sheet && (getSpriteImage(name, density, whole) ?? makeSpriteImage(name, density, whole))),
     cancel,

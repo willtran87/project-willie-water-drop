@@ -8,10 +8,10 @@ Originally created for the City of Bloomington, MN as a Water Week engagement to
 
 ![Willie Water Drop title screen, with Willie running along a park path past a bandshell and the Bloomington water tower](docs/screenshots/title.png)
 
-| Level Map | Runner Gameplay |
-| :---: | :---: |
-| ![Willie Water Drop level map showing Day 1, Drip Training, as six valves on a water main with water let through the first two](docs/screenshots/levels.png) | ![Willie Water Drop Day 1 gameplay, with Willie jumping over a fire hydrant](docs/screenshots/gameplay.png) |
-| *5 themed days and 30 levels with progressive mechanics* | *Dodge hydrants and water meters to hit the score target* |
+| Town Map | Day Map | Runner Gameplay |
+| :---: | :---: | :---: |
+| ![Painted map of Bloomington on a wooden table, with a water main winding through five districts, one for each day](docs/screenshots/levels.png) | ![Painted map of Day 3, Current Affairs, with the water main crossing a creek between six level stops and Willie standing on the third](docs/screenshots/day-map.png) | ![Willie Water Drop Day 1 gameplay, with Willie jumping over a fire hydrant](docs/screenshots/gameplay.png) |
+| *5 themed days along one water main* | *30 levels with progressive mechanics* | *Dodge hydrants and water meters to hit the score target* |
 
 ## Tech Stack
 
@@ -49,14 +49,19 @@ src/
   art/                     # Every sprite is drawn by code when the game loads
     shapes.ts              # Geometry: circles, polygons, curves and how they combine
     raster.ts              # Smooth-edged painting, lighting and colour ramps
+    watercolour.ts         # The marks that paint leaves on paper
+    toon.ts                # Gloves, boots, bendy limbs and eyes for the cartoon characters
     palette.ts             # The muted inks each day's landscape is printed in
     noise.ts               # Seeded randomness
     willie.ts              # Willie's poses and run cycle
-    vehicles.ts            # Jet truck, vans and pickup
+    vehicles.ts            # Jet truck, vans and pickup, each with a face and a bounce
     obstacles.ts           # Hydrants, water meters, root ball, traffic cone
     scenery.ts             # Trees, clouds, water towers, street furniture
     landmarks.ts           # Each day's landmark, street lamps and headlights
     places.ts              # Which trees, buildings and hills each day has
+    sun.ts                 # Faces and moods of the sun, the moon and the water towers
+    critters.ts            # Birds, ducks, fireflies and puffs of dust
+    maps.ts                # The map of the town, one of each day's part of it, and the way through them
     backdrop.ts            # Sky, hills, town, river, road, ground, puddles and rain for each day
     weather.ts             # How each kind of weather changes the light
     sprites.ts             # List of sprites by name
@@ -67,8 +72,8 @@ src/
   audio/                   # Every sound is made by code too, with Web Audio
     songs.ts               # The menu theme and a song for each day
     notation.ts            # How songs are written down, bar by bar
-    instruments.ts         # Marimba, whistle, steel pan, drums, birds...
-    effects.ts             # Jumps, splashes, chimes, buttons and water
+    instruments.ts         # Trumpet, clarinet, trombone, piano, banjo, drums, birds...
+    effects.ts             # Jumps, splashes, fanfares, buttons and water
     music.ts               # Plays the songs, and builds them up during a level
     mixer.ts               # Loudness, echo and the underwater muffle
   game/
@@ -87,7 +92,7 @@ src/
   components/
     game/
       PhaserGame.tsx       # Phaser lifecycle wrapper
-      LevelIntro.tsx       # Water over the screen while a level loads
+      LevelIntro.tsx       # Title card while a level loads, with Willie running along the filling pipe
       HudOverlay.tsx       # Score meter, gauge, pause button and hints
       PauseMenu.tsx        # Keep running, start over, leave, sound, music and question timer
       ResumeCountdown.tsx  # 3-2-1 after a pause
@@ -96,10 +101,11 @@ src/
       LevelClearedOverlay.tsx # Win screen and next level, with a celebration for a whole day
     ui/
       Water.tsx            # Water that rises and drains between screens
-      Sign.tsx             # Paper card for menus, questions and results
+      Sign.tsx             # Paper card for menus, questions and results, often with a character on top
       Film.tsx             # Grain of old film over every screen, and the paper the menus are painted on
       Gauge.tsx            # Pipe that fills with water, with a valve at each checkpoint
       HydrantSpray.tsx     # Water arching over Willie after a day, and in the ending
+      MapSheet.tsx         # A map on the table, with the water main and Willie running along it
       LevelStop.tsx        # One level's valve on the day's water main
       icons.tsx            # Button icons
       SettingButton.tsx    # Turns sound, music or the question timer on and off
@@ -109,8 +115,8 @@ src/
       whenDrawn.ts         # Waits until the screen's pictures are complete
   pages/
     TitlePage.tsx          # Title screen and main menu
-    LevelSelectPage.tsx    # Level map for each day
-    FactsPage.tsx          # Every water fact the player has found
+    LevelSelectPage.tsx    # Map of the town, and one for each day
+    FactsPage.tsx          # Every water fact the player has found, on slips of paper taped to the table
     GamePage.tsx           # Game + HUD + modals
     lazyGame.ts            # Fetches the game and its engine after the menus
     EndingPage.tsx         # After every level has been cleared
@@ -180,7 +186,7 @@ The weather builds up through each day, and every level has its own mix of obsta
 | 5 Waterfall | Rain |
 | 6 Free Flow | Clear again, with puddles |
 
-The table of characters at the top of `src/data/levels.ts` sets all of this. The title screen and the level map have the same weather as the level the player has reached or is choosing. The rain isn't drawn for players who have asked their device for less motion.
+The table of characters at the top of `src/data/levels.ts` sets all of this. The title screen and the day maps have the same weather as the level the player has reached or is choosing. The rain isn't drawn for players who have asked their device for less motion.
 
 ### Speed and Checkpoints
 
@@ -221,11 +227,12 @@ The game uses a hybrid React + Phaser architecture:
 
 There are no sound files. Songs are written as text in `src/audio/songs.ts` and played live by small synthesizers, so a tune can be changed by editing its notes.
 
-- Each day has its own song: a bandshell tune, a steel pan, a jig by the creek, evening jazz with ticking meters, and a synth finale for the truck. The menus share a quieter theme.
+- The songs are for a small hot-jazz band of the 1930s. Each day has its own: a bandshell rag, a dance number in pairs of notes, a stomp by the creek, a prowl downtown with ticking meters, and a fast finale with tom-toms for the truck. The menus share an easy foxtrot.
+- Trees, benches and water towers bob to the beat of whichever song is playing.
 - Parts marked `from` join in as the score nears its target, and the tempo rises by up to 12%.
 - Rain is heard behind the music on rainy levels, even with the music turned off.
 - Whenever water or a sign covers the game, the music and the rain are muffled as if under water.
-- Chimes and fanfares are tuned to the key of the song that is playing.
+- Fanfares, and the sad trombone after a bump, are tuned to the key of the song that is playing.
 - Browsers only allow sound once the player has pressed something, so the title screen is silent until then.
 
 ### Canvas Sizing

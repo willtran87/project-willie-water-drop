@@ -1,137 +1,150 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
-import { hasDarkSky, inLight, WEATHER } from '../art/weather'
-import { DAY_INKS } from '../art/palette'
-import { PLACES } from '../art/places'
-import { mix, rgb } from '../art/raster'
 import { useSong } from '../audio/music'
 import { MENU_SONG } from '../audio/songs'
-import { FOREGROUND } from '../game/layout'
 import { DayNav } from '../components/ui/DayTiles'
-import { BackIcon } from '../components/ui/icons'
+import { BackIcon, CheckIcon } from '../components/ui/icons'
 import { LevelStop } from '../components/ui/LevelStop'
-import { Character, css, hex, Prop, Scene, units } from '../components/ui/Scene'
+import { MapSheet, useMapAhead } from '../components/ui/MapSheet'
 import { GoLink } from '../components/ui/Water'
 import { DAY_INFO, DAYS } from '../data/days'
-import { getLevelsByDay, isCleared, isComplete } from '../data/levels'
-import type { Weather } from '../types'
+import { getContinueLevel, getLevelsByDay, isCleared, isComplete } from '../data/levels'
 import { useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices } from '../hooks/useMenuKeys'
 import { useDrawAhead } from '../hooks/useSpriteImage'
 
-const COLUMNS = { narrow: 3, wide: 6 }
-
-/** Willie, or his truck on Day 5, above the chosen stop. He runs there when the choice changes. */
-function Walker({ day, stop }: { day: number; stop: number }) {
-  const [from, setFrom] = useState(stop)
-  const running = from !== stop
-  const place = { '--wide': stop % COLUMNS.wide, '--narrow': stop % COLUMNS.narrow, '--half': day === 5 ? 106 : 75 } as CSSProperties
+/** Starts a menu at the next thing to do, for anyone with a mouse or keyboard. */
+function useStartAtCurrent() {
+  const stops = useRef<HTMLOListElement>(null)
   useEffect(() => {
-    const timer = setTimeout(() => setFrom(stop), 450)
-    return () => clearTimeout(timer)
-  }, [stop])
+    if (highlightsChoices()) stops.current?.querySelector<HTMLElement>('[data-current]')?.focus({ preventScroll: true })
+  }, [])
+  return stops
+}
 
+function MapHeader({ title, back, backTo, children }: { title: string; back: string; backTo: string; children?: ReactNode }) {
   return (
-    <div className="walker" style={{ ...place, bottom: units(FOREGROUND) }}>
-      <div className="ground-shadow absolute bottom-0" style={{ insetInline: day === 5 ? 0 : units(20) }} />
-      <div className={`relative ${running ? 'running' : ''} ${stop < from ? '-scale-x-100' : ''}`}>
-        {day === 5
-          ? <Character name="jet-willie" scale={0.5} />
-          : running ? <Character name="willie" scale={1.25} /> : <Character name="willie-idle" scale={1.25} className="running" />}
-      </div>
-    </div>
+    <header className="map-head">
+      <GoLink to={backTo} data-back aria-label={back} className="icon-button"><BackIcon /></GoLink>
+      <h1>{title}</h1>
+      {children}
+    </header>
   )
 }
 
-function DayScene({ day, stop, weather }: { day: number; stop: number; weather: Weather }) {
-  const [first, second] = PLACES[day].trees
+/** The whole town, with a place for each day of the week. */
+function TownMap() {
+  const { state: { progress } } = useGameProgress()
+  const current = DAYS.indexOf(getContinueLevel(progress).day)
+  const [stop, setStop] = useState(current)
+  const stops = useStartAtCurrent()
+  useMapAhead(DAYS[current])
+
   return (
-    <Scene
-      day={day}
-      weather={weather}
-      clouds
-      sunLeft="var(--sun)"
-      landmark="var(--landmark)"
-      distant={<Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="var(--tower)" above={-90} />}
-      lawn={
-        <>
-          <Prop name={`tree-${first}`} left="-3%" above={-16} />
-          {day === 5
-            ? <Prop name="street-lamp" right="22%" above={28} className="hidden sm:block" />
-            : <Prop name={`tree-${second}`} right="-2%" above={-14} />}
-        </>
-      }
-    >
-      <Walker day={day} stop={stop} />
-    </Scene>
+    <>
+      <MapHeader title="Bloomington" back="Title screen" backTo="/" />
+      <MapSheet
+        map={0}
+        day={1}
+        supplied={DAYS.map((_, i) => i === 0 || isComplete(progress, DAYS[i - 1]))}
+        stop={stop}
+        current={current}
+        legend="Follow the water main through Drinking Water Week, one day at a time."
+      >
+        {places => (
+          <ol ref={stops}>
+            {DAYS.map((day, i) => {
+              const isDone = isComplete(progress, day)
+              // The bonus run is an extra
+              const levels = getLevelsByDay(day).filter(level => !level.isBonus)
+              const done = levels.filter(level => isCleared(progress[level.id])).length
+              return (
+                <li key={day} className="stop map-stop map-place" style={places[i]}>
+                  <GoLink
+                    to={`/levels?day=${day}`}
+                    aria-label={`Day ${day}, ${DAY_INFO[day].title}, ${isDone ? 'complete' : `${done} of ${levels.length} levels cleared`}`}
+                    data-current={i === current || undefined}
+                    onFocus={() => setStop(i)}
+                    onMouseEnter={() => setStop(i)}
+                    className="stop-label"
+                  >
+                    <span className={`valve ${isDone ? 'valve-open' : i === current ? 'valve-next' : ''}`}>{day}</span>
+                    {isDone && <span className="day-done"><CheckIcon /></span>}
+                    <span className="map-tag">
+                      <span className="map-name">{DAY_INFO[day].title}</span>
+                      <span className="map-note">{isDone ? 'Complete' : `${done} of ${levels.length}`}</span>
+                    </span>
+                  </GoLink>
+                </li>
+              )
+            })}
+          </ol>
+        )}
+      </MapSheet>
+    </>
   )
 }
 
-function DayView({ day }: { day: number }) {
+/** One day's part of town, with a valve for every level. */
+function DayMap({ day }: { day: number }) {
   const { isLevelUnlocked, getProgress } = useGameProgress()
   const levels = getLevelsByDay(day)
   const cleared = levels.map(level => isCleared(getProgress(level.id)))
   const next = cleared.findIndex((done, i) => !done && isLevelUnlocked(levels[i].id))
   const current = next < 0 ? levels.length - 1 : next
   const [stop, setStop] = useState(current)
+  const stops = useStartAtCurrent()
   useDrawAhead(levels[current])
-  const stops = useRef<HTMLOListElement>(null)
 
-  useEffect(() => {
-    if (highlightsChoices()) stops.current?.querySelector<HTMLElement>('[data-current]')?.focus({ preventScroll: true })
-  }, [])
-
-  const { verge } = DAY_INKS[day]
-  // The town has the weather of whichever level Willie is standing at
-  const { weather } = levels[stop]
-  const grass = verge[0].reduce((color, value) => color * 256 + value, 0)
   return (
-    <>
-      <section className="map-town">
-        <DayScene day={day} stop={stop} weather={weather} />
-        <div className={`map-title ${hasDarkSky(day, weather) ? 'text-white' : 'text-ink'}`}>
-          <h1 className="text-[2.6rem] leading-none sm:text-[4rem]">{DAY_INFO[day].title}</h1>
-          <p className="caption mt-4 hidden max-w-md px-4 py-2.5 text-[1.05rem] leading-snug text-pretty sm:[@media(height>=520px)]:block">{DAY_INFO[day].flavor}</p>
-        </div>
-      </section>
-      <section className="map-ground" style={{ backgroundColor: css(mix(verge[0], rgb('#142030'), 0.35)), borderColor: hex(inLight(grass, WEATHER[weather].land)) }}>
+    <MapSheet
+      map={day}
+      day={day}
+      // The town has the weather of whichever level Willie is standing at
+      weather={levels[stop].weather}
+      supplied={levels.map((_, i) => i === 0 || cleared[i - 1])}
+      stop={stop}
+      current={current}
+      legend={DAY_INFO[day].flavor}
+    >
+      {places => (
         <ol ref={stops}>
           {levels.map((level, i) => (
             <LevelStop
               key={level.id}
               level={level}
+              place={places[i]}
               progress={getProgress(level.id)}
               unlocked={isLevelUnlocked(level.id)}
-              supplied={i === 0 || cleared[i - 1]}
               current={i === current}
               onSelect={() => setStop(i)}
             />
           ))}
         </ol>
-      </section>
-    </>
+      )}
+    </MapSheet>
   )
 }
 
-/** The town above ground, and under the grass the water main with a valve for every level. */
+/** A map of the town, and one of each day's part of it. */
 export function LevelSelectPage() {
   const { state } = useGameProgress()
   const [searchParams, setSearchParams] = useSearchParams()
   useSong(MENU_SONG)
-  const requestedDay = Number(searchParams.get('day'))
-  const selectedDay = DAYS.includes(requestedDay) ? requestedDay : 1
+  const day = Number(searchParams.get('day'))
 
   return (
-    <main data-menu className={`screen flex flex-col ${hasDarkSky(selectedDay) ? 'text-white' : 'text-ink'}`}>
-      <DayView key={selectedDay} day={selectedDay} />
-      <div className="corner absolute inset-x-0 top-0 flex items-center justify-between gap-3">
-        <GoLink to="/" data-back aria-label="Title screen" className="icon-button"><BackIcon /></GoLink>
-        <DayNav
-          selected={selectedDay}
-          onSelect={day => setSearchParams(day === 1 ? {} : { day: String(day) })}
-          isDone={day => isComplete(state.progress, day)}
-        />
-      </div>
+    <main data-menu className="screen map-screen">
+      {DAYS.includes(day)
+        ? (
+          <>
+            <MapHeader title={DAY_INFO[day].title} back="Town map" backTo="/levels">
+              <DayNav selected={day} onSelect={day => setSearchParams({ day: String(day) })} isDone={day => isComplete(state.progress, day)} />
+            </MapHeader>
+            <DayMap key={day} day={day} />
+          </>
+        )
+        : <TownMap />}
     </main>
   )
 }

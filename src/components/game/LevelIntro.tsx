@@ -1,19 +1,75 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { SPRITES } from '../../art/sprites'
+import { orderSheet } from '../../art/studio'
 import { DAY_INFO } from '../../data/days'
 import { gameEventEmitter, GameEvents } from '../../game/events'
 import { LEVEL_NAMES } from '../../data/levels'
+import { levelDensity } from '../../game/layout'
 import type { LevelConfig } from '../../types'
 import { Gauge } from '../ui/Gauge'
 import { Valve } from '../ui/LevelStop'
+import { units } from '../ui/Scene'
 import { DRAIN_MS, Water } from '../ui/Water'
 
 // Long enough to read, and over well before the first obstacle arrives
 const SHOWN_FOR_MS = 1000
+// After a long wait, still long enough to see Willie get to the end of the pipe
+const ARRIVAL_MS = 700
 
 interface LevelIntroProps {
   level: LevelConfig
   best: number
   started: boolean
+}
+
+/**
+ * A character straight from the drawing board, with no wait for the browser to turn it into an image.
+ * It is the same drawing that the level is waiting for, so nothing is drawn twice.
+ */
+function Actor({ name, density, scale = 1 }: { name: string; density: number; scale?: number }) {
+  const [sheet, setSheet] = useState<HTMLCanvasElement>()
+  const canvas = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const { ready, cancel } = orderSheet(name, density)
+    let current = true
+    void ready.then(drawn => { if (current) setSheet(drawn) })
+    return () => {
+      current = false
+      cancel()
+    }
+  }, [name, density])
+  useLayoutEffect(() => {
+    if (sheet) canvas.current?.getContext('2d')?.drawImage(sheet, 0, 0)
+  }, [sheet])
+  if (!sheet) return null
+
+  const { frames, fps = 1 } = SPRITES[name]
+  const size = scale / density
+  return (
+    <div className="shrink-0 overflow-hidden" style={{ width: units((sheet.width / frames) * size), height: units(sheet.height * size), clipPath: 'inset(0 1px)' }}>
+      <canvas ref={canvas} width={sheet.width} height={sheet.height} className="frames h-full max-w-none" style={{ width: `${frames * 100}%`, '--frames': frames, '--loop': `${frames / fps}s` } as CSSProperties} />
+    </div>
+  )
+}
+
+/** Willie on his way along a pipe as it fills, to whatever is waiting for him at the other end. */
+function Approach({ level, progress }: { level: LevelConfig; progress: number }) {
+  const { day, levelInDay, playerType, obstacleTypes } = level
+  const isDriving = playerType === 'jet-willie'
+  const [density] = useState(() => levelDensity(level))
+  return (
+    <div className="approach" aria-hidden="true">
+      <div className="approach-cast running">
+        <div className={`approach-track ${isDriving ? 'approach-truck' : ''}`}>
+          <div className="approach-willie" style={{ '--progress': Math.min(progress, 1) } as CSSProperties}>
+            <Actor name={isDriving ? 'jet-willie' : 'willie'} density={density} scale={isDriving ? 0.62 : 1} />
+          </div>
+        </div>
+        <Actor name={obstacleTypes[(day + levelInDay - 2) % obstacleTypes.length]} density={density} />
+      </div>
+      <Gauge level={progress} />
+    </div>
+  )
 }
 
 /** Water with the level's name on it, which drains away once the picture behind it has been drawn. */
@@ -30,7 +86,7 @@ export function LevelIntro({ level, best, started }: LevelIntroProps) {
 
   useEffect(() => {
     if (!started) return
-    const wait = Math.max(0, openedAt.current + SHOWN_FOR_MS - performance.now())
+    const wait = Math.max(ARRIVAL_MS, openedAt.current + SHOWN_FOR_MS - performance.now())
     const timers = [setTimeout(() => setState('draining'), wait), setTimeout(() => setState('gone'), wait + DRAIN_MS)]
     return () => timers.forEach(clearTimeout)
   }, [started])
@@ -47,12 +103,12 @@ export function LevelIntro({ level, best, started }: LevelIntroProps) {
   return (
     <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
       <Water state={state}>
-        <div className="rings" />
+        <div className="rays" />
         <div className="relative flex h-full flex-col items-center justify-center px-6 text-center text-cream">
           <div className="intro-valve"><Valve level={level} look="valve-next" /></div>
-          <h1 className="headline">{opensDay ? DAY_INFO[day].title : name}</h1>
-          <p className="mt-4 text-xl font-bold text-balance">{goal}</p>
-          <div className="mt-9 w-64"><Gauge level={started ? 1 : progress} /></div>
+          <h1 className="headline intro-name">{opensDay ? DAY_INFO[day].title : name}</h1>
+          <p className="intro-goal">{goal}</p>
+          <Approach level={level} progress={started ? 1 : progress} />
         </div>
       </Water>
     </div>
