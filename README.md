@@ -179,6 +179,7 @@ src/
     useScreenName.ts       # Names the browser tab after the screen
     useMenuSounds.ts       # Clicks for buttons and links
   settings.ts              # Whether sound and music are on
+  latestVersion.ts         # Loads a new version of the game on the title screen
   types/
     index.ts               # TypeScript interfaces
   assets/
@@ -325,6 +326,10 @@ Whoever is met is saved at once. Players from before the cast existed start with
 ### Playing Offline
 
 After the first visit the game opens without a connection. A new version is used straight away if there is a connection, and is saved for offline once every open copy of the old one is closed. This only works in a build, so try it with `npm run build` and `npm run preview`, not `npm run dev`.
+
+### New Versions
+
+A page that is left open keeps running the version it was opened with. So whenever the player changes screens or comes back to the page, the game looks for a newer version, and loads it once they are on the title screen. It never does that during a level, in full screen, after the player has pressed something, or while there is progress that the browser won't keep. Afterwards they are back on the title screen, without being asked about the opening again. Like playing offline, this only works in a build.
 
 ### Starting Again
 
