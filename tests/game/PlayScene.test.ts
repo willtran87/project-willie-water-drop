@@ -277,6 +277,11 @@ describe('what goes on around Willie', () => {
     scene.bird.setPosition(scene.view / 2, 80).setVisible(true).play('goose')
     step(60, 12)
     expect(seen).toEqual(['obsticle-2', 'goose'])
+
+    prepareSprite(scene, 'leaky-tap')
+    scene.tap.release(scene.view + 60, 340)
+    step(60, 12)
+    expect(seen).toEqual(['obsticle-2', 'goose', 'leaky-tap'])
     gameEventEmitter.off(GameEvents.CHARACTER_SEEN, onSeen)
   })
 

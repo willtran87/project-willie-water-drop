@@ -134,7 +134,7 @@ describe('useGameProgress', () => {
       result.current.meet(['obsticle-4', 'meter-van'])
       result.current.meet(['bench'])
     })
-    expect(result.current.state.met).toEqual(['little-hydrant', 'tall-hydrant', 'meter-van'])
+    expect(result.current.state.met).toEqual(['spout-quartet', 'gus', 'meter-van'])
     act(() => result.current.eraseProgress())
     expect(result.current.state.met).toEqual([])
   })
@@ -156,10 +156,24 @@ describe('useGameProgress', () => {
     }
     // One look at a level is not enough to have seen everything in the way
     expect(metAfter({ progress: { 11: played } }).sort()).toEqual(['clouds', 'sun', 'water-tower', 'willie'])
-    expect(metAfter({ progress: { 11: cleared } }).sort()).toEqual(['clouds', 'little-hydrant', 'sun', 'tall-hydrant', 'water-meter', 'water-tower', 'willie'])
+    expect(metAfter({ progress: { 11: cleared } }).sort()).toEqual(['clouds', 'dot', 'gus', 'pip-and-squeak', 'sun', 'water-meter', 'water-tower', 'willie'])
     expect(metAfter({ progress: { 16: played, 26: played } })).toEqual(expect.arrayContaining(['frozen-willie', 'steamy-willie']))
     expect(metAfter({ progress: { 51: played } }).sort()).toEqual(['clouds', 'jet-willie', 'moon', 'water-tower'])
     expect(metAfter({ ducks: [11], met: ['goose', 'nobody', 7] })).toEqual(['goose', 'rubber-duck'])
+    // He must have seen what he ran into, and any tap he shut off
+    expect(metAfter({ bumps: { 'obsticle-5': { theirs: 1, willies: 0 } }, taps: 1, met: [] })).toEqual(['gush-brothers', 'leaky-tap'])
+  })
+
+  it('leaves out whoever a player has cleared a level without seeing, now that somebody keeps count', () => {
+    const cleared = { completed: true, triviaCorrect: true, bestScore: 100, attempts: 1 }
+    const metAfter = (met: string[]) => {
+      localStorage.setItem('willie-water-drop', JSON.stringify({ progress: { 11: cleared }, met }))
+      return renderHook(() => useGameProgress()).result.current.state.met
+    }
+    expect(metAfter(['dot']).sort()).toEqual(['clouds', 'dot', 'sun', 'water-tower', 'willie'])
+    // From when there were only two kinds of hydrant, which don't say who it was
+    expect(metAfter(['little-hydrant'])).toEqual(expect.arrayContaining(['dot', 'pip-and-squeak', 'gus']))
+    expect(metAfter(['little-hydrant'])).not.toContain('little-hydrant')
   })
 
   it('keeps the score with whoever Willie runs into, until he gets the better of them', () => {

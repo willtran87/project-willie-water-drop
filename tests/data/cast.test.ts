@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SPRITES } from '../../src/art/sprites'
 import { CAST, metSoFar, newFaces, regularsOf } from '../../src/data/cast'
+import { RIVALS } from '../../src/data/hydrants'
 import { levels } from '../../src/data/levels'
 import { trafficSprites } from '../../src/game/textures'
 
@@ -23,15 +24,22 @@ describe('the cast', () => {
     }
   })
 
+  it('calls whatever Willie runs into by the name on the card after a bump', () => {
+    for (const [sprite, { name }] of Object.entries(RIVALS)) {
+      expect(CAST.filter(({ sprites }) => sprites.includes(sprite)).map(member => member.name)).toEqual([name])
+    }
+  })
+
   it('can be met in full', () => {
     const regulars = levels.flatMap(level => [...regularsOf(level), ...level.obstacleTypes, ...trafficSprites(level)])
-    const visitors = ['bird', 'goose', 'periscope', 'runaway-duck', 'snowplow']
+    const visitors = ['bird', 'goose', 'periscope', 'runaway-duck', 'snowplow', 'leaky-tap']
     expect(newFaces([...regulars, ...visitors], [])).toHaveLength(CAST.length)
   })
 
   it('has met nobody before the first level', () => {
-    expect(metSoFar({}, [])).toEqual([])
+    const nothing = { progress: {}, ducks: [], bumps: {}, taps: 0 }
+    expect(metSoFar(nothing, false)).toEqual([])
     // Levels that no longer exist don't count
-    expect(metSoFar({ 99: { completed: true, triviaCorrect: true, bestScore: 1, attempts: 1 } }, [])).toEqual([])
+    expect(metSoFar({ ...nothing, progress: { 99: { completed: true, triviaCorrect: true, bestScore: 1, attempts: 1 } } }, false)).toEqual([])
   })
 })
