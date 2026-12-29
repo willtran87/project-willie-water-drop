@@ -14,12 +14,6 @@ export class PreloadScene extends Phaser.Scene {
     super('PreloadScene')
   }
 
-  preload() {
-    this.load.audio('jump', 'assets/audio/jump.m4a')
-    this.load.audio('hit', 'assets/audio/hit.m4a')
-    this.load.audio('reach', 'assets/audio/reach.m4a')
-  }
-
   create() {
     const level = getLevelById(pendingLevelId ?? levels[0].id) ?? levels[0]
     this.waiting = levelSprites(level)

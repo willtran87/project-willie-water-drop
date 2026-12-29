@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { DAY_INKS } from '../art/palette'
 import { PLACES } from '../art/places'
+import { useSong } from '../audio/music'
+import { MENU_SONG } from '../audio/songs'
 import { FOREGROUND } from '../game/layout'
-import { useMuted } from '../game/sound'
 import { useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices } from '../hooks/useMenuKeys'
 import { useDrawAhead } from '../hooks/useSpriteImage'
-import { getContinueLevel, LEVEL_NAMES } from '../data/levels'
-import { FullScreenIcon, SoundOffIcon, SoundOnIcon } from '../components/ui/icons'
+import { getContinueLevel, isComplete, LEVEL_NAMES } from '../data/levels'
+import { ChannelButton } from '../components/ui/ChannelButton'
+import { FullScreenIcon } from '../components/ui/icons'
 import { Character, css, hasDarkSky, Prop, Scene, Strip, units } from '../components/ui/Scene'
 import { Sign } from '../components/ui/Sign'
 import { Sprite } from '../components/ui/Sprite'
@@ -72,19 +74,23 @@ function Logo() {
   )
 }
 
-function CornerButtons() {
-  const [muted, toggleMuted] = useMuted()
+/** Opened from the home screen, the game already has the whole screen. */
+const isInstalled = () =>
+  !document.fullscreenElement && (window.matchMedia?.('(display-mode: fullscreen), (display-mode: standalone)').matches ?? false)
+
+function CornerButtons({ onAddToHomeScreen }: { onAddToHomeScreen: () => void }) {
+  // iPhones only give the whole screen to games on the home screen
+  const needsHomeScreen = !document.fullscreenEnabled && navigator.maxTouchPoints > 0
   const toggleFullScreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen()
     else void document.documentElement.requestFullscreen()
   }
   return (
     <div className="corner absolute right-0 top-0 flex gap-3">
-      <button onClick={toggleMuted} aria-label={muted ? 'Turn sound on' : 'Turn sound off'} className="icon-button">
-        {muted ? <SoundOffIcon /> : <SoundOnIcon />}
-      </button>
-      {document.fullscreenEnabled && (
-        <button onClick={toggleFullScreen} aria-label="Full screen" className="icon-button"><FullScreenIcon /></button>
+      <ChannelButton channel="sound" className="icon-button" />
+      <ChannelButton channel="music" className="icon-button" />
+      {!isInstalled() && (document.fullscreenEnabled || needsHomeScreen) && (
+        <button onClick={needsHomeScreen ? onAddToHomeScreen : toggleFullScreen} aria-label="Full screen" className="icon-button"><FullScreenIcon /></button>
       )}
     </div>
   )
@@ -93,7 +99,7 @@ function CornerButtons() {
 function HowToPlay({ onClose }: { onClose: () => void }) {
   const steps = [
     { sprite: 'willie-jump', text: 'Press Space, click or tap to jump over hydrants and water meters.' },
-    { sprite: 'willie-hurt', text: 'Fill the gauge to reach the target score. One bump ends the run.' },
+    { sprite: 'willie-hurt', text: 'Fill the gauge to reach the target. After a bump, carry on from the last valve you passed.' },
     { sprite: 'willie-professor', text: "Answer Willie's water question to open the next level." },
   ]
   return (
@@ -105,6 +111,19 @@ function HowToPlay({ onClose }: { onClose: () => void }) {
             {text}
           </li>
         ))}
+      </ol>
+      <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full">Got it</button>
+    </Sign>
+  )
+}
+
+function AddToHomeScreen({ onClose }: { onClose: () => void }) {
+  return (
+    <Sign title="Play full screen">
+      <ol className="mt-4 list-decimal space-y-2 pl-6 text-lg leading-snug">
+        <li>Open your browser's Share menu.</li>
+        <li>Choose Add to Home Screen.</li>
+        <li>Open Willie from your home screen.</li>
       </ol>
       <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full">Got it</button>
     </Sign>
@@ -134,11 +153,14 @@ function About({ onClose }: { onClose: () => void }) {
 }
 
 export function TitlePage() {
+  useSong(MENU_SONG)
   const { state } = useGameProgress()
-  const [sign, setSign] = useState<'how' | 'about' | null>(null)
+  const [sign, setSign] = useState<'how' | 'about' | 'home-screen' | null>(null)
   const level = getContinueLevel(state.progress)
   useDrawAhead(level)
   const hasStarted = Object.keys(state.progress).length > 0
+  const isFinished = isComplete(state.progress)
+  const bestRun = state.progress[level.id]?.bestScore ?? 0
   const close = () => setSign(null)
 
   const play = useRef<HTMLAnchorElement>(null)
@@ -151,10 +173,10 @@ export function TitlePage() {
         <Logo />
         <div className="title-menu">
           <GoLink to={`/game/${level.id}`} ref={play} className="button button-primary button-large col-span-2">
-            {hasStarted ? 'Continue ' : 'Play'}
+            {isFinished ? 'Bonus run ' : hasStarted ? 'Continue ' : 'Play'}
             {hasStarted && (
               <span className="block font-sans text-base font-semibold opacity-80">
-                Day {level.day}, {LEVEL_NAMES[level.levelInDay]}
+                Day {level.day}{isFinished ? bestRun > 0 && `, best ${bestRun}` : `, ${LEVEL_NAMES[level.levelInDay]}`}
               </span>
             )}
           </GoLink>
@@ -165,9 +187,11 @@ export function TitlePage() {
           Made for Drinking Water Week in Bloomington, Minnesota
         </button>
       </div>
-      <CornerButtons />
+      {isFinished && <div className="corner absolute left-0 top-0"><GoLink to="/ending" className="button">The ending</GoLink></div>}
+      <CornerButtons onAddToHomeScreen={() => setSign('home-screen')} />
       {sign === 'how' && <HowToPlay onClose={close} />}
       {sign === 'about' && <About onClose={close} />}
+      {sign === 'home-screen' && <AddToHomeScreen onClose={close} />}
     </main>
   )
 }

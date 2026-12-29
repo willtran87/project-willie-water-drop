@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useUnderwater } from '../../audio/music'
 import { Sprite } from './Sprite'
 
 interface SignProps {
@@ -19,6 +20,7 @@ interface SignProps {
 export function Sign({ title, perch, picture, delayMs = 0, aside, wide = false, children }: SignProps) {
   const id = useId()
   const ref = useRef<HTMLDivElement>(null)
+  useUnderwater()
 
   // Afterwards, carry on from whatever opened the sign
   useEffect(() => {

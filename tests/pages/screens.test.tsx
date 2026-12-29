@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { WaterTransitions } from '../../src/components/ui/Water'
+import { levels } from '../../src/data/levels'
+import { EndingPage } from '../../src/pages/EndingPage'
 import { LevelSelectPage } from '../../src/pages/LevelSelectPage'
 import { TitlePage } from '../../src/pages/TitlePage'
 
 // Phaser can't start in jsdom, and these screens only use it to pass messages along
-vi.mock('../../src/game/events', () => ({ GameEvents: { MUTE: 'mute' }, gameEventEmitter: { emit: vi.fn() } }))
+vi.mock('../../src/game/events', () => ({ GameEvents: {}, gameEventEmitter: { emit: vi.fn() } }))
 
 const open = (path = '/') => render(
   <MemoryRouter initialEntries={[path]}>
@@ -15,6 +17,7 @@ const open = (path = '/') => render(
       <Routes>
         <Route path="/" element={<TitlePage />} />
         <Route path="/levels" element={<LevelSelectPage />} />
+        <Route path="/ending" element={<EndingPage />} />
       </Routes>
     </WaterTransitions>
   </MemoryRouter>,
@@ -53,12 +56,13 @@ describe('title screen and level map', () => {
     expect(credit).toHaveFocus()
   })
 
-  it('remembers that sound is off', () => {
+  it.each(['sound', 'music'])('remembers that %s is off', channel => {
     const { unmount } = open()
-    fireEvent.click(screen.getByLabelText('Turn sound off'))
+    fireEvent.click(screen.getByLabelText(`Turn ${channel} off`))
     unmount()
     open()
-    expect(screen.getByLabelText('Turn sound on')).toBeInTheDocument()
+    expect(screen.getByLabelText(`Turn ${channel} on`)).toBeInTheDocument()
+    expect(screen.getAllByLabelText(/^Turn .* off$/)).toHaveLength(1)
   })
 
   it('fills the screen with water on the way to the map, then drains it', async () => {
@@ -74,6 +78,37 @@ describe('title screen and level map', () => {
     expect(container.querySelector('.water-draining')).toBeInTheDocument()
     await wait(700)
     expect(container.querySelector('.water')).not.toBeInTheDocument()
+  })
+
+  describe('once every level has been cleared', () => {
+    beforeEach(() => {
+      const done = { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 }
+      const progress = Object.fromEntries(levels.filter(level => !level.isBonus).map(({ id }) => [id, done]))
+      localStorage.setItem('willie-water-drop', JSON.stringify({ progress, totalJumps: 1204, totalDeaths: 1 }))
+    })
+
+    it('offers a bonus run and the ending on the title screen', () => {
+      open()
+      expect(screen.getByRole('link', { name: 'Bonus run Day 1' })).toHaveAttribute('href', '/game/16')
+      expect(screen.getByRole('link', { name: 'The ending' })).toHaveAttribute('href', '/ending')
+    })
+
+    it('sums up the week', () => {
+      open('/ending')
+      expect(screen.getByRole('heading', { name: 'The water is flowing' })).toBeInTheDocument()
+      expect(screen.getByText(/25 questions answered, 1,204 jumps and 1 bump\./)).toBeInTheDocument()
+    })
+
+    it('marks every day on the map as complete', () => {
+      open('/levels')
+      for (const day of [1, 2, 3, 4, 5]) expect(screen.getByLabelText(new RegExp(`^Day ${day},.*, complete$`))).toBeInTheDocument()
+    })
+  })
+
+  it('keeps the ending for those who have earned it', () => {
+    open('/ending')
+    expect(screen.getByRole('link', { name: 'Play' })).toBeInTheDocument()
+    expect(screen.queryByText('The ending')).not.toBeInTheDocument()
   })
 
   it('shuts the valves after the first level still to clear', () => {

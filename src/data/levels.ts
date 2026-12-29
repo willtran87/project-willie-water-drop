@@ -1,23 +1,21 @@
-import type { GameState, LevelConfig } from '../types'
+import type { GameState, LevelConfig, LevelProgress } from '../types'
 
-// Day-specific defaults
+// Day-specific settings. Each day was tuned so that it can always be cleared with some room for error.
 const DAY_DEFAULTS: Record<number, Partial<LevelConfig>> = {
   1: { speedIncrement: 0.01, spawnRateMultiplier: 0.08, backgroundColor: '#8CC1D6', canDoubleJump: false, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-2', obstaclePattern: 'random' },
   2: { speedIncrement: 0.01, spawnRateMultiplier: 0.08, backgroundColor: '#4D9CC8', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-1', obstaclePattern: 'random' },
-  3: { speedIncrement: 0.01, spawnRateMultiplier: 0.08, backgroundColor: '#7EAFB5', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-2', obstaclePattern: 'random' },
-  4: { speedIncrement: 0.008, spawnRateMultiplier: 0.015, backgroundColor: '#5D5F95', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-1', obstaclePattern: 'grouped' },
-  5: { speedIncrement: 0.005, spawnRateMultiplier: 0.02, backgroundColor: '#1E2B4F', canDoubleJump: false, jumpVelocity: -800, playerType: 'jet-willie', canvasSize: [1200, 420], waterTower: 'water-tower-2', obstaclePattern: 'random' },
+  // Faster from the start, with obstacles closer together
+  3: { startSpeed: 12, speedIncrement: 0.008, spawnRateMultiplier: 0.1, spawnRange: [600, 850], backgroundColor: '#7EAFB5', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-2', obstaclePattern: 'random' },
+  // Slower, because every pair takes two moves
+  4: { speedIncrement: 0.006, topSpeed: 22, spawnRateMultiplier: 0.045, backgroundColor: '#5D5F95', canDoubleJump: true, jumpVelocity: -1600, playerType: 'willie', canvasSize: [1000, 340], waterTower: 'water-tower-1', obstaclePattern: 'grouped' },
+  5: { speedIncrement: 0.007, spawnRateMultiplier: 0.08, backgroundColor: '#1E2B4F', canDoubleJump: false, jumpVelocity: -800, playerType: 'jet-willie', canvasSize: [1200, 420], waterTower: 'water-tower-2', obstaclePattern: 'random' },
 }
 
 const OBSTACLE_TYPES = ['obsticle-1', 'obsticle-2', 'obsticle-3', 'obsticle-4', 'obsticle-5', 'obsticle-6', 'water-meter']
 const DAY5_OBSTACLE_TYPES = ['obsticle-4']
 
-// All days use the same spawn range as the original (Phaser.Math.Between(600, 900))
-const SPAWN_RANGES: Record<number, [number, number]> = {
-  1: [600, 900], 2: [600, 900], 3: [600, 900], 4: [600, 900], 5: [600, 900],
-}
-
 const OBJECTIVES = [400, 800, 1200, 1600, 2000]
+const CHECKPOINT_EVERY = 400
 
 export const LEVEL_NAMES: Record<number, string> = {
   1: 'Drip Start', 2: 'Puddle Jump', 3: 'Stream Run',
@@ -27,21 +25,20 @@ export const LEVEL_NAMES: Record<number, string> = {
 function makeLevels(): LevelConfig[] {
   const result: LevelConfig[] = []
   for (let day = 1; day <= 5; day++) {
-    const defaults = DAY_DEFAULTS[day]
     for (let lvl = 1; lvl <= 6; lvl++) {
       const isBonus = lvl === 6
-      let objective: number | null = isBonus ? null : OBJECTIVES[lvl - 1]
-      if (day === 2 && lvl === 1) objective = 400
       result.push({
         id: day * 10 + lvl,
         day,
         levelInDay: lvl,
-        objective,
+        objective: isBonus ? null : OBJECTIVES[lvl - 1],
         startSpeed: 10,
+        // Any faster and a single jump can no longer clear everything in the way
+        topSpeed: 28,
         obstacleTypes: day === 5 ? DAY5_OBSTACLE_TYPES : OBSTACLE_TYPES,
-        spawnRange: SPAWN_RANGES[day],
+        spawnRange: [600, 900],
         isBonus,
-        ...defaults,
+        ...DAY_DEFAULTS[day],
       } as LevelConfig)
     }
   }
@@ -54,17 +51,46 @@ export function getLevelById(id: number): LevelConfig | undefined {
   return levels.find(l => l.id === id)
 }
 
-/** Where to go after clearing a level: on to the next one, then the next day, and finally the last bonus run. */
-export function getNextLevel({ id, day, levelInDay }: LevelConfig): LevelConfig | undefined {
-  return getLevelById(levelInDay === 5 && day < 5 ? (day + 1) * 10 + 1 : id + 1)
+/** How fast the level goes by at a score, in units per 60 fps frame. */
+export function getSpeed({ startSpeed, speedIncrement, topSpeed }: LevelConfig, score: number): number {
+  return Math.min(topSpeed, startSpeed + score * speedIncrement)
 }
 
-/** Where the player left off: the first level still to clear on the latest day they have played. */
-export function getContinueLevel(progress: GameState['progress']): LevelConfig {
-  const isCleared = ({ id }: LevelConfig) => Boolean(progress[id]?.completed && progress[id]?.triviaCorrect)
+/** The scores a run can carry on from after a bump. Bonus runs are a single attempt, so they have none. */
+export function getCheckpoints({ objective }: LevelConfig): number[] {
+  return objective ? OBJECTIVES.filter(score => score < objective) : []
+}
+
+/** The last checkpoint passed at a score, or 0. Reaching the target doesn't count as passing one. */
+export function getCheckpoint({ objective }: LevelConfig, score: number): number {
+  return objective ? Math.floor(Math.min(score, objective - 1) / CHECKPOINT_EVERY) * CHECKPOINT_EVERY : 0
+}
+
+export const isCleared = (progress?: LevelProgress) => Boolean(progress?.completed && progress?.triviaCorrect)
+
+type Progress = GameState['progress']
+
+/** Whether every level with a target has been cleared, on one day or on all of them. */
+export function isComplete(progress: Progress, day?: number): boolean {
+  return levels.every(level => level.isBonus || (day && level.day !== day) || isCleared(progress[level.id]))
+}
+
+/** Where to go after clearing a level: on to the next one, or the next day. After the last day, whatever is still to clear. */
+export function getNextLevel({ id, day, levelInDay }: LevelConfig, progress: Progress = {}): LevelConfig | undefined {
+  if (levelInDay !== 5) return getLevelById(id + 1)
+  return day < 5 ? getLevelById((day + 1) * 10 + 1) : getContinueLevel(progress)
+}
+
+/**
+ * Where the player left off: the first level still to clear on the latest day they have played, then any they
+ * skipped. Once everything is cleared, the bonus run with the lowest best score.
+ */
+export function getContinueLevel(progress: Progress): LevelConfig {
   const latest = levels.filter(({ id }) => progress[id]).pop() ?? levels[0]
-  const goals = levels.filter(level => !level.isBonus && level.day >= latest.day)
-  return goals.find(level => !isCleared(level)) ?? levels[levels.length - 1]
+  const waiting = levels.filter(level => !level.isBonus && !isCleared(progress[level.id]))
+  if (waiting.length > 0) return waiting.find(level => level.day >= latest.day) ?? waiting[0]
+  const best = ({ id }: LevelConfig) => progress[id]?.bestScore ?? 0
+  return levels.filter(level => level.isBonus).reduce((lowest, level) => best(level) < best(lowest) ? level : lowest)
 }
 
 export function getLevelsByDay(day: number): LevelConfig[] {

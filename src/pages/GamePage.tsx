@@ -1,5 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams } from 'react-router'
+import { useSong } from '../audio/music'
+import { DAY_SONGS } from '../audio/songs'
 import { PhaserGame } from '../components/game/PhaserGame'
 import { HudOverlay } from '../components/game/HudOverlay'
 import { TriviaModal } from '../components/game/TriviaModal'
@@ -7,18 +9,15 @@ import { GameOverOverlay } from '../components/game/GameOverOverlay'
 import { LevelClearedOverlay } from '../components/game/LevelClearedOverlay'
 import { LevelIntro } from '../components/game/LevelIntro'
 import { PauseMenu } from '../components/game/PauseMenu'
+import { ResumeCountdown } from '../components/game/ResumeCountdown'
 import { useGo } from '../components/ui/Water'
 import { useScores } from '../hooks/useScores'
 import { saveLevelAttemptSnapshot, useGameProgress } from '../hooks/useGameProgress'
 import { gameEventEmitter, GameEvents, setPendingLevel } from '../game/events'
-import { getLevelById } from '../data/levels'
+import { getLevelById, isComplete } from '../data/levels'
 import { trivia } from '../data/trivia'
 import type { LevelConfig } from '../types'
 import { NotFoundPage } from './NotFoundPage'
-
-// How long the answer stays up before the game moves on
-const RIGHT_ANSWER_MS = 1300
-const WRONG_ANSWER_MS = 2000
 
 export function GamePage() {
   const { levelId } = useParams<{ levelId: string }>()
@@ -30,16 +29,17 @@ export function GamePage() {
 
 function LevelView({ level }: { level: LevelConfig }) {
   const go = useGo()
-  const { isDead, objectiveReached, score, jumps, isRunning } = useScores()
-  const { completeLevel, recordLevelAttempt, addDeath, getProgress } = useGameProgress()
+  useSong(DAY_SONGS[level.day])
+  const { isDead, objectiveReached, score, jumps, startedFrom, isRunning } = useScores()
+  const { completeLevel, recordLevelAttempt, addDeath, getProgress, state } = useGameProgress()
 
   const [showTrivia, setShowTrivia] = useState(false)
   const [cleared, setCleared] = useState(false)
-  const [paused, setPaused] = useState(false)
+  const [pause, setPause] = useState<'none' | 'paused' | 'counting-in'>('none')
   // Kept from before the run, so a new best can be told apart
   const [best, setBest] = useState(() => getProgress(level.id)?.bestScore ?? 0)
+  const [wasComplete] = useState(() => isComplete(state.progress))
   const attemptRecordedRef = useRef(false)
-  const triviaTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latestAttemptRef = useRef({
     levelId: null as number | null,
     score: 0,
@@ -84,10 +84,6 @@ function LevelView({ level }: { level: LevelConfig }) {
 
   useEffect(() => {
     return () => {
-      if (triviaTimeoutRef.current) {
-        clearTimeout(triviaTimeoutRef.current)
-      }
-
       const { levelId, score: latestScore, jumps: latestJumps, shouldRecord } = latestAttemptRef.current
       if (levelId && shouldRecord) {
         saveLevelAttemptSnapshot(levelId, latestScore, latestJumps)
@@ -119,21 +115,14 @@ function LevelView({ level }: { level: LevelConfig }) {
     attemptRecordedRef.current = true
     latestAttemptRef.current.shouldRecord = false
     completeLevel(level.id, score, correct, jumps)
-
-    if (triviaTimeoutRef.current) {
-      clearTimeout(triviaTimeoutRef.current)
-    }
-
-    triviaTimeoutRef.current = setTimeout(() => {
-      triviaTimeoutRef.current = null
-      setShowTrivia(false)
-      if (correct) {
-        setCleared(true)
-      } else {
-        gameEventEmitter.emit(GameEvents.RESTART)
-      }
-    }, correct ? RIGHT_ANSWER_MS : WRONG_ANSWER_MS)
   }, [level, score, jumps, completeLevel])
+
+  // After a wrong answer, the last stretch leads back to the question
+  const handleTriviaContinue = useCallback((correct: boolean) => {
+    setShowTrivia(false)
+    if (correct) setCleared(true)
+    else gameEventEmitter.emit(GameEvents.RESTART)
+  }, [])
 
   const handleRestart = useCallback(() => {
     setShowTrivia(false)
@@ -142,19 +131,19 @@ function LevelView({ level }: { level: LevelConfig }) {
 
   const handlePause = useCallback(() => {
     gameEventEmitter.emit(GameEvents.PAUSE)
-    setPaused(true)
+    setPause('paused')
   }, [])
 
   const handleResume = useCallback(() => {
     gameEventEmitter.emit(GameEvents.RESUME)
-    setPaused(false)
+    setPause('none')
   }, [])
 
   const handleStartOver = useCallback(() => {
     recordCurrentAttempt()
     handleRestart()
     handleResume()
-    gameEventEmitter.emit(GameEvents.RESTART)
+    gameEventEmitter.emit(GameEvents.RESTART, true)
     // The new run counts as an attempt of its own
     attemptRecordedRef.current = false
   }, [recordCurrentAttempt, handleRestart, handleResume])
@@ -175,19 +164,29 @@ function LevelView({ level }: { level: LevelConfig }) {
   return (
     <main className="screen">
       <PhaserGame className="h-full w-full" />
-      <HudOverlay level={level} score={score} best={best} onPause={isRunning && !paused ? handlePause : undefined} />
+      <HudOverlay level={level} score={score} best={best} onPause={isRunning && pause !== 'paused' ? handlePause : undefined} />
       <LevelIntro level={level} best={best} started={isRunning} />
-      {paused && (
-        <PauseMenu onResume={handleResume} onRestart={handleStartOver} onExit={handleExitToLevels} />
+      {pause === 'counting-in' && <ResumeCountdown onDone={handleResume} />}
+      {pause === 'paused' && (
+        <PauseMenu onResume={() => setPause('counting-in')} onRestart={handleStartOver} onExit={handleExitToLevels} />
       )}
       {showTrivia && triviaQuestion && (
-        <TriviaModal question={triviaQuestion} onAnswer={handleTriviaAnswer} />
+        <TriviaModal question={triviaQuestion} onAnswer={handleTriviaAnswer} onContinue={handleTriviaContinue} />
       )}
       {cleared && (
-        <LevelClearedOverlay level={level} score={score} jumps={jumps} onNext={id => go(`/game/${id}`)} onExit={handleExitToLevels} />
+        <LevelClearedOverlay
+          level={level}
+          score={score}
+          jumps={startedFrom ? undefined : jumps}
+          progress={state.progress}
+          isLast={!wasComplete && isComplete(state.progress)}
+          onNext={id => go(`/game/${id}`)}
+          onEnding={() => go('/ending')}
+          onExit={handleExitToLevels}
+        />
       )}
       {isDead && (
-        <GameOverOverlay score={score} target={level.objective} best={best} onRestart={handleRestart} onExit={handleExitToLevels} />
+        <GameOverOverlay level={level} score={score} best={best} onRestart={handleRestart} onExit={handleExitToLevels} />
       )}
     </main>
   )

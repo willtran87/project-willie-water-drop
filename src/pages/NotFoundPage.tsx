@@ -1,7 +1,10 @@
+import { useSong } from '../audio/music'
+import { MENU_SONG } from '../audio/songs'
 import { Prop, Scene } from '../components/ui/Scene'
 import { GoLink } from '../components/ui/Water'
 
 export function NotFoundPage({ message = 'There is no page at this address.' }: { message?: string }) {
+  useSong(MENU_SONG)
   return (
     <main data-menu className="screen title-screen text-ink">
       <Scene day={2} sunLeft="78%" landmark="46%" lawn={<Prop name="tree-pine" right="-3%" above={12} />}>

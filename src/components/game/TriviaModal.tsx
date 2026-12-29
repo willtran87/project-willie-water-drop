@@ -1,81 +1,91 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { play } from '../../audio/effects'
 import type { TriviaQuestion } from '../../types'
 import { Sign } from '../ui/Sign'
+
+// The answers wait this long, so that a last jump can't pick one
+const OPENS_AFTER_MS = 900
 
 interface TriviaModalProps {
   question: TriviaQuestion
   onAnswer: (correct: boolean) => void
+  /** When the player has read the explanation. */
+  onContinue: (correct: boolean) => void
 }
 
-export function TriviaModal({ question, onAnswer }: TriviaModalProps) {
-  const [timeLeft, setTimeLeft] = useState(question.timeLimit)
+export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps) {
+  const { options, correctIndex, timeLimit, fact } = question
+  const [timeLeft, setTimeLeft] = useState(timeLimit)
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
-  const [answered, setAnswered] = useState(false)
+  const [stage, setStage] = useState<'waiting' | 'asking' | 'answered'>('waiting')
+  const continueButton = useRef<HTMLButtonElement>(null)
+  const hurry = timeLeft <= 5
+
+  useEffect(() => play('question'), [])
+  useEffect(() => { if (hurry && timeLeft > 0 && stage === 'asking') play('tick') }, [hurry, timeLeft, stage])
 
   useEffect(() => {
-    if (answered || timeLeft <= 0) return
+    const timer = setTimeout(() => setStage('asking'), OPENS_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [])
 
-    const timer = setInterval(() => {
-      setTimeLeft(prev => {
-        if (prev <= 1) {
-          clearInterval(timer)
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
-
+  useEffect(() => {
+    if (stage !== 'asking') return
+    const timer = setInterval(() => setTimeLeft(prev => Math.max(0, prev - 1)), 1000)
     return () => clearInterval(timer)
-  }, [answered, timeLeft])
+  }, [stage])
+
+  const answer = useCallback((index: number | null) => {
+    setSelectedIndex(index)
+    setStage('answered')
+    onAnswer(index === correctIndex)
+  }, [correctIndex, onAnswer])
 
   useEffect(() => {
-    if (timeLeft === 0 && !answered) {
-      setAnswered(true)
-      onAnswer(false)
-    }
-  }, [timeLeft, answered, onAnswer])
+    if (timeLeft === 0 && stage === 'asking') answer(null)
+  }, [timeLeft, stage, answer])
 
-  const handleSelect = useCallback((index: number) => {
-    if (answered) return
-    setSelectedIndex(index)
-    setAnswered(true)
-    onAnswer(index === question.correctIndex)
-  }, [answered, question.correctIndex, onAnswer])
+  const isAnswered = stage === 'answered'
+  useEffect(() => {
+    if (isAnswered) continueButton.current?.focus({ preventScroll: true })
+  }, [isAnswered])
 
+  const isCorrect = selectedIndex === correctIndex
+  // Once answered, only the right answer and the player's own matter
+  const shown = options.map((_, i) => i).filter(i => !isAnswered || i === correctIndex || i === selectedIndex)
   const getOptionStyle = (index: number) => {
-    if (!answered) return ''
-    if (index === question.correctIndex) return 'answer-right'
-    return index === selectedIndex ? 'answer-wrong' : 'opacity-55'
+    if (!isAnswered) return ''
+    return `${index === correctIndex ? 'answer-right' : 'answer-wrong'} ${shown.length === 1 ? 'sm:col-span-2' : ''}`
   }
-
-  const letters = ['A', 'B', 'C', 'D']
-  const isCorrect = selectedIndex === question.correctIndex
-  const hurry = timeLeft <= 5 && !answered
 
   return (
     <Sign
       title={question.question}
       perch="willie-professor"
       wide
-      aside={<Countdown timeLeft={timeLeft} timeLimit={question.timeLimit} hurry={hurry} />}
+      aside={!isAnswered && <Countdown timeLeft={timeLeft} timeLimit={timeLimit} hurry={hurry} />}
     >
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        {question.options.map((option, i) => (
-          <button
-            key={i}
-            onClick={() => handleSelect(i)}
-            disabled={answered}
-            className={`button answer ${getOptionStyle(i)}`}
-          >
-            <span className="opacity-60">{letters[i]}</span>
-            <span>{option}</span>
+      <div className={`mt-6 grid gap-4 transition-opacity duration-300 sm:grid-cols-2 ${stage === 'waiting' ? 'opacity-0' : ''}`}>
+        {shown.map(i => (
+          <button key={i} onClick={() => answer(i)} disabled={stage !== 'asking'} className={`button answer ${getOptionStyle(i)}`}>
+            <span className="opacity-60">{'ABCD'[i]}</span>
+            <span>{options[i]}</span>
           </button>
         ))}
       </div>
 
-      <p aria-live="polite" className="mt-5 -mb-2 min-h-7 text-lg font-semibold">
-        {answered && (isCorrect ? 'Correct!' : selectedIndex === null ? "Time's up." : 'Not quite. The right answer is marked in green.')}
-      </p>
+      <div aria-live="polite">
+        {isAnswered && (
+          <p className="mt-6 text-lg leading-snug">
+            <strong>{isCorrect ? 'Correct!' : selectedIndex === null ? "Time's up." : 'Not quite.'}</strong> {fact}
+          </p>
+        )}
+      </div>
+      {isAnswered && (
+        <button ref={continueButton} onClick={() => onContinue(isCorrect)} className="button button-primary mt-6 w-full">
+          {isCorrect ? 'Continue' : 'Have another go'}
+        </button>
+      )}
     </Sign>
   )
 }

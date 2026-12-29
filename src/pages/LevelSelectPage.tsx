@@ -3,13 +3,15 @@ import { useSearchParams } from 'react-router'
 import { DAY_INKS } from '../art/palette'
 import { PLACES } from '../art/places'
 import { mix, rgb } from '../art/raster'
+import { useSong } from '../audio/music'
+import { MENU_SONG } from '../audio/songs'
 import { FOREGROUND } from '../game/layout'
-import { BackIcon } from '../components/ui/icons'
-import { isCleared, LevelStop } from '../components/ui/LevelStop'
+import { BackIcon, CheckIcon } from '../components/ui/icons'
+import { LevelStop } from '../components/ui/LevelStop'
 import { Character, css, hasDarkSky, Prop, Scene, units } from '../components/ui/Scene'
 import { GoLink } from '../components/ui/Water'
 import { DAY_INFO, DAYS } from '../data/days'
-import { getLevelsByDay } from '../data/levels'
+import { getLevelsByDay, isCleared, isComplete } from '../data/levels'
 import { useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices } from '../hooks/useMenuKeys'
 import { useDrawAhead } from '../hooks/useSpriteImage'
@@ -105,7 +107,9 @@ function DayView({ day }: { day: number }) {
 
 /** The town above ground, and under the grass the water main with a valve for every level. */
 export function LevelSelectPage() {
+  const { state } = useGameProgress()
   const [searchParams, setSearchParams] = useSearchParams()
+  useSong(MENU_SONG)
   const requestedDay = Number(searchParams.get('day'))
   const selectedDay = DAYS.includes(requestedDay) ? requestedDay : 1
 
@@ -117,16 +121,18 @@ export function LevelSelectPage() {
         <nav aria-label="Days" className="flex gap-1.5 sm:gap-2.5">
           {DAYS.map(day => {
             const { sky } = DAY_INKS[day]
+            const done = isComplete(state.progress, day)
             return (
               <button
                 key={day}
                 onClick={() => setSearchParams(day === 1 ? {} : { day: String(day) })}
-                aria-label={`Day ${day}, ${DAY_INFO[day].title}`}
+                aria-label={`Day ${day}, ${DAY_INFO[day].title}${done ? ', complete' : ''}`}
                 aria-current={selectedDay === day ? 'page' : undefined}
                 className={`day-tile ${hasDarkSky(day) ? 'text-white' : 'text-ink'}`}
                 style={{ background: `linear-gradient(${css(sky[0])}, ${css(sky[1])} 60%, ${css(sky[2])})` }}
               >
                 <span className="hidden sm:inline">Day</span>{day}
+                {done && <span className="day-done"><CheckIcon /></span>}
               </button>
             )
           })}

@@ -28,9 +28,8 @@ export function createGameConfig(parent: string): Phaser.Types.Core.GameConfig {
         debug: false,
       },
     },
-    loader: {
-      baseURL: import.meta.env.BASE_URL,
-    },
+    // Sound comes from src/audio, for the menus as well
+    audio: { noAudio: true },
     scene: [PreloadScene, PlayScene],
     callbacks: {
       preBoot: game => { game.registry.set({ density, aspect }) },

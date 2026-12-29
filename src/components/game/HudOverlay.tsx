@@ -1,4 +1,5 @@
 import { DAY_INFO } from '../../data/days'
+import { getCheckpoint, getCheckpoints } from '../../data/levels'
 import type { LevelConfig } from '../../types'
 import { Gauge } from '../ui/Gauge'
 import { PauseIcon } from '../ui/icons'
@@ -6,6 +7,8 @@ import { hasDarkSky } from '../ui/Scene'
 
 // How far into a day's first level its new move stays on screen
 const HINT_UNTIL = 70
+// How far past a checkpoint its name stays up
+const CHECKPOINT_SHOWN_FOR = 18
 
 interface HudOverlayProps {
   level: LevelConfig
@@ -17,9 +20,11 @@ interface HudOverlayProps {
 }
 
 /** Lies over the sky while a level is played. */
-export function HudOverlay({ level: { day, levelInDay, objective, isBonus }, score, best, onPause }: HudOverlayProps) {
+export function HudOverlay({ level, score, best, onPause }: HudOverlayProps) {
+  const { day, levelInDay, objective, isBonus } = level
   const goal = objective ?? best
   const isRecord = isBonus && best > 0 && score > best
+  const checkpoint = getCheckpoint(level, score)
   const ink = hasDarkSky(day) ? 'text-white' : 'text-ink'
 
   return (
@@ -38,12 +43,15 @@ export function HudOverlay({ level: { day, levelInDay, objective, isBonus }, sco
         >
           <PauseIcon />
         </button>
-        <div className="min-w-0 max-w-xl flex-1">
+        <div className="relative min-w-0 max-w-xl flex-1">
           <div className="mb-1.5 flex justify-between gap-3 text-[0.95rem] font-semibold leading-tight sm:text-lg">
             <span className="truncate">Day {day}{isBonus ? ' bonus run' : `, level ${levelInDay}`}</span>
             <span className="shrink-0 tabular-nums">{objective ?? (isRecord ? 'New best' : best > 0 && `Best ${best}`)}</span>
           </div>
-          <Gauge level={goal ? score / goal : 0} golden={isRecord} />
+          <Gauge level={goal ? score / goal : 0} valves={getCheckpoints(level).map(valve => valve / goal)} golden={isRecord} />
+          <p aria-live="polite" className="absolute left-0 top-full mt-2.5 font-semibold sm:text-lg">
+            {checkpoint > 0 && score - checkpoint < CHECKPOINT_SHOWN_FOR && <span className="checkpoint">Checkpoint</span>}
+          </p>
         </div>
         <ScoreMeter score={score} />
       </div>

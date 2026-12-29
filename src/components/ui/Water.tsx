@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Link, useLocation, useNavigate, type LinkProps } from 'react-router'
+import { play } from '../../audio/effects'
+import { useUnderwater } from '../../audio/music'
 
 // These match the animations in index.css
 const RISE_MS = 420
@@ -11,6 +13,11 @@ export const prefersStillness = () => window.matchMedia?.('(prefers-reduced-moti
 
 /** A screenful of water, with waves along the top while it moves. */
 export function Water({ state, children }: { state: 'rising' | 'full' | 'draining'; children?: ReactNode }) {
+  useUnderwater(state !== 'draining')
+  useEffect(() => {
+    if (state === 'rising') play('fill')
+    else if (state === 'draining') play('drain')
+  }, [state])
   return <div className={`water water-${state}`}>{children}</div>
 }
 

@@ -5,20 +5,34 @@ import { gameSheet, levelSprites } from '../game/textures'
 import type { LevelConfig } from '../types'
 
 let queue: Promise<unknown> = Promise.resolve()
-const requests = new Map<string, Promise<SpriteImage | undefined>>()
 
-/** Draws sprites one at a time between frames, so a page full of them stays responsive. */
-function loadSpriteImage(name: string, density: number, whole: boolean): Promise<SpriteImage | undefined> {
+interface SpriteRequest {
+  image?: Promise<SpriteImage | undefined>
+  /** How many components are waiting for it. */
+  waiting: number
+}
+const requests = new Map<string, SpriteRequest>()
+
+/**
+ * Draws sprites one at a time between frames, so a page full of them stays responsive.
+ * Skips those that nothing is waiting for by the time their turn comes, such as after leaving the page.
+ */
+function requestSpriteImage(name: string, density: number, whole: boolean): SpriteRequest {
   const key = `${name}@${density}@${whole}`
-  let image = requests.get(key)
-  if (!image) {
-    image = queue
-      .then(() => new Promise(resolve => setTimeout(resolve, 0)))
-      .then(() => getSpriteImage(name, density, whole) ?? createSpriteImage(name, density, whole))
-    requests.set(key, image)
-    queue = image.catch(() => {})
+  let request = requests.get(key)
+  if (!request) {
+    const added: SpriteRequest = { waiting: 0 }
+    added.image = queue
+      .then(() => added.waiting > 0 && new Promise(resolve => setTimeout(resolve, 0)))
+      .then(() => {
+        requests.delete(key)
+        if (added.waiting > 0) return getSpriteImage(name, density, whole) ?? createSpriteImage(name, density, whole)
+      })
+    requests.set(key, added)
+    queue = added.image.catch(() => {})
+    request = added
   }
-  return image
+  return request
 }
 
 /** `density` is how many pixels to draw per unit of size, and `whole` asks for every frame side by side. */
@@ -29,10 +43,15 @@ export function useSpriteImage(name: string, density = 2, whole = false): Sprite
   useEffect(() => {
     if (getSpriteImage(name, density, whole)) return
     let current = true
-    loadSpriteImage(name, density, whole).then(image => {
+    const request = requestSpriteImage(name, density, whole)
+    request.waiting++
+    request.image?.then(image => {
       if (current) setLoaded({ key, image })
     })
-    return () => { current = false }
+    return () => {
+      current = false
+      request.waiting--
+    }
   }, [name, density, whole, key])
 
   return getSpriteImage(name, density, whole) ?? (loaded?.key === key ? loaded.image : undefined)

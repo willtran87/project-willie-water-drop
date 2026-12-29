@@ -5,12 +5,13 @@ import { gameEventEmitter, GameEvents, pendingLevelId, setPendingLevel } from '.
 import { levelSprites, prepareSprite } from '../textures'
 import { toReferenceFrames } from '../timing'
 import { FOREGROUND, LANDSCAPE, pictureSize, townLine } from '../layout'
-import { isMuted } from '../sound'
+import { play } from '../../audio/effects'
+import { setMusicProgress } from '../../audio/music'
 import { GROUND_HEIGHT } from '../../art/backdrop'
 import { DAY_INKS } from '../../art/palette'
 import { PLACES } from '../../art/places'
 import { daySprite } from '../../art/sprites'
-import { getLevelById } from '../../data/levels'
+import { getCheckpoint, getCheckpoints, getLevelById, getSpeed } from '../../data/levels'
 import type { LevelConfig } from '../../types'
 
 // The landscape is stacked behind everything that moves at Willie's depth or closer
@@ -29,12 +30,16 @@ const OUT_OF_VIEW = 400
 const OVERSCAN = 16
 // How long Willie takes to stop once he has reached his target
 const RUN_OUT_MS = 1100
+// A run from a checkpoint sets off fast, so give the player a moment to settle in
+const HEAD_START_MS = 900
 // Where the truck's headlamp is in its picture
 const HEADLAMP = { x: 379, y: 178 }
 // Seconds between one vehicle leaving and the next arriving
 const TRAFFIC_GAP = 2.5
 const TRAFFIC_SPEED = 190
 const PASSING_SPEED = 1600
+// Bonus runs have no target, so the music has built up in full by this score
+const BONUS_BUILD_UP = 1000
 
 interface Strip {
   pace: number
@@ -81,9 +86,6 @@ export class PlayScene extends Phaser.Scene {
   private jumpParticles!: Phaser.GameObjects.Particles.ParticleEmitter
   private trailParticles!: Phaser.GameObjects.Particles.ParticleEmitter
 
-  private hitSound!: Phaser.Sound.BaseSound
-  private reachSound!: Phaser.Sound.BaseSound
-
   constructor() {
     super('PlayScene')
   }
@@ -109,7 +111,10 @@ export class PlayScene extends Phaser.Scene {
     // Player — gravity and collideWorldBounds settle it on the path
     this.shadow = this.add.image(0, 0, 'shadow').setVisible(false)
     this.player = new Player(this, 50, height)
-    this.player.on('land', () => this.jumpParticles.emitParticleAt(this.player.x + 48, this.player.y - 2, 3))
+    this.player.on('land', () => {
+      this.jumpParticles.emitParticleAt(this.player.x + 48, this.player.y - 2, 3)
+      play('land')
+    })
 
     // Jump splash particles
     this.jumpParticles = this.add.particles(0, 0, 'droplet', {
@@ -136,11 +141,6 @@ export class PlayScene extends Phaser.Scene {
     })
     this.trailParticles.setDepth(98)
 
-    // Sounds
-    this.hitSound = this.sound.add('hit', { volume: 0.2 })
-    this.reachSound = this.sound.add('reach', { volume: 0.2 })
-    this.sound.mute = isMuted()
-
     // Input
     if (this.input.keyboard) {
       this.input.keyboard.on('keydown-SPACE', (event: KeyboardEvent) => {
@@ -156,7 +156,6 @@ export class PlayScene extends Phaser.Scene {
     gameEventEmitter.on(GameEvents.TRIVIA_ANSWERED, this.onTriviaAnswered, this)
     gameEventEmitter.on(GameEvents.PAUSE, this.onPause, this)
     gameEventEmitter.on(GameEvents.RESUME, this.onResume, this)
-    gameEventEmitter.on(GameEvents.MUTE, this.onMute, this)
     this.registry.events.on('changedata-aspect', this.fitPicture, this)
 
     // Clean up listeners on both scene shutdown AND game destroy
@@ -184,7 +183,8 @@ export class PlayScene extends Phaser.Scene {
     ]
   }
 
-  private startLevel(levelId: number) {
+  /** Starts a level from the beginning, or from the score of a checkpoint. */
+  private startLevel(levelId: number, from = 0) {
     // Guard: ignore if game was destroyed (stale listener from React StrictMode)
     if (!this.scene || !this.game?.canvas) return
 
@@ -192,11 +192,12 @@ export class PlayScene extends Phaser.Scene {
     if (!config) return
 
     this.config = config
-    this.gameSpeed = config.startSpeed
-    this.score = 0
+    this.gameSpeed = getSpeed(config, from)
+    this.score = from
     this.isGameRunning = true
     this.isDead = false
     this.runOut = null
+    setMusicProgress(from / (config.objective ?? BONUS_BUILD_UP))
 
     // Usually all drawn already, while the progress bar was showing
     levelSprites(config).forEach(name => prepareSprite(this, name))
@@ -246,7 +247,7 @@ export class PlayScene extends Phaser.Scene {
     // Set up spawner — destroy the previous one so its obstacles don't pile up on restart
     const obstacleGroup = this.data.get('obstacleGroup') as Phaser.Physics.Arcade.Group
     this.obstacleSpawner?.destroy()
-    this.obstacleSpawner = new ObstacleSpawner(this, config, obstacleGroup)
+    this.obstacleSpawner = new ObstacleSpawner(this, config, obstacleGroup, from > 0 ? HEAD_START_MS : 0)
 
     // Collision — destroy previous collider to avoid accumulation on restart
     this.collider?.destroy()
@@ -286,8 +287,8 @@ export class PlayScene extends Phaser.Scene {
       loop: true,
     })
 
-    gameEventEmitter.emit(GameEvents.GAME_STARTED, { levelId })
-    gameEventEmitter.emit(GameEvents.SCORE_CHANGED, { score: 0, target: config.objective })
+    gameEventEmitter.emit(GameEvents.GAME_STARTED, { levelId, from })
+    gameEventEmitter.emit(GameEvents.SCORE_CHANGED, { score: from, target: config.objective })
   }
 
   /**
@@ -367,11 +368,12 @@ export class PlayScene extends Phaser.Scene {
     ]
   }
 
-  private restartLevel() {
+  /** Goes back to the last checkpoint, or all the way to the start. */
+  private restartLevel(fromStart = false) {
     if (!this.config) return
     this.scoreTimer?.remove()
     this.physics.resume()
-    this.startLevel(this.config.id)
+    this.startLevel(this.config.id, fromStart ? 0 : getCheckpoint(this.config, this.score))
   }
 
   private handleJump() {
@@ -391,7 +393,7 @@ export class PlayScene extends Phaser.Scene {
     if (!this.isGameRunning || this.isDead) return
 
     this.score++
-    this.gameSpeed = this.config.startSpeed + this.score * this.config.speedIncrement
+    this.gameSpeed = getSpeed(this.config, this.score)
 
     gameEventEmitter.emit(GameEvents.SCORE_CHANGED, {
       score: this.score,
@@ -399,13 +401,13 @@ export class PlayScene extends Phaser.Scene {
       jumps: this.player.getJumpCount(),
     })
 
-    if (this.score % 100 === 0 && this.score > 0) {
-      this.reachSound.play()
-    }
+    setMusicProgress(this.score / (this.config.objective ?? BONUS_BUILD_UP))
 
     // Check objective
     if (this.config.objective && this.score >= this.config.objective) {
       this.onObjectiveReached()
+    } else if (this.score % 100 === 0) {
+      play(getCheckpoints(this.config).includes(this.score) ? 'checkpoint' : 'milestone')
     }
   }
 
@@ -417,6 +419,7 @@ export class PlayScene extends Phaser.Scene {
     if (this.collider) this.collider.active = false
     this.obstacleSpawner.stop()
     this.trailParticles.stop()
+    play('goal')
   }
 
   private finishRun() {
@@ -442,7 +445,7 @@ export class PlayScene extends Phaser.Scene {
     this.trailParticles.stop()
     // He is a drop of water, after all
     this.splash(16)
-    this.hitSound.play()
+    play('hit')
 
     if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       this.cameras.main.shake(160, 0.004)
@@ -456,6 +459,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private onTriviaAnswered(correct: boolean) {
+    play(correct ? 'right' : 'wrong')
     if (correct) {
       this.player.celebrate()
       this.time.addEvent({ delay: 170, repeat: 5, callback: () => this.splash(7) })
@@ -548,7 +552,10 @@ export class PlayScene extends Phaser.Scene {
 
     vehicle.setVisible(false)
     // Close to the camera, so its wheels are just out of the picture
-    passing?.setPosition(canvasW + 400, canvasH + FOREGROUND + 25).setVisible(true)
+    if (passing) {
+      passing.setPosition(canvasW + 400, canvasH + FOREGROUND + 25).setVisible(true)
+      play('pass')
+    }
     this.trafficTurn = (this.trafficTurn + 1) % this.traffic.length
     this.trafficWait = TRAFFIC_GAP
   }
@@ -576,12 +583,10 @@ export class PlayScene extends Phaser.Scene {
     gameEventEmitter.off(GameEvents.TRIVIA_ANSWERED, this.onTriviaAnswered, this)
     gameEventEmitter.off(GameEvents.PAUSE, this.onPause, this)
     gameEventEmitter.off(GameEvents.RESUME, this.onResume, this)
-    gameEventEmitter.off(GameEvents.MUTE, this.onMute, this)
     this.registry.events.off('changedata-aspect', this.fitPicture, this)
     this.scoreTimer?.remove()
   }
 
   private onPause() { this.scene.pause() }
   private onResume() { this.scene.resume() }
-  private onMute(muted: boolean) { this.sound.mute = muted }
 }

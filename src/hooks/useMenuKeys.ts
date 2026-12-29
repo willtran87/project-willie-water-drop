@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { play } from '../audio/effects'
 
 const STEPS: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
 const CHOICES = 'a[href], button:not(:disabled)'
@@ -32,6 +33,7 @@ export function useMenuKeys() {
       if (next !== undefined && choices.length > 0) {
         event.preventDefault()
         choices[(next + choices.length) % choices.length].focus()
+        play('move')
       } else if (event.key === ' ' && current >= 0 && focused?.tagName === 'A') {
         event.preventDefault()
         focused.click()
