@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import { HYDRANTS, METER_FRAMES, renderRootBall, renderWaterMeter, ROOT_FRAMES } from '../../src/art/obstacles'
+import { atDensity, type Raster } from '../../src/art/raster'
+import { DRIVE_FRAMES, renderJetWillie } from '../../src/art/vehicles'
+
+/** Which sides of its frame a picture is solid along, where something may have been cut off. */
+function cutOff({ data, width, height }: Raster): string[] {
+  const solid = (x: number, y: number) => data[(y * width + x) * 4 + 3] > 200
+  const across = Array.from({ length: width }, (_, x) => x)
+  const down = Array.from({ length: height }, (_, y) => y)
+  return [
+    across.some(x => solid(x, 0)) && 'top',
+    down.some(y => solid(0, y)) && 'left',
+    down.some(y => solid(width - 1, y)) && 'right',
+    across.some(x => solid(x, height - 1)) && 'bottom',
+  ].filter(side => side !== false)
+}
+
+const frames = (count: number, render: (frame: number) => Raster) => Array.from({ length: count }, (_, frame) => () => render(frame))
+
+describe('what Willie dodges and drives', () => {
+  // The game works out where things can be hit from these sizes
+  it.each([
+    ['obsticle-1', 34, 70], ['obsticle-2', 68, 70], ['obsticle-3', 102, 70],
+    ['obsticle-4', 50, 96], ['obsticle-5', 100, 96], ['obsticle-6', 150, 98],
+  ])('keeps %s at %i by %i, standing on the bottom edge', (name, width, height) => {
+    const picture = HYDRANTS[name]()
+    expect([picture.width, picture.height]).toEqual([width, height])
+    expect(cutOff(atDensity(2, HYDRANTS[name]))).toEqual(['bottom'])
+  })
+
+  it.each([
+    ['water meter', 90, 90, frames(METER_FRAMES, renderWaterMeter)],
+    ['root ball', 84, 84, frames(ROOT_FRAMES, renderRootBall)],
+    ['truck', 400, 250, frames(DRIVE_FRAMES, frame => renderJetWillie('drive', frame))],
+  ])('keeps the %s at %i by %i, with room for its outline', (_, width, height, pictures) => {
+    for (const draw of pictures) {
+      const picture = draw()
+      expect([picture.width, picture.height]).toEqual([width, height])
+      expect(cutOff(picture)).toEqual([])
+    }
+  })
+})

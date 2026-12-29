@@ -197,7 +197,7 @@ After the first visit the game opens without a connection. A new version is used
 
 ### Starting Again
 
-Progress is kept in the browser. On a shared computer, **How to play** has a **Start again from Day 1** link that erases it, after asking.
+Progress is kept in the browser. On a shared computer, **How to play** has an **Erase my progress** link that does so, after asking.
 
 ### Day 5 Lane Mechanic
 

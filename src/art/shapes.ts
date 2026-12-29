@@ -168,23 +168,6 @@ export function grow(s: Shape, by: number): Shape {
   return { d: (x, y) => s.d(x, y) - by, box: [s.box[0] - by, s.box[1] - by, s.box[2] + by, s.box[3] + by] }
 }
 
-export function rotate(s: Shape, angle: number, cx: number, cy: number): Shape {
-  const cos = Math.cos(angle)
-  const sin = Math.sin(angle)
-  const corners = [[0, 1], [2, 1], [0, 3], [2, 3]].map(([i, j]) => {
-    const x = s.box[i] - cx
-    const y = s.box[j] - cy
-    return [cx + x * cos - y * sin, cy + x * sin + y * cos]
-  })
-  return {
-    d: (x, y) => s.d(cx + (x - cx) * cos + (y - cy) * sin, cy - (x - cx) * sin + (y - cy) * cos),
-    box: [
-      Math.min(...corners.map(c => c[0])), Math.min(...corners.map(c => c[1])),
-      Math.max(...corners.map(c => c[0])), Math.max(...corners.map(c => c[1])),
-    ],
-  }
-}
-
 /** Any shape given by its own distance function, e.g. a wavy edge. */
 export function custom(box: Box, d: (x: number, y: number) => number): Shape {
   return { d: (x, y) => Math.max(d(x, y), box[0] - x, x - box[2], box[1] - y, y - box[3]), box }

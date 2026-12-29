@@ -6,53 +6,24 @@ import { useSong } from '../audio/music'
 import { MENU_SONG } from '../audio/songs'
 import { DayNav } from '../components/ui/DayTiles'
 import { BackIcon } from '../components/ui/icons'
+import { LevelStop } from '../components/ui/LevelStop'
 import { css, Prop, Scene } from '../components/ui/Scene'
 import { GoLink } from '../components/ui/Water'
 import { DAYS } from '../data/days'
-import { getLevelsByDay, LEVEL_NAMES } from '../data/levels'
+import { getLevelsByDay, isCleared } from '../data/levels'
 import { getQuestions, QUESTION_COUNT } from '../data/trivia'
 import { useGameProgress } from '../hooks/useGameProgress'
-import type { LevelConfig } from '../types'
 
-interface LevelFactsProps {
-  level: LevelConfig
-  known: readonly string[]
-  unlocked: boolean
-}
-
-function LevelFacts({ level, known, unlocked }: LevelFactsProps) {
-  const questions = getQuestions(level.id)
-  const found = questions.filter(({ id }) => known.includes(id))
-  return (
-    <section>
-      <h2 className="text-xl font-semibold">{LEVEL_NAMES[level.levelInDay]}</h2>
-      {found.map(({ id, question, options, correctIndex, fact }) => (
-        <div key={id} className="fact">
-          <p className="text-white/85">{question}</p>
-          <p className="my-1 font-display text-xl font-semibold leading-tight">{options[correctIndex]}</p>
-          <p>{fact}</p>
-        </div>
-      ))}
-      {found.length < questions.length && (
-        <p className="mt-3 text-white/85">
-          {unlocked
-            ? <GoLink to={`/game/${level.id}`} className="fact-link">{found.length > 0 ? 'Play again for another' : 'Play to find one'}</GoLink>
-            : `Clear level ${level.levelInDay - 1} first`}
-        </p>
-      )}
-    </section>
-  )
-}
-
-/** Everything the player has learned, day by day. Laid out like the level map, with the facts under the grass. */
+/** Everything the player has learned, day by day, along the same water main as the level map. */
 export function FactsPage() {
-  const { state: { facts }, isLevelUnlocked } = useGameProgress()
+  const { state: { facts }, isLevelUnlocked, getProgress } = useGameProgress()
   const [searchParams, setSearchParams] = useSearchParams()
   useSong(MENU_SONG)
   // Unless asked for a day, open at the latest fact
   const [requested, latest] = [Number(searchParams.get('day')), Number(facts.at(-1)?.[0])]
   const day = [requested, latest].find(day => DAYS.includes(day)) ?? 1
   const levels = getLevelsByDay(day).filter(level => !level.isBonus)
+  const cleared = levels.map(level => isCleared(getProgress(level.id)))
   const { verge } = DAY_INKS[day]
 
   return (
@@ -76,9 +47,34 @@ export function FactsPage() {
         <p className="facts-count">
           <strong>{facts.length} of {QUESTION_COUNT} found.</strong>{facts.length < QUESTION_COUNT && ' Every level has three, so play it again for another.'}
         </p>
-        <div className="facts">
-          {levels.map(level => <LevelFacts key={level.id} level={level} known={facts} unlocked={isLevelUnlocked(level.id)} />)}
-        </div>
+        <ol className="facts">
+          {levels.map((level, i) => {
+            const questions = getQuestions(level.id)
+            const found = questions.filter(({ id }) => facts.includes(id))
+            const unlocked = isLevelUnlocked(level.id)
+            return (
+              <LevelStop
+                key={level.id}
+                level={level}
+                progress={getProgress(level.id)}
+                unlocked={unlocked}
+                supplied={i === 0 || cleared[i - 1]}
+                current={unlocked && !cleared[i]}
+                note={`${found.length} of ${questions.length} found`}
+              >
+                <div className="facts-of-level">
+                  {found.map(({ id, question, options, correctIndex, fact }) => (
+                    <div key={id} className="fact">
+                      <p className="text-white/85">{question}</p>
+                      <p className="my-1 font-display text-xl font-semibold leading-tight">{options[correctIndex]}</p>
+                      <p>{fact}</p>
+                    </div>
+                  ))}
+                </div>
+              </LevelStop>
+            )
+          })}
+        </ol>
       </section>
       <div className="corner absolute inset-x-0 top-0 flex items-center justify-between gap-3">
         <GoLink to="/" data-back aria-label="Title screen" className="icon-button"><BackIcon /></GoLink>

@@ -17,29 +17,23 @@ import { Sprite } from '../components/ui/Sprite'
 import { GoLink } from '../components/ui/Water'
 import type { LevelConfig } from '../types'
 
-// Hydrants come by this often, in units. The hops in index.css take the same time and clear each one.
+// Hydrants come by this often, in units. The hops and lane changes in index.css take the same time and miss each one.
 const HYDRANT_SPAN = 1200
 
-/** Willie out for a run, hopping over hydrants, in the place and weather the player has reached. */
-function RunningScene({ level: { day, weather } }: { level: LevelConfig }) {
+/** Willie out for a run, or a drive on Day 5, dodging hydrants in the place and weather the player has reached. */
+function RunningScene({ level: { day, weather, playerType } }: { level: LevelConfig }) {
   const [first, second] = PLACES[day].trees
   return (
     <Scene
       day={day}
       weather={weather}
+      clouds
       moving
       // Just clear of the menu, whatever the size of the window
       sunLeft={`calc(50% + 13.5rem + ${units(36)})`}
       landmark={units(420)}
       distant={
-        <>
-          <Strip span={1500} pace={0.03}>
-            <Prop name="cloud-b" left={units(130)} above={300} />
-            <Prop name="cloud-a" left={units(700)} above={250} />
-            <Prop name="cloud-c" left={units(1180)} above={330} />
-          </Strip>
-          <Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="var(--tower)" above={-90} />
-        </>
+        <Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="var(--tower)" above={-90} />
       }
       lawn={
         <Strip span={2100} pace={0.45}>
@@ -51,17 +45,25 @@ function RunningScene({ level: { day, weather } }: { level: LevelConfig }) {
         </Strip>
       }
     >
+      {playerType === 'jet-willie' ? (
+        <div className="lane absolute" style={{ left: units(30), bottom: units(FOREGROUND) }}>
+          <div className="ground-shadow absolute inset-x-0 bottom-0" />
+          <div className="running relative"><Character name="jet-willie" scale={0.6} /></div>
+        </div>
+      ) : (
+        <div className="absolute" style={{ left: units(86), bottom: units(FOREGROUND) }}>
+          <div className="ground-shadow hop-shadow absolute bottom-0" style={{ insetInline: units(26) }} />
+          <div className="hop relative">
+            <Character name="willie" scale={1.5} className="hop-run running" />
+            <Character name="willie-jump" scale={1.5} className="hop-up absolute inset-0" />
+            <Character name="willie-fall" scale={1.5} className="hop-down absolute inset-0" />
+            <Character name="willie-land" scale={1.5} className="hop-land absolute inset-0" />
+          </div>
+        </div>
+      )}
       <Strip span={HYDRANT_SPAN}>
         <Prop name="obsticle-1" left={units(735)} scale={1.15} shadow />
       </Strip>
-      <div className="absolute" style={{ left: units(110), bottom: units(FOREGROUND) }}>
-        <div className="ground-shadow hop-shadow absolute inset-x-0 bottom-0" />
-        <div className="hop relative">
-          <Character name="willie" scale={1.5} className="hop-run running" />
-          <Character name="willie-jump" scale={1.5} className="hop-up absolute inset-0" />
-          <Character name="willie-fall" scale={1.5} className="hop-down absolute inset-0" />
-        </div>
-      </div>
     </Scene>
   )
 }
@@ -118,7 +120,7 @@ function HowToPlay({ onClose, onStartFresh }: { onClose: () => void; onStartFres
       <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full">Got it</button>
       {onStartFresh && (
         <p className="mt-5 text-center">
-          <button onClick={onStartFresh} className="text-button">Start again from Day 1</button>
+          <button onClick={onStartFresh} className="text-button">Erase my progress</button>
         </p>
       )}
     </Sign>
@@ -127,11 +129,11 @@ function HowToPlay({ onClose, onStartFresh }: { onClose: () => void; onStartFres
 
 function StartFresh({ onClose, onErase }: { onClose: () => void; onErase: () => void }) {
   return (
-    <Sign title="Start again?">
-      <p className="mt-3 text-lg leading-snug">This erases every level cleared, best score and water fact on this device. It can't be undone.</p>
+    <Sign title="Erase your progress?">
+      <p className="mt-3 text-lg leading-snug">Every level cleared, best score and water fact on this device will be gone. This can't be undone.</p>
       <div className="mt-7 flex flex-wrap gap-4">
-        <button data-first data-back onClick={onClose} className="button button-primary flex-1">Keep them</button>
-        <button onClick={onErase} className="button flex-1">Erase</button>
+        <button data-first data-back onClick={onClose} className="button button-primary flex-1">Keep it</button>
+        <button onClick={onErase} className="button flex-1">Erase it</button>
       </div>
     </Sign>
   )
@@ -167,7 +169,7 @@ function About({ onClose }: { onClose: () => void }) {
         <a href="https://www.awwa.org/communications-and-outreach/drinking-water-week/" target="_blank" rel="noopener noreferrer">Learn more at AWWA.org</a>
         <a href="https://www.bloomingtonmn.gov/eng/public-works-department" target="_blank" rel="noopener noreferrer">Visit Bloomington Public Works</a>
       </p>
-      <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full">Close</button>
+      <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full">Got it</button>
     </Sign>
   )
 }

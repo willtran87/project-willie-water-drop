@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { play } from '../../audio/effects'
 import { DAY_INFO } from '../../data/days'
-import { getCheckpoint, getCheckpoints } from '../../data/levels'
+import { getCheckpoint, getCheckpoints, LEVEL_NAMES } from '../../data/levels'
 import { howToJump } from '../../hooks/useMenuKeys'
 import type { LevelConfig } from '../../types'
 import { Gauge } from '../ui/Gauge'
@@ -49,8 +49,8 @@ export function HudOverlay({ level, score, best, onPause }: HudOverlayProps) {
         </button>
         <div className="relative min-w-0 max-w-xl flex-1">
           <div className="mb-1.5 flex justify-between gap-3 text-[0.95rem] font-semibold leading-tight sm:text-lg">
-            <span className="truncate">Day {day}{isBonus ? ' bonus run' : `, level ${levelInDay}`}</span>
-            <span className="shrink-0 tabular-nums">{objective ?? (isRecord ? 'New best' : best > 0 && `Best ${best}`)}</span>
+            <span className="truncate"><span className="hud-extra">Day {day}, </span>{LEVEL_NAMES[levelInDay]}</span>
+            <span className="shrink-0 tabular-nums">{objective ?? (isRecord ? 'New best' : best > 0 && <><span className="hud-extra">Best </span>{best}</>)}</span>
           </div>
           {/* A first bonus run has nothing to measure up to */}
           {goal > 0 && <Gauge level={score / goal} valves={getCheckpoints(level).map(valve => valve / goal)} golden={isRecord} />}

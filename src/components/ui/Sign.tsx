@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { useUnderwater } from '../../audio/music'
-import { Sprite } from './Sprite'
+import { WILLIE_BODY } from '../../art/willie'
+import { Character } from './Scene'
 
 interface SignProps {
   title: string
@@ -46,7 +47,14 @@ export function Sign({ title, perch, picture, delayMs = 0, aside, wide = false, 
         className={`sign relative m-auto w-full ${wide ? 'max-w-2xl' : 'max-w-md'} ${perch ? 'sm:mt-auto sm:[@media(height>=640px)]:translate-y-10' : ''}`}
         style={{ animationDelay: `${delayMs}ms` }}
       >
-        {perch && <Sprite name={perch} scale={1.15} className="absolute bottom-full left-10 -mb-1 hidden sm:[@media(height>=640px)]:block" />}
+        {perch && (
+          <div
+            className="running absolute bottom-full left-10 hidden [--u:0.0625rem] sm:[@media(height>=640px)]:block"
+            style={{ margin: `0 0 calc(var(--u) * ${-WILLIE_BODY.below * 1.15 - 2}) calc(var(--u) * ${-WILLIE_BODY.left * 1.15})` }}
+          >
+            <Character name={perch} scale={1.15} />
+          </div>
+        )}
         {picture}
         <div className="p-6 sm:p-9 [@media(height<520px)]:p-6">
           <div className="flex items-start justify-between gap-5">

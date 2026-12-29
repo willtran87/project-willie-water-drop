@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useSearchParams } from 'react-router'
-import { hasDarkSky } from '../art/weather'
+import { hasDarkSky, inLight, WEATHER } from '../art/weather'
 import { DAY_INKS } from '../art/palette'
 import { PLACES } from '../art/places'
 import { mix, rgb } from '../art/raster'
@@ -10,7 +10,7 @@ import { FOREGROUND } from '../game/layout'
 import { DayNav } from '../components/ui/DayTiles'
 import { BackIcon } from '../components/ui/icons'
 import { LevelStop } from '../components/ui/LevelStop'
-import { Character, css, Prop, Scene, units } from '../components/ui/Scene'
+import { Character, css, hex, Prop, Scene, units } from '../components/ui/Scene'
 import { GoLink } from '../components/ui/Water'
 import { DAY_INFO, DAYS } from '../data/days'
 import { getLevelsByDay, isCleared, isComplete } from '../data/levels'
@@ -25,7 +25,7 @@ const COLUMNS = { narrow: 3, wide: 6 }
 function Walker({ day, stop }: { day: number; stop: number }) {
   const [from, setFrom] = useState(stop)
   const running = from !== stop
-  const place = { '--wide': stop % COLUMNS.wide, '--narrow': stop % COLUMNS.narrow, '--half': day === 5 ? 106 : 55 } as CSSProperties
+  const place = { '--wide': stop % COLUMNS.wide, '--narrow': stop % COLUMNS.narrow, '--half': day === 5 ? 106 : 75 } as CSSProperties
   useEffect(() => {
     const timer = setTimeout(() => setFrom(stop), 450)
     return () => clearTimeout(timer)
@@ -33,11 +33,11 @@ function Walker({ day, stop }: { day: number; stop: number }) {
 
   return (
     <div className="walker" style={{ ...place, bottom: units(FOREGROUND) }}>
-      <div className="ground-shadow absolute inset-x-0 bottom-0" />
+      <div className="ground-shadow absolute bottom-0" style={{ insetInline: day === 5 ? 0 : units(20) }} />
       <div className={`relative ${running ? 'running' : ''} ${stop < from ? '-scale-x-100' : ''}`}>
         {day === 5
           ? <Character name="jet-willie" scale={0.5} />
-          : running ? <Character name="willie" scale={1.25} /> : <Character name="willie-idle" scale={1.25} />}
+          : running ? <Character name="willie" scale={1.25} /> : <Character name="willie-idle" scale={1.25} className="running" />}
       </div>
     </div>
   )
@@ -49,6 +49,7 @@ function DayScene({ day, stop, weather }: { day: number; stop: number; weather: 
     <Scene
       day={day}
       weather={weather}
+      clouds
       sunLeft="var(--sun)"
       landmark="var(--landmark)"
       distant={<Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="var(--tower)" above={-90} />}
@@ -83,6 +84,7 @@ function DayView({ day }: { day: number }) {
   const { verge } = DAY_INKS[day]
   // The town has the weather of whichever level Willie is standing at
   const { weather } = levels[stop]
+  const grass = verge[0].reduce((color, value) => color * 256 + value, 0)
   return (
     <>
       <section className="map-town">
@@ -92,7 +94,7 @@ function DayView({ day }: { day: number }) {
           <p className="mt-3 hidden max-w-md text-lg font-medium leading-snug text-pretty sm:[@media(height>=520px)]:block">{DAY_INFO[day].flavor}</p>
         </div>
       </section>
-      <section className="map-ground" style={{ background: css(mix(verge[0], rgb('#142030'), 0.35)), borderColor: css(verge[0]) }}>
+      <section className="map-ground" style={{ background: css(mix(verge[0], rgb('#142030'), 0.35)), borderColor: hex(inLight(grass, WEATHER[weather].land)) }}>
         <ol ref={stops}>
           {levels.map((level, i) => (
             <LevelStop

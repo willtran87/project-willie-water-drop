@@ -192,7 +192,7 @@ describe('GamePage', () => {
     expect(screen.getByRole('dialog', { name: 'Level cleared' })).toHaveTextContent('You reached 400 in 6 jumps.')
 
     fireEvent.click(screen.getByText('Next level'))
-    expect(screen.getByText('Day 5, level 2')).toBeInTheDocument()
+    expect(document.querySelector('.hud')).toHaveTextContent('Day 5, Puddle Jump')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     answer()
@@ -205,8 +205,7 @@ describe('GamePage', () => {
     mocks.getProgress.mockReturnValue({ completed: false, bestScore: 512, triviaCorrect: false, attempts: 3 })
     mocks.scoreState = { ...mocks.scoreState, target: null as never, score: 130 }
     const { rerender, unmount } = renderGame(36)
-    expect(screen.getByText('Day 3 bonus run')).toBeInTheDocument()
-    expect(screen.getByText('Best 512')).toBeInTheDocument()
+    expect(document.querySelector('.hud')).toHaveTextContent('Day 3, Free FlowBest 512')
     rerender(<></>)
     unmount()
 
@@ -229,7 +228,7 @@ describe('GamePage', () => {
   it('explains when a level does not exist', () => {
     renderGame(99)
     expect(screen.getByRole('heading', { name: 'There is no level with that number.' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'See all levels' })).toHaveAttribute('href', '/levels')
+    expect(screen.getByRole('link', { name: 'Level map' })).toHaveAttribute('href', '/levels')
   })
 
   it('goes back to the last checkpoint after a wrong answer, once the player has read why', () => {

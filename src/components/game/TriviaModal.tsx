@@ -110,7 +110,7 @@ export function TriviaModal({ question, isRepeat = false, onAnswer, onContinue }
       </div>
       {isAnswered && (
         <button ref={continueButton} onClick={() => onContinue(isCorrect)} className="button button-primary mt-6 w-full">
-          {isCorrect ? 'Continue' : 'Have another go'}
+          {isCorrect ? 'Continue' : 'Try again'}
         </button>
       )}
     </Sign>

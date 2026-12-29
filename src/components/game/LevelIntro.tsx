@@ -4,6 +4,7 @@ import { gameEventEmitter, GameEvents } from '../../game/events'
 import { LEVEL_NAMES } from '../../data/levels'
 import type { LevelConfig } from '../../types'
 import { Gauge } from '../ui/Gauge'
+import { Valve } from '../ui/LevelStop'
 import { DRAIN_MS, Water } from '../ui/Water'
 
 // Long enough to read, and over well before the first obstacle arrives
@@ -47,7 +48,8 @@ export function LevelIntro({ level, best, started }: LevelIntroProps) {
     <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
       <Water state={state}>
         <div className="flex h-full flex-col items-center justify-center px-6 text-center text-white">
-          <h1 className="text-5xl font-semibold sm:text-7xl">{opensDay ? DAY_INFO[day].title : name}</h1>
+          <div className="intro-valve"><Valve level={level} look="valve-next" /></div>
+          <h1 className="headline">{opensDay ? DAY_INFO[day].title : name}</h1>
           <p className="mt-3 text-xl">{goal}</p>
           <div className="mt-9 w-64"><Gauge level={started ? 1 : progress} /></div>
         </div>

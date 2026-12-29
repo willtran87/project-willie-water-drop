@@ -36,7 +36,7 @@ export function EndingPage() {
         </div>
       </Scene>
       <div className="ending-words">
-        <h1>The water is flowing</h1>
+        <h1 className="headline">The water is flowing</h1>
         <p>
           You got Willie through all five days of Water Week,
           with {count(facts.length, 'question')} answered, {count(totalJumps, 'jump')} and {count(totalDeaths, 'bump')}.
