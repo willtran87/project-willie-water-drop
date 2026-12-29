@@ -1,7 +1,8 @@
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
+import { HOLD_MS } from '../../src/components/ui/HoldButton'
 import { GoLink, WaterTransitions } from '../../src/components/ui/Water'
 import { levels } from '../../src/data/levels'
 import { EndingPage } from '../../src/pages/EndingPage'
@@ -143,35 +144,62 @@ describe('title screen and maps', () => {
     expect(screen.queryByText('Evaporation')).not.toBeInTheDocument()
   })
 
-  it('erases progress, but only after asking', () => {
-    open()
-    fireEvent.click(screen.getByRole('button', { name: 'How to play' }))
-    expect(screen.queryByText('Erase my progress')).not.toBeInTheDocument()
-    cleanup()
-
-    const saved = JSON.stringify({ progress: { 11: { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 } }, totalJumps: 9, totalDeaths: 1 })
-    localStorage.setItem('willie-water-drop', saved)
-    open()
-    const ask = () => {
-      fireEvent.click(screen.getByRole('button', { name: 'How to play' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Erase my progress' }))
+  describe('settings', () => {
+    const saved = { progress: { 11: { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 } }, totalJumps: 9, totalDeaths: 1 }
+    const openSettings = () => {
+      open()
+      fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     }
-    ask()
-    expect(screen.getByText(/best score and water fact on this device/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Keep it' }))
-    expect(localStorage.getItem('willie-water-drop')).toBe(saved)
+    const resetButton = () => screen.getByRole('button', { name: 'Hold to reset progress' })
+    const stored = () => JSON.parse(localStorage.getItem('willie-water-drop')!)
 
-    ask()
-    fireEvent.click(screen.getByRole('button', { name: 'Erase it' }))
-    expect(JSON.parse(localStorage.getItem('willie-water-drop')!).progress).toEqual({})
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    cleanup()
+    it('switches sound and music', () => {
+      openSettings()
+      const sign = within(screen.getByRole('dialog', { name: 'Settings' }))
+      fireEvent.click(sign.getByRole('button', { name: 'Turn music off' }))
+      // The button in the corner knows about it
+      expect(screen.getAllByLabelText('Turn music on')).toHaveLength(2)
+      fireEvent.click(sign.getByRole('button', { name: 'Done' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
 
-    // Nobody has to give up a duck without being told
-    localStorage.setItem('willie-water-drop', JSON.stringify({ ...JSON.parse(saved), ducks: [11] }))
-    open()
-    ask()
-    expect(screen.getByText(/best score, water fact and rubber duck on this device/)).toBeInTheDocument()
+    it('has nothing to reset for a new player', () => {
+      openSettings()
+      expect(resetButton()).toBeDisabled()
+      expect(resetButton()).toHaveAccessibleDescription('There is no progress to reset yet.')
+    })
+
+    it('says what a reset erases', () => {
+      localStorage.setItem('willie-water-drop', JSON.stringify(saved))
+      openSettings()
+      expect(resetButton()).toHaveAccessibleDescription(/best score and water fact on this device\. This can't be undone\.$/)
+      cleanup()
+
+      // Nobody has to give up a duck without being told
+      localStorage.setItem('willie-water-drop', JSON.stringify({ ...saved, ducks: [11] }))
+      openSettings()
+      expect(resetButton()).toHaveAccessibleDescription(/best score, water fact and rubber duck on this device/)
+    })
+
+    it('resets progress, but only once the button has been held down', async () => {
+      localStorage.setItem('willie-water-drop', JSON.stringify(saved))
+      openSettings()
+      fireEvent.click(resetButton())
+      fireEvent.pointerDown(resetButton(), { button: 0 })
+      await wait(HOLD_MS - 100)
+      fireEvent.pointerUp(resetButton())
+      await wait(HOLD_MS)
+      expect(stored()).toEqual(saved)
+
+      fireEvent.pointerDown(resetButton(), { button: 0 })
+      await wait(HOLD_MS + 50)
+      expect(stored()).toEqual({ progress: {}, totalJumps: 0, totalDeaths: 0, facts: [], ducks: [] })
+      expect(screen.getByText('Your progress has been reset.')).toBeInTheDocument()
+      expect(resetButton()).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Done' })).toHaveFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+      expect(screen.queryByText('Water facts')).not.toBeInTheDocument()
+    })
   })
 
   it('names each screen for the tab, and starts a screen reader at its heading where nothing is highlighted', () => {
