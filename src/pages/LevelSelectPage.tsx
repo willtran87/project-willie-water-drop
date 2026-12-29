@@ -101,7 +101,7 @@ function TownMap() {
 
 /** One stop's part of town, with a valve for every level. */
 function DayMap({ day }: { day: number }) {
-  const { isLevelUnlocked, getProgress } = useGameProgress()
+  const { state: { ducks }, isLevelUnlocked, getProgress } = useGameProgress()
   const levels = getLevelsByDay(day)
   const cleared = levels.map(level => isCleared(getProgress(level.id)))
   const next = cleared.findIndex((done, i) => !done && isLevelUnlocked(levels[i].id))
@@ -131,6 +131,7 @@ function DayMap({ day }: { day: number }) {
               progress={getProgress(level.id)}
               unlocked={isLevelUnlocked(level.id)}
               current={i === current}
+              hasDuck={ducks.includes(level.id)}
               onSelect={() => setStop(i)}
             />
           ))}

@@ -1,9 +1,21 @@
 import Phaser from 'phaser'
+import { LIDS } from '../../art/obstacles'
+import { play } from '../../audio/effects'
 import { FAR_LANE_TINT } from '../layout'
 import { ROAD_LIFT, ROAD_SHADOW_TINT } from './Player'
 
+// How long the lid of a startled hydrant is in the air, how high it goes, and how long its neighbour takes to notice
+const LID_MS = 520
+const LID_HEIGHT = 46
+const NOTICE_MS = 55
+
 export class Obstacle extends Phaser.Physics.Arcade.Sprite {
+  /** What it is, whatever it looks like at the moment. */
+  kind = ''
   private animKey: string | null = null
+  private lids: Phaser.GameObjects.Image[] = []
+  /** Milliseconds since it had a fright, if it is still getting over it. */
+  private fright: number | null = null
   private shadow: Phaser.GameObjects.Image
   private floor = 0
 
@@ -27,6 +39,7 @@ export class Obstacle extends Phaser.Physics.Arcade.Sprite {
 
   /** `floor` is the height of the path, where the shadow falls. */
   spawn(x: number, y: number, texture: string, animKey?: string, floor = y) {
+    this.kind = texture
     this.setTexture(texture)
     this.setPosition(x, y)
     this.setActive(true)
@@ -67,6 +80,53 @@ export class Obstacle extends Phaser.Physics.Arcade.Sprite {
     body.setOffset(body.offset.x, body.offset.y + ROAD_LIFT)
   }
 
+  /** Whether a hydrant can see Willie coming over, which each of them only does once. */
+  canStartle(): boolean {
+    return this.fright === null && !this.getData('hasStartled') && this.kind in LIDS && this.scene.anims.exists(`startled-${this.kind}`)
+  }
+
+  /** Hydrants only look brave. As Willie goes over, they gulp and their lids pop off. */
+  startle() {
+    this.fright = 0
+    this.setData('hasStartled', true)
+    this.play(`startled-${this.kind}`)
+    this.lids = LIDS[this.kind].map(({ size }) => this.scene.add.image(0, 0, 'hydrant-lid').setOrigin(0.5, 1).setScale(size).setDepth(this.depth + 0.5))
+    this.placeLids()
+    play('gulp')
+  }
+
+  /** Puts the lids back on. */
+  settle() {
+    if (this.fright === null) return
+    this.fright = null
+    this.lids.forEach(lid => lid.destroy())
+    this.lids = []
+    this.setTexture(this.kind)
+    if (this.animKey) this.play(this.animKey)
+  }
+
+  preUpdate(time: number, delta: number) {
+    super.preUpdate(time, delta)
+    if (this.fright === null) return
+    this.fright += delta
+    if (this.fright > LID_MS + (this.lids.length - 1) * NOTICE_MS) {
+      this.settle()
+      play('clink')
+    } else {
+      this.placeLids()
+    }
+  }
+
+  private placeLids() {
+    LIDS[this.kind].forEach(({ x, above, size }, i) => {
+      const t = Phaser.Math.Clamp(((this.fright ?? 0) - i * NOTICE_MS) / LID_MS, 0, 1)
+      this.lids[i]
+        .setPosition(this.x + x, this.y - above - 4 * LID_HEIGHT * size * t * (1 - t))
+        .setRotation((i % 2 ? -0.5 : 0.5) * Math.sin(t * Math.PI * 2) * (1 - t))
+        .setAlpha(this.alpha)
+    })
+  }
+
   moveLeft(speed: number) {
     this.x -= speed
     // Things in the air cast a smaller, fainter shadow
@@ -83,6 +143,8 @@ export class Obstacle extends Phaser.Physics.Arcade.Sprite {
   isOffScreen(): boolean { return this.x < -this.width }
 
   recycle() {
+    this.settle()
+    this.setData('hasStartled', false)
     this.setActive(false)
     this.setVisible(false)
     this.clearTint()
@@ -93,6 +155,7 @@ export class Obstacle extends Phaser.Physics.Arcade.Sprite {
   }
 
   destroy(fromScene?: boolean) {
+    this.lids.forEach(lid => lid.destroy(fromScene))
     this.shadow.destroy(fromScene)
     super.destroy(fromScene)
   }

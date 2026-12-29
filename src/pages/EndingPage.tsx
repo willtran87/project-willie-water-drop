@@ -6,16 +6,18 @@ import { HydrantSpray } from '../components/ui/HydrantSpray'
 import { Prop, Scene, units } from '../components/ui/Scene'
 import { GoLink } from '../components/ui/Water'
 import { getContinueLevel, isComplete } from '../data/levels'
-import { useGameProgress } from '../hooks/useGameProgress'
+import { DUCK_COUNT, useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices } from '../hooks/useMenuKeys'
 import { useScreenName } from '../hooks/useScreenName'
 
 const count = (number: number, thing: string) => `${number.toLocaleString('en-US')} ${thing}${number === 1 ? '' : 's'}`
+// How far apart the rubber ducks line up, so that all of them fit across a phone
+const DUCK_ROW = 21
 const fromMiddle = (distance: number) => `calc(50% + ${units(distance)})`
 
 /** The morning after: the hydrants Willie has been dodging all week are opened for him. */
 export function EndingPage() {
-  const { state: { progress, totalJumps, totalDeaths, facts } } = useGameProgress()
+  const { state: { progress, totalJumps, totalDeaths, facts, ducks } } = useGameProgress()
   useSong(MENU_SONG)
   useScreenName('The ending')
   const first = useRef<HTMLAnchorElement>(null)
@@ -39,6 +41,9 @@ export function EndingPage() {
           <Prop name="laughing-meter" left={fromMiddle(-385)} scale={1.1} shadow />
           <Prop name="laughing-roots" left={fromMiddle(290)} shadow />
           <HydrantSpray />
+          {ducks.map((id, i) => (
+            <Prop key={id} name="rubber-duck" left={fromMiddle((i - (ducks.length - 1) / 2) * DUCK_ROW - 17)} above={i % 2 ? -44 : -38} scale={0.64} className="ending-duck" />
+          ))}
         </div>
       </Scene>
       <div className="ending-words">
@@ -46,6 +51,7 @@ export function EndingPage() {
         <p>
           You got Willie all the way across Bloomington,
           with {count(facts.length, 'question')} answered, {count(totalJumps, 'jump')} and {count(totalDeaths, 'bump')}.
+          {' '}{ducks.length === DUCK_COUNT ? `All ${DUCK_COUNT} runaway rubber ducks came along.` : `${ducks.length || 'None'} of the ${DUCK_COUNT} runaway rubber ducks came along.`}
         </p>
         <p className="ending-tip">Here is one to try today: turn off the tap while you brush your teeth. It saves up to 8 gallons a day.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-4 [@media(height<520px)]:mt-3">

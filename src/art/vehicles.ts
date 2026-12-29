@@ -1,5 +1,5 @@
-import { circle, custom, drop, ellipse, intersect, line, meld, rect, union, type Shape } from './shapes'
-import { ball, currentDensity, flat, paintSprite, ramp, rgb, vertical, type Painter, type Raster } from './raster'
+import { circle, custom, drop, ellipse, intersect, line, meld, polygon, rect, union, type Shape } from './shapes'
+import { ball, currentDensity, flat, paintSprite, ramp, rgb, vertical, type Painter, type Ramp, type Raster } from './raster'
 import { gritted, inked, openMouth, pieEye, stroke, type Pin } from './toon'
 import { drawWillie, WATER, type Pose } from './willie'
 
@@ -241,16 +241,20 @@ interface SmallVehicle {
   wheels: readonly number[]
   right: number
   face: readonly [x: number, y: number]
+  /** The colour of its bodywork, if it isn't one of the water department's. */
+  coat?: Ramp
+  /** What it carries, behind its bodywork, and what it pushes along in front. */
   body(p: Painter, frame: number): void
+  front?(p: Painter, frame: number): void
 }
 
-function renderSmall(name: string, { size: [width, height], shell, pane, wheels, right, face: [faceX, faceY], body }: SmallVehicle, frame: number): Raster {
+function renderSmall(name: string, { size: [width, height], shell, pane, wheels, right, face: [faceX, faceY], coat, body, front }: SmallVehicle, frame: number): Raster {
   const coachwork = reuse(name, () => paintSprite(width, height, p => {
-    p.paint(shell, PAINT, vertical(18, 69, 1, 0.25))
-    livery(p, shell, 58, 2, 10)
+    p.paint(shell, coat ?? PAINT, vertical(18, 69, 1, 0.25))
+    if (!coat) livery(p, shell, 58, 2, 10)
     glass(p, pane)
     reflection(p, pane)
-    for (const x of wheels) p.paint(wing(x, 68, 13.4, 13.4), BLUE, vertical(55, 67, 1, 0.1))
+    for (const x of wheels) p.paint(wing(x, 68, 13.4, 13.4), coat ?? BLUE, vertical(55, 67, 1, 0.1))
     p.paint(rect(right - 14, 62.5, right + 1, 67, 2.2), CHROME, vertical(62, 67, 1, 0))
   }, painted()))
   const dy = sunk(frame, 0.45)
@@ -263,6 +267,7 @@ function renderSmall(name: string, { size: [width, height], shell, pane, wheels,
       p.paint(circle(x, 67, 10), DARK, flat(0), { clip: rect(0, 57, right, 68), outline: false })
       wheel(p, x, 67.2, 8.8, frame)
     }
+    front?.(p.at(0, (dy / currentDensity()) * 0.5), frame)
   }, painted())
 }
 
@@ -296,4 +301,37 @@ const UTILITY_TRUCK: SmallVehicle = {
 }
 
 export const renderMeterVan = (frame: number): Raster => renderSmall('meter-van', METER_VAN, frame)
+
+const SNOW = ramp('#c3d6e6', '#ffffff')
+const BLADE = ramp('#c98a1c', '#f2bd3a', '#ffe08a')
+
+/** A snowplow with its blade down, whatever the month. Drawn facing right, 184x80. */
+const SNOWPLOW: SmallVehicle = {
+  size: [184, 80],
+  shell: meld(10, rect(9, 45, 84, 66.5, 5), rect(66, 20, 104, 66, 9), rect(88, 41, 138, 66.5, 9)),
+  pane: rect(76, 26, 97, 41, 5),
+  wheels: [32, 112],
+  right: 141,
+  face: [125, 41],
+  coat: ramp('#c8641f', '#ee8b34', '#ffb45e'),
+  body(p, frame) {
+    // A load of salt, and a light that is taking all of this very seriously
+    p.paint(ellipse(42, 44, 28, 14), SNOW, vertical(30, 46, 1, 0.2))
+    p.paint(rect(80, 11.5, 91, 23, 4), AMBER, flat(0), { alpha: frame < DRIVE_FRAMES / 2 ? 1 : 0.55, outline: false })
+  },
+  front(p, frame) {
+    for (const y of [55, 63]) p.paint(line(136, y, 150, y, 1.9), DARK, flat(0.6))
+    // Snow of its own, thrown up ahead of it
+    for (let i = 0; i < 7; i++) {
+      const t = (frame / DRIVE_FRAMES + i / 7) % 1
+      const [x, y, r] = [160 + 17 * t, 67 - 34 * t * (1.3 - t) - (i % 3) * 3, 5.2 - 2.6 * t]
+      p.paint(circle(x, y, r), SNOW, ball(x, y, r, r), { alpha: 1 - 0.55 * t })
+    }
+    p.paint(meld(4, circle(163, 65, 7), circle(170, 68, 6), circle(176, 71, 3.4), rect(154, 66, 178, 74, 2)), SNOW, vertical(57, 74, 1, 0.1))
+    // Curved, so that the snow rolls over
+    p.paint(polygon([[151, 33], [158, 31], [154.5, 42], [154, 54], [157, 66], [163, 74], [152, 74], [147, 62], [146.5, 46]], 1.4), BLADE, vertical(31, 74, 1, 0.1))
+  },
+}
+
+export const renderSnowplow = (frame: number): Raster => renderSmall('snowplow', SNOWPLOW, frame)
 export const renderUtilityTruck = (frame: number): Raster => renderSmall('utility-truck', UTILITY_TRUCK, frame)

@@ -213,13 +213,14 @@ export class Painter {
     this.raster.overlay(picture, dy)
   }
 
-  /** A painter whose origin sits at (x, y) here, optionally confined to a shape. Upright painters only. */
+  /** A painter whose origin sits at (x, y) here, turned as far as this one, optionally confined to a shape. */
   at(x: number, y: number, scale = 1, within?: Shape): Painter {
     const inner = within && { box: within.box, d: (px: number, py: number) => within.d(px * scale + x, py * scale + y) / scale }
     return new Painter(this.raster, {
-      x: this.originX + x * this.scale * this.flip,
-      y: this.originY + y * this.scale,
+      x: this.originX + (x * this.cos - y * this.sin) * this.scale * this.flip,
+      y: this.originY + (x * this.sin + y * this.cos) * this.scale,
       scale: this.scale * scale,
+      rotate: Math.atan2(this.sin, this.cos),
       flipX: this.flip < 0,
       wash: this.wash,
       contour: this.contour,

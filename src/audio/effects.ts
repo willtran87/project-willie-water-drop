@@ -1,6 +1,6 @@
 import { drop, INSTRUMENTS, noise, tone, type InstrumentName } from './instruments'
 import { getMixer } from './mixer'
-import { currentKey } from './music'
+import { chordNow, currentKey } from './music'
 import { frequency, pitchOf } from './notation'
 
 /** `key` is the keynote of the music, so that chimes and fanfares fit in with it. */
@@ -31,13 +31,27 @@ const fanfare = phrase('trumpet', 0.17, [
 ])
 const sparkle = phrase('marimba', 0.12, [[0.96, 24], [1.05, 28], [1.14, 31], [1.23, 36]])
 
+// Every jump goes one note further up the chord, for a couple of octaves
+const HIGHEST_STEP = 7
+let step = -1
+
+/** Willie joins in with the band, with a note that fits whatever it is playing. */
+function joinIn(out: AudioNode, at: number, up: number) {
+  step = (step + 1) % HIGHEST_STEP
+  const chord = chordNow()
+  const note = step + up
+  INSTRUMENTS.marimba(out, at, frequency(chord[note % chord.length] + 12 * Math.floor(note / chord.length)), 0.2, 0.15)
+}
+
 const EFFECTS = {
   jump(out, at) {
+    joinIn(out, at, 0)
     drop(out, at, 330, 0.38, 0.13)
     noise(out, at, { filter: 'bandpass', pitch: 1400, to: 3200, decay: 0.12, level: 0.05 })
   },
   /** The second jump of a double, higher than the first. */
   jumpAgain(out, at) {
+    joinIn(out, at, 2)
     drop(out, at, 480, 0.33, 0.11)
     drop(out, at + 0.07, 760, 0.18, 0.1)
     noise(out, at, { filter: 'bandpass', pitch: 2200, to: 4500, decay: 0.14, level: 0.05 })
@@ -45,6 +59,86 @@ const EFFECTS = {
   land(out, at) {
     tone(out, at, { pitch: 230, to: 120, glide: 0.06, decay: 0.1, level: 0.14 })
     noise(out, at, { filter: 'bandpass', pitch: 1800, to: 900, decay: 0.09, level: 0.05 })
+  },
+  /** A hydrant swallowing hard as its lid pops off. */
+  gulp(out, at) {
+    tone(out, at, { pitch: 300, to: 130, glide: 0.09, attack: 0.008, decay: 0.11, level: 0.16 })
+    drop(out, at + 0.09, 190, 0.16, 0.07)
+    tone(out, at + 0.03, { wave: 'triangle', pitch: 620, to: 980, glide: 0.05, attack: 0.002, decay: 0.09, level: 0.07 })
+  },
+  /** The lid coming down again. */
+  clink(out, at) {
+    for (const [after, pitch] of [[0, 1480], [0.07, 1720]]) tone(out, at + after, { wave: 'triangle', pitch, attack: 0.001, decay: 0.09, level: 0.05 })
+  },
+  /** Somebody made of water being poked in the tummy. */
+  boing(out, at) {
+    for (const [i, pitch] of [190, 340, 240, 300].entries()) {
+      tone(out, at + i * 0.075, { wave: 'triangle', pitch, to: pitch * 1.7, glide: 0.07, attack: 0.004, decay: 0.12, level: 0.16 - i * 0.03 })
+    }
+    drop(out, at + 0.05, 420, 0.2, 0.1)
+  },
+  /** Aah, aaah, choo. */
+  sneeze(out, at) {
+    for (const [after, pitch, length] of [[0, 330, 0.16], [0.3, 370, 0.3]]) {
+      tone(out, at + after, { wave: 'triangle', pitch, to: pitch * 1.35, glide: length, attack: 0.05, hold: length * 0.5, decay: 0.12, level: 0.11 })
+    }
+    noise(out, at + 0.7, { filter: 'bandpass', pitch: 4200, to: 900, focus: 0.6, attack: 0.006, decay: 0.42, level: 0.34 })
+    tone(out, at + 0.72, { wave: 'triangle', pitch: 640, to: 190, glide: 0.16, attack: 0.004, decay: 0.24, level: 0.18 })
+  },
+  /** A water tower letting some air out. */
+  burp(out, at) {
+    for (let i = 0; i < 13; i++) {
+      const pitch = 82 + 26 * Math.sin((i / 12) * Math.PI) + Math.random() * 6
+      tone(out, at + 0.4 + i * 0.036, { wave: 'triangle', pitch, to: pitch * 0.7, glide: 0.03, attack: 0.003, decay: 0.05, level: 0.36 })
+      noise(out, at + 0.4 + i * 0.036, { filter: 'bandpass', pitch: 340 + 160 * Math.sin((i / 12) * Math.PI), focus: 1.6, decay: 0.045, level: 0.2 })
+    }
+    drop(out, at + 0.95, 210, 0.16, 0.09)
+  },
+  /** A jet of water, straight up. */
+  squirt(out, at) {
+    noise(out, at, { filter: 'bandpass', pitch: 1300, to: 4200, focus: 0.7, attack: 0.03, hold: 0.18, decay: 0.35, level: 0.17 })
+    for (let i = 0; i < 6; i++) drop(out, at + 0.2 + i * 0.09, 500 + Math.random() * 600, 0.1, 0.06)
+  },
+  /** The horn of the jet truck. */
+  toot: phrase('clarinet', 0.2, [[0, 7, 0.09], [0.15, 7, 0.24], [0, 3, 0.09], [0.15, 3, 0.24]]),
+  /** A goose going over. */
+  honk(out, at) {
+    for (const [after, pitch] of [[0, 392], [0.19, 370]]) {
+      noise(out, at + after, { filter: 'bandpass', pitch: 1150, focus: 3, attack: 0.012, decay: 0.12, level: 0.05 })
+      tone(out, at + after, { wave: 'sawtooth', pitch, to: pitch * 1.32, glide: 0.05, attack: 0.012, hold: 0.04, decay: 0.09, level: 0.05 })
+      tone(out, at + after, { wave: 'square', pitch: pitch * 0.5, to: pitch * 0.66, glide: 0.05, attack: 0.012, hold: 0.04, decay: 0.08, level: 0.035 })
+    }
+  },
+  /** A landing right on the beat, which the band can't let go by. */
+  cymbal(out, at) {
+    INSTRUMENTS.ride(out, at, 0, 0, 0.3)
+    noise(out, at, { filter: 'highpass', pitch: 5200, attack: 0.002, decay: 0.7, level: 0.09 })
+    INSTRUMENTS.kick(out, at, 0, 0, 0.22)
+    chordNow('c6').slice(0, 3).forEach((pitch, i) => INSTRUMENTS.marimba(out, at + 0.05 + i * 0.05, frequency(pitch), 0.2, 0.06))
+  },
+  /** A rubber duck, caught in both hands. */
+  squeak(out, at) {
+    for (const [after, pitch, level] of [[0, 760, 0.1], [0.13, 980, 0.12]]) {
+      tone(out, at + after, { wave: 'sawtooth', pitch, to: pitch * 1.9, glide: 0.045, attack: 0.006, hold: 0.02, decay: 0.07, level: level * 0.55 })
+      tone(out, at + after, { wave: 'triangle', pitch: pitch * 2, to: pitch * 3.6, glide: 0.045, attack: 0.006, hold: 0.02, decay: 0.07, level })
+      noise(out, at + after, { filter: 'bandpass', pitch: 3200, focus: 2, attack: 0.004, decay: 0.05, level: 0.05 })
+    }
+    chordNow('c6').concat(chordNow('c7')[0]).forEach((pitch, i) => INSTRUMENTS.marimba(out, at + 0.24 + i * 0.07, frequency(pitch), 0.2, 0.1))
+  },
+  /** A puff of steam, which is as close as it gets to a jump. */
+  puff(out, at) {
+    joinIn(out, at, 1)
+    noise(out, at, { filter: 'bandpass', pitch: 900, to: 3800, focus: 0.7, attack: 0.02, hold: 0.03, decay: 0.24, level: 0.16 })
+  },
+  /** A block of ice giving up on flying. */
+  plunge(out, at) {
+    tone(out, at, { wave: 'triangle', pitch: 1500, to: 380, glide: 0.11, attack: 0.004, decay: 0.12, level: 0.14 })
+  },
+  /** And how that ends. */
+  slam(out, at) {
+    INSTRUMENTS.kick(out, at, 0, 0, 0.4)
+    noise(out, at, { filter: 'highpass', pitch: 3000, attack: 0.001, decay: 0.09, level: 0.16 })
+    for (const [i, pitch] of [2350, 3140, 2790, 3950].entries()) tone(out, at + 0.012 + i * 0.035, { wave: 'sine', pitch, to: pitch, glide: 0.01, attack: 0.001, decay: 0.16, level: 0.05 })
   },
   /** Running through a puddle. */
   splash(out, at) {

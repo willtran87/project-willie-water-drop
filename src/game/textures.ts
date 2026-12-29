@@ -5,9 +5,11 @@ import { orderSheet } from '../art/studio'
 import { PLACES } from '../art/places'
 import { daySprite, isDaySprite, SPRITES } from '../art/sprites'
 import { WEATHER } from '../art/weather'
+import { rhymeOf, RHYMES, signName } from '../data/rhymes'
 import type { LevelConfig } from '../types'
 
 const TRAFFIC = ['vroom-vroom_small', 'vroom-vroom_big', 'jet-small', 'jet-big', 'meter-van', 'utility-truck']
+const BLOOMING = Object.keys(SPRITES).filter(name => name.startsWith('bloom-'))
 interface Animation { key: string; sprite: string; repeat?: number }
 const ANIMATIONS: Animation[] = [
   { key: 'willie-run', sprite: 'willie' },
@@ -19,12 +21,18 @@ const ANIMATIONS: Animation[] = [
   { key: 'willie-cool', sprite: 'willie-cool' },
   { key: 'willie-professor', sprite: 'willie-professor' },
   { key: 'willie-sobbing', sprite: 'willie-sobbing' },
+  ...['willie-ice', 'willie-steam'].flatMap(name => [{ key: name, sprite: name }, { key: `${name}-hurt`, sprite: `${name}-hurt` }]),
   { key: 'willie-jet', sprite: 'jet-willie' },
   { key: 'floating-water-meter', sprite: 'water-meter' },
   { key: 'floating-root-ball', sprite: 'root-ball' },
-  ...Object.keys(HYDRANTS).map(name => ({ key: `bob-${name}`, sprite: name })),
+  ...Object.keys(HYDRANTS).flatMap(name => [{ key: `bob-${name}`, sprite: name }, { key: `startled-${name}`, sprite: `startled-${name}` }]),
   { key: 'bird', sprite: 'bird' },
   { key: 'ducks', sprite: 'ducks' },
+  { key: 'runaway-duck', sprite: 'runaway-duck' },
+  { key: 'goose', sprite: 'goose' },
+  ...BLOOMING.map(name => ({ key: name, sprite: name, repeat: 0 })),
+  { key: 'periscope', sprite: 'periscope', repeat: 0 },
+  { key: 'anim-snowplow', sprite: 'snowplow' },
   { key: 'vroom-vroom', sprite: 'vroom-vroom_small' },
   { key: 'anim-vroom-big', sprite: 'vroom-vroom_big' },
   { key: 'anim-jet-small', sprite: 'jet-small' },
@@ -35,6 +43,8 @@ const ANIMATIONS: Animation[] = [
 
 const DAYLIGHT_ONLY = ['water-fountain', 'traffic-cone', 'bird']
 const MENUS_ONLY = ['logo', 'town-wide', 'town-tall', 'flag', 'paper', 'grain', 'stars', 'hydrant-open', ...Object.keys(LAUGHING)]
+// What may turn up once a level is under way
+const EXTRAS = /^(startled-|rhyme-|bloom-|(hydrant-lid|r(unaway|ubber)-duck|goose|periscope|snowplow)$)/
 const NIGHT_ONLY = ['street-lamp', 'headlights', 'firefly']
 const LANDSCAPE = ['sky', 'sun', 'sun-face', 'tower-face', 'hills', 'town', 'landmark', 'road', 'lawn', 'ground', 'meadow', 'fringe', 'cloud-a', 'cloud-b', 'cloud-c']
 // What Willie does once a run is over, and how he waits for the next one
@@ -42,14 +52,16 @@ const FINALE = ['willie-idle', 'willie-professor', 'willie-cool', 'willie-sobbin
 // How the sun, or the moon, takes what happens to him
 const SUN_MOODS = ['sun-shocked', 'sun-cheering']
 const ON_FOOT = /^willie(-|$)/
+const NOT_LIQUID = /^willie-(ice|steam)/
 const OBSTACLES = /^(obsticle-\d|water-meter|root-ball)$/
 const TILED = /^(hills|town|river|road|lawn|ground|meadow|fringe)-|^rain$/
 
 /** Everything a level shows from the start. Drawing takes time, so nothing else is included. */
-export function levelSprites({ day, waterTower, playerType, obstacleTypes, weather, canDoubleJump }: LevelConfig): string[] {
+export function levelSprites({ day, waterTower, playerType, obstacleTypes, weather, canDoubleJump, state }: LevelConfig): string[] {
   const { trees, river } = PLACES[day]
-  const unused = (name: string) => MENUS_ONLY.includes(name) || TRAFFIC.includes(name) || FINALE.includes(name)
+  const unused = (name: string) => MENUS_ONLY.includes(name) || TRAFFIC.includes(name) || FINALE.includes(name) || EXTRAS.test(name)
     || (name === 'willie-spin' && !canDoubleJump)
+    || (state ? ON_FOOT.test(name) && !name.startsWith(`willie-${state}`) : NOT_LIQUID.test(name))
     || (OBSTACLES.test(name) && !obstacleTypes.includes(name))
     || (name === 'rain' && weather !== 'rain')
     || (name === 'ducks' && !river)
@@ -66,9 +78,29 @@ export function levelSprites({ day, waterTower, playerType, obstacleTypes, weath
 /** Vehicles that go by later on. They only decorate the road, so a level can start without them. */
 export const trafficSprites = ({ playerType }: LevelConfig): string[] => playerType === 'jet-willie' ? [] : TRAFFIC
 
+/**
+ * Whatever else a level can do without at first, in groups that are only of use together. Until one of them has been
+ * drawn, nothing happens where it would have been.
+ */
+export function extraSprites(config: LevelConfig): string[][] {
+  const { day, playerType, obstacleTypes, weather, isBonus } = config
+  const isOnFoot = playerType === 'willie'
+  const hydrants = !isOnFoot ? [] : [...new Set(obstacleTypes)].filter(name => name in HYDRANTS)
+  const rhyme = rhymeOf(config)
+  return [
+    // The first level is over in ten seconds, so there is no time to lose
+    ...isBonus ? [] : [['rubber-duck', 'runaway-duck']],
+    RHYMES[day][rhyme].map((_, sign) => signName(day, rhyme, sign)),
+    ...hydrants.map(name => ['hydrant-lid', `startled-${name}`]),
+    ...isOnFoot ? [BLOOMING, ['snowplow']] : [],
+    ...isOnFoot && weather !== 'rain' ? [['goose']] : [],
+    ...PLACES[day].river ? [['periscope']] : [],
+  ]
+}
+
 /** How Willie takes the end of a run. There is time to draw these while he is still running. */
-export const finaleSprites = ({ day, playerType }: LevelConfig): string[] =>
-  [...SUN_MOODS.map(name => daySprite(name, day)), ...playerType === 'jet-willie' ? [] : FINALE]
+export const finaleSprites = ({ day, playerType, state }: LevelConfig): string[] =>
+  [...SUN_MOODS.map(name => daySprite(name, day)), ...playerType === 'jet-willie' || state ? [] : FINALE]
 
 /** Makes a sprite and its animation ready to use in a scene, if they aren't already. */
 export function prepareSprite({ textures, anims, registry }: Phaser.Scene, name: string) {

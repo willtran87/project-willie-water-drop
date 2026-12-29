@@ -59,8 +59,8 @@ function LevelView({ level }: { level: LevelConfig }) {
   useSong(DAY_SONGS[level.day])
   useScreenName(`${DAY_INFO[level.day].title}: ${LEVEL_NAMES[level.levelInDay]}`)
   useRain(level.weather === 'rain')
-  const { isDead, hitBy, objectiveReached, score, jumps, startedFrom, isRunning } = useScores()
-  const { completeLevel, recordLevelAttempt, keepScore, addDeath, getProgress, state } = useGameProgress()
+  const { isDead, hitBy, objectiveReached, score, jumps, startedFrom, isRunning, duckAt } = useScores()
+  const { completeLevel, recordLevelAttempt, keepScore, catchDuck, addDeath, getProgress, state } = useGameProgress()
 
   // Whoever may turn up on a sign during the level
   useCastAhead([...new Set(['willie-idle', ...level.obstacleTypes.map(whoLaughs)])], isRunning)
@@ -140,6 +140,9 @@ function LevelView({ level }: { level: LevelConfig }) {
     }
   }, [isDead, level, score, jumps, recordLevelAttempt, addDeath])
 
+  const hasDuck = duckAt !== undefined
+  useEffect(() => { if (hasDuck) catchDuck(level.id) }, [hasDuck, level, catchDuck])
+
   const handleTriviaAnswer = useCallback((correct: boolean) => {
     gameEventEmitter.emit(GameEvents.TRIVIA_ANSWERED, correct)
     // There is no limit to the guesses, and only the right one counts
@@ -206,7 +209,7 @@ function LevelView({ level }: { level: LevelConfig }) {
   return (
     <main className="screen">
       <PhaserGame className="h-full w-full" />
-      <HudOverlay level={level} score={score} startedFrom={startedFrom} best={best} onPause={isRunning && pause !== 'paused' ? handlePause : undefined} />
+      <HudOverlay level={level} score={score} startedFrom={startedFrom} duckAt={duckAt} best={best} onPause={isRunning && pause !== 'paused' ? handlePause : undefined} />
       <LevelIntro level={level} best={best} onlyQuestionLeft={onlyQuestionLeft} started={isRunning} />
       {pause === 'counting-in' && <ResumeCountdown onDone={handleResume} />}
       {/* A run can end in the same moment as it is paused */}

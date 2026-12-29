@@ -1,11 +1,14 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import type { GameState, LevelProgress } from '../types'
-import { getLevelById, isUnlocked } from '../data/levels'
+import { getLevelById, isUnlocked, levels } from '../data/levels'
 import { getQuestions } from '../data/trivia'
 import { load, save } from '../storage'
 
 const STORAGE_KEY = 'willie-water-drop'
-const EMPTY_STATE: GameState = { progress: {}, totalJumps: 0, totalDeaths: 0, facts: [] }
+const HAS_DUCK = new Set(levels.filter(level => !level.isBonus).map(({ id }) => id))
+/** How many runaway rubber ducks there are. */
+export const DUCK_COUNT = HAS_DUCK.size
+const EMPTY_STATE: GameState = { progress: {}, totalJumps: 0, totalDeaths: 0, facts: [], ducks: [] }
 
 function normalizeNumber(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0
@@ -34,6 +37,7 @@ function normalizeState(value: unknown): GameState {
 
   // There used to be one question for each level, so whoever has cleared a level has answered it
   const cleared = Object.keys(progress).filter(id => progress[Number(id)].triviaCorrect).flatMap(id => getQuestions(Number(id))[0]?.id ?? [])
+  const ducks = Array.isArray(raw.ducks) ? raw.ducks.filter(id => HAS_DUCK.has(id)) : []
   const saved = Array.isArray(raw.facts) ? raw.facts.filter(id => typeof id === 'string') : []
 
   return {
@@ -42,6 +46,7 @@ function normalizeState(value: unknown): GameState {
     totalDeaths: normalizeNumber(raw.totalDeaths),
     // The latest one goes last
     facts: [...new Set([...saved, ...cleared])],
+    ducks: [...new Set(ducks)],
   }
 }
 
@@ -113,6 +118,13 @@ export function completeLevel(levelId: number, score: number, triviaCorrect: boo
   }))
 }
 
+export const isDuckFound = (levelId: number) => currentState().ducks.includes(levelId)
+
+/** Keeps the rubber duck of a level, whatever becomes of the rest of the run. */
+export function catchDuck(levelId: number) {
+  if (!isDuckFound(levelId)) update(state => ({ ...state, ducks: [...state.ducks, levelId] }))
+}
+
 export function addDeath() {
   update(state => ({ ...state, totalDeaths: state.totalDeaths + 1 }))
 }
@@ -131,5 +143,5 @@ export function useGameProgress() {
   }, [state])
   const getProgress = useCallback((levelId: number): LevelProgress | undefined => state.progress[levelId], [state])
 
-  return { state, isLevelUnlocked, getProgress, recordLevelAttempt, keepScore, completeLevel, addDeath, eraseProgress }
+  return { state, isLevelUnlocked, getProgress, recordLevelAttempt, keepScore, completeLevel, catchDuck, addDeath, eraseProgress }
 }

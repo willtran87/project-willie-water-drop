@@ -4,8 +4,9 @@ import { ROAD_LIFT } from '../../src/game/objects/Player'
 import { PlayScene } from '../../src/game/scenes/PlayScene'
 import { PreloadScene } from '../../src/game/scenes/PreloadScene'
 import { play } from '../../src/audio/effects'
+import { isOnBeat } from '../../src/audio/music'
 import { gameEventEmitter, GameEvents, pendingScore, setPendingLevel } from '../../src/game/events'
-import { addSpriteTexture } from '../../src/game/textures'
+import { addSpriteTexture, prepareSprite } from '../../src/game/textures'
 import { DAY_INKS } from '../../src/art/palette'
 import { WEATHER } from '../../src/art/weather'
 import { getLevelById, getSpeed, levels } from '../../src/data/levels'
@@ -36,6 +37,7 @@ vi.hoisted(() => {
 vi.mock('phaser', () => import('phaser/dist/phaser.js' as string))
 
 vi.mock('../../src/audio/effects', () => ({ play: vi.fn() }))
+vi.mock('../../src/audio/music', async original => ({ ...await original<object>(), isOnBeat: vi.fn(() => false) }))
 
 // Tests reach into private scene state
 type Internals = any
@@ -91,6 +93,307 @@ afterEach(() => {
   step(60, 1) // Phaser tears down on the next step
   game = undefined
   vi.restoreAllMocks()
+  localStorage.clear()
+})
+
+const played = (name: string) => vi.mocked(play).mock.calls.filter(([effect]) => effect === name).length
+
+describe('what goes on around Willie', () => {
+  beforeEach(async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.mocked(play).mockClear()
+    await boot([PlayScene])
+  })
+
+  const hydrantAt = (x: number, type = 'obsticle-2') => {
+    const hydrant = scene.obstacleSpawner.getInactive()
+    hydrant.spawn(x, 340, type, `bob-${type}`)
+    return hydrant
+  }
+
+  it('gives the hydrant he jumps over a fright, once, without changing what can hit him', () => {
+    startLevel(12)
+    scene.obstacleSpawner.update = () => {}
+    for (const name of ['obsticle-2', 'startled-obsticle-2', 'hydrant-lid']) prepareSprite(scene, name)
+    const [near, next] = [hydrantAt(260), hydrantAt(420)]
+    const box = () => [near.body.width, near.body.height, near.body.offset.x, near.body.offset.y]
+    const before = box()
+    scene.handleJump()
+    expect(near.texture.key).toBe('startled-obsticle-2')
+    expect(near.lids).toHaveLength(2)
+    expect(next.texture.key).toBe('obsticle-2')
+    expect(played('gulp')).toBe(1)
+    step(60, 2)
+    expect(box()).toEqual(before)
+
+    step(60, 50)
+    expect(near.texture.key).toBe('obsticle-2')
+    expect(near.lids).toHaveLength(0)
+    expect(played('clink')).toBe(1)
+    expect(near.canStartle()).toBe(false)
+    near.recycle()
+    near.spawn(260, 340, 'obsticle-2')
+    expect(near.canStartle()).toBe(true)
+  })
+
+  it('leaves hydrants alone that he will not reach', () => {
+    startLevel(12)
+    scene.obstacleSpawner.update = () => {}
+    for (const name of ['obsticle-2', 'startled-obsticle-2', 'hydrant-lid']) prepareSprite(scene, name)
+    const far = hydrantAt(900)
+    scene.handleJump()
+    expect(far.texture.key).toBe('obsticle-2')
+  })
+
+  it('knows what he bumped into, even in the middle of its fright', () => {
+    startLevel(12)
+    for (const name of ['obsticle-2', 'startled-obsticle-2', 'hydrant-lid']) prepareSprite(scene, name)
+    const hydrant = hydrantAt(200)
+    hydrant.startle()
+    const died = vi.fn()
+    gameEventEmitter.once(GameEvents.PLAYER_DIED, died)
+    scene.onPlayerHit(hydrant)
+    expect(died).toHaveBeenCalledWith(expect.objectContaining({ hitBy: 'obsticle-2' }))
+    expect(hydrant.texture.key).toBe('obsticle-2')
+  })
+
+  it('puts up a rhyme beside the road, one sign at a time and in order', () => {
+    startLevel(11)
+    scene.obstacleSpawner.update = () => {}
+    const names = [0, 1, 2, 3].map(sign => `rhyme-1-0-${sign}`)
+    const up = () => scene.children.list.filter((object: Internals) => object.texture?.key.startsWith('rhyme-')).map((object: Internals) => object.texture.key)
+    step(60, 90)
+    expect(up()).toEqual([]) // none of them until all are painted
+    names.forEach(name => prepareSprite(scene, name))
+    const seen: string[] = []
+    for (let i = 0; i < 60 * 12; i++) {
+      step(60, 1)
+      for (const name of up()) if (!seen.includes(name)) seen.push(name)
+    }
+    expect(seen).toEqual(names)
+    startLevel(11)
+    expect(up()).toEqual([])
+  })
+
+  it('opens a flower when he lands on the beat, and only then', () => {
+    startLevel(12)
+    scene.obstacleSpawner.update = () => {}
+    for (const kind of [0, 1, 2]) prepareSprite(scene, `bloom-${kind}`)
+    const flowers = () => scene.strips[3].items.filter(({ object }: Internals) => object.texture.key.startsWith('bloom-')).length
+    const hop = () => { scene.handleJump(); step(60, 45) }
+    hop()
+    expect([flowers(), played('cymbal')]).toEqual([0, 0])
+    vi.mocked(isOnBeat).mockReturnValue(true)
+    hop()
+    hop()
+    expect([flowers(), played('cymbal')]).toEqual([2, 2])
+    // The lawn has its limits
+    for (let i = 0; i < 20; i++) hop()
+    expect([flowers(), played('cymbal')]).toEqual([18, 22])
+    vi.mocked(isOnBeat).mockReturnValue(false)
+  })
+
+  it('sends a snowplow along the road once in a while, between the others', async () => {
+    startLevel(11)
+    await vi.waitFor(() => expect(scene.traffic).not.toHaveLength(0), 15000)
+    prepareSprite(scene, 'snowplow')
+    scene.obstacleSpawner.update = () => {}
+    scene.trafficTurn = 1
+    scene.plowTurn = 1
+    const order: string[] = []
+    for (let i = 0; i < 60 * 25; i++) {
+      step(60, 1)
+      const driving = [...scene.traffic.map((t: Internals) => t.vehicle), scene.plow].filter(vehicle => vehicle?.visible)
+      expect(driving.length).toBeLessThanOrEqual(1)
+      if (driving[0] && order[order.length - 1] !== driving[0].texture.key) order.push(driving[0].texture.key)
+    }
+    expect(order.slice(0, 2)).toEqual(['snowplow', 'meter-van'])
+    expect(order.filter(name => name === 'snowplow')).toHaveLength(1)
+  }, 20000)
+
+  it('honks when the bird turns out to be a goose', () => {
+    startLevel(11)
+    prepareSprite(scene, 'goose')
+    prepareSprite(scene, 'bird')
+    vi.spyOn(Math, 'random').mockReturnValue(0.1)
+    scene.birdWait = 0
+    step(60, 60 * 4)
+    expect(scene.bird.anims.getName()).toBe('goose')
+    expect(played('honk')).toBeGreaterThan(0)
+  })
+
+  it('has somebody look out of the creek, where there is one', () => {
+    startLevel(31)
+    prepareSprite(scene, 'periscope')
+    scene.periscopeWait = 0
+    for (let i = 0; i < 30 && !scene.periscope.visible; i++) step(60, 1)
+    expect(scene.periscope.visible).toBe(true)
+    step(60, 60 * 4)
+    expect(scene.periscope.visible).toBe(false)
+    startLevel(11)
+    scene.periscopeWait = 0
+    step(60, 30)
+    expect(scene.periscope.visible).toBe(false)
+  })
+
+  describe('the runaway rubber duck', () => {
+    const letLoose = (levelId: number) => {
+      for (const name of ['runaway-duck', 'rubber-duck']) prepareSprite(scene, name)
+      startLevel(levelId)
+      const caught = vi.fn()
+      gameEventEmitter.once(GameEvents.DUCK_CAUGHT, caught)
+      return caught
+    }
+
+    it.each([11, 21, 31, 41, 51])('takes the place of one obstacle, and gets to Willie before the target on level %i', levelId => {
+      letLoose(levelId)
+      scene.duckDue = 30 // the latest it can be
+      step(60, 1) // the truck is in its place from the first step on
+      const reach = scene.player.body.right + 42
+      for (let i = 0; i < 60 * 12 && !(scene.duck.visible && scene.duck.x < reach); i++) {
+        const others = scene.obstacleSpawner.pool.filter((o: Internals) => o.active).length
+        const wasLoose = scene.duck.visible
+        step(60, 1)
+        if (wasLoose || !scene.duck.visible) continue
+        expect(scene.obstacleSpawner.pool.filter((o: Internals) => o.active).length).toBeLessThanOrEqual(others)
+      }
+      expect(scene.duck.visible).toBe(true)
+      expect(scene.score).toBeLessThan(97)
+    })
+
+    it('leaves room to land after a jump at it, at any speed', () => {
+      for (const levelId of [11, 15, 25, 35]) {
+        letLoose(levelId)
+        scene.score = getLevelById(levelId)!.objective! - 90
+        scene.gameSpeed = getSpeed(getLevelById(levelId)!, scene.score)
+        scene.duckDue = 0
+        let nearest = Infinity
+        for (let i = 0; i < 60 * 6; i++) {
+          step(60, 1)
+          if (!scene.duck.visible) continue
+          for (const o of scene.obstacleSpawner.pool) if (o.active) nearest = Math.min(nearest, Math.abs(o.x + o.width / 2 - scene.duck.x))
+        }
+        // Half a jump, and half of the widest obstacle
+        expect(nearest).toBeGreaterThan((scene.player.airTime / 2) * 60 * scene.gameSpeed + 75)
+      }
+    })
+
+    it('is caught by jumping at it, and not by running under it', () => {
+      const caught = letLoose(12)
+      scene.obstacleSpawner.update = () => {}
+      scene.duckDue = 0
+      expect(scene.releaseDuck(400)).toBe(true)
+      step(60, 60)
+      expect(caught).not.toHaveBeenCalled()
+      expect(scene.duck.visible).toBe(false)
+      // It tries again later on, but not straight away
+      expect(scene.releaseDuck(400)).toBe(false)
+      scene.score = scene.duckDue
+      expect(scene.releaseDuck(400)).toBe(true)
+      step(60, 12)
+      scene.handleJump()
+      step(60, 25)
+      expect(caught).toHaveBeenCalledWith({ levelId: 12 })
+      expect(played('squeak')).toBe(1)
+      scene.score = 5000
+      expect(scene.releaseDuck(400)).toBe(false)
+    })
+
+    it('is only caught by the truck in its own lane', () => {
+      const caught = letLoose(52)
+      scene.obstacleSpawner.update = () => {}
+      scene.duck.release(700, 420, 'far')
+      step(60, 60)
+      expect(caught).not.toHaveBeenCalled()
+      scene.duck.release(700, 420, 'near')
+      step(60, 60)
+      expect(caught).toHaveBeenCalledTimes(1)
+    })
+
+    it('stays away once it has been caught, and from bonus runs', () => {
+      localStorage.setItem('willie-water-drop', JSON.stringify({ progress: {}, ducks: [12] }))
+      letLoose(12)
+      expect(scene.duckDue).toBe(Infinity)
+      startLevel(16)
+      expect(scene.duckDue).toBe(Infinity)
+      startLevel(13)
+      expect(scene.duckDue).toBeLessThanOrEqual(30)
+    })
+  })
+
+  describe('when he is not liquid', () => {
+    const peak = (presses: number[]) => {
+      let highest = 0
+      for (let i = 0; i < 400; i++) {
+        if (presses.includes(i)) scene.handleJump()
+        step(60, 1)
+        highest = Math.max(highest, 340 - scene.player.body.bottom)
+        if (i > 0 && scene.player.onGround()) return { highest, frames: i }
+      }
+      throw new Error('He never came down')
+    }
+
+    it('drops out of the air as ice, but jumps again if he is about to land anyway', () => {
+      startLevel(16)
+      scene.obstacleSpawner.update = () => {}
+      step(60, 5)
+      const whole = peak([0])
+      expect(whole.highest).toBeGreaterThan(230)
+      step(60, 5)
+      const cut = peak([0, 12])
+      expect(cut.frames).toBeLessThan(whole.frames - 12)
+      expect(played('plunge')).toBe(1)
+      step(60, 2)
+      expect(played('slam')).toBe(1)
+
+      vi.mocked(play).mockClear()
+      peak([0, whole.frames - 4])
+      step(60, 3)
+      expect(played('plunge')).toBe(0)
+      expect(scene.player.onGround()).toBe(false)
+    })
+
+    it('floats on three puffs as steam, and gets them back when he lands', () => {
+      startLevel(26)
+      scene.obstacleSpawner.update = () => {}
+      step(60, 5)
+      const single = peak([0])
+      step(60, 3)
+      const floated = peak([0, 25, 50, 75, 100, 125])
+      expect(floated.frames).toBeGreaterThan(single.frames * 2.5)
+      expect(played('puff')).toBe(5)
+      step(60, 3)
+      expect(peak([0, 25, 50, 75, 100]).frames).toBe(floated.frames)
+    })
+
+    it('still clears the widest hydrants with a single jump, and fits under a high meter', () => {
+      for (const levelId of [16, 26]) {
+        startLevel(levelId)
+        scene.obstacleSpawner.update = () => {}
+        step(60, 5)
+        expect(scene.player.body.height).toBeLessThan(104)
+        const { left, right } = scene.player.body
+        // 98 units high and 140 wide, coming at the slowest pace there is
+        let clear = 0
+        scene.handleJump()
+        for (let i = 0; i < 80; i++) {
+          step(60, 1)
+          if (340 - scene.player.body.bottom > 98) clear++
+        }
+        expect(clear * 10).toBeGreaterThan(140 + right - left + 60)
+      }
+    })
+
+    it('moves like water again on every other level', () => {
+      startLevel(26)
+      startLevel(21)
+      scene.obstacleSpawner.update = () => {}
+      step(60, 5)
+      expect([scene.player.body.height, scene.player.body.gravity.y]).toEqual([88, 5000])
+      expect(peak([0]).highest).toBeGreaterThan(230)
+      expect(played('jump')).toBe(1)
+    })
+  })
 })
 
 describe('PlayScene', () => {
@@ -165,6 +468,7 @@ describe('PlayScene', () => {
   it('keeps the rain, the clouds and the traffic going after a bump, but not what stands in the way', async () => {
     startLevel(15)
     await vi.waitFor(() => expect(scene.traffic).not.toHaveLength(0))
+    scene.plowTurn = null
     step(60, 90)
     const roots = scene.obstacleSpawner.pool[0]
     roots.spawn(500, 340, 'root-ball', 'floating-root-ball')
@@ -315,6 +619,7 @@ describe('PlayScene', () => {
     step(60, 60) // a level doesn't wait for them
     await vi.waitFor(() => expect(scene.traffic).not.toHaveLength(0), 15000)
     scene.obstacleSpawner.update = () => {}
+    scene.plowTurn = null
     const seen = new Set<Internals>()
     for (let i = 0; i < 60 * 38; i++) {
       step(60, 1)
@@ -759,7 +1064,8 @@ describe('sprites', () => {
     await vi.waitFor(() => expect(scene.traffic).not.toHaveLength(0), 15000)
 
     // The last level of a day has everything in it, and the rain
-    for (const levelId of [15, 25, 35, 45, 55]) {
+    // On two of the bonus runs he isn't even liquid
+    for (const levelId of [15, 25, 35, 45, 55, 16, 26]) {
       // Match the level's canvas up front: headless mode has no renderer to resize
       const [width, height] = getLevelById(levelId)!.canvasSize
       Object.assign(game!.canvas, { width, height })

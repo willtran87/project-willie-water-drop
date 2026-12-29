@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { INSTRUMENTS, rainfall } from './instruments'
 import { getMixer, openMixerOnFirstPress, type Mixer } from './mixer'
-import { BEATS_IN_BAR, frequency, readBar, type Song } from './notation'
+import { BEATS_IN_BAR, chordNotes, frequency, pitchOf, readBar, type Song } from './notation'
 import { isOff } from '../settings'
 
 // Notes are handed over this many seconds early, so the music holds steady while a level is drawn
@@ -10,6 +10,8 @@ const CHECK_EVERY_MS = 50
 // How much faster the music is by the end of a level
 const SPEED_UP = 0.12
 const FADE_SECONDS = 0.15
+// How far from a beat still sounds like it was on it, in seconds. It has to allow for a slow frame or two.
+const ON_THE_BEAT = 0.055
 // Rain stays well behind the music
 const RAIN_LEVEL = 0.05
 const DROPS_PER_SECOND = 9
@@ -41,6 +43,22 @@ export function beatNow(): number {
   const mixer = getMixer()
   if (band && mixer) return band.beat - (band.at - mixer.context.currentTime) / secondsPerBeat(band.song, progress)
   return performance.now() / 1000 / (wanted ? secondsPerBeat(wanted, progress) : 0.5)
+}
+
+/** The notes of the chord being played, from its root up, for anyone who wants to join in. */
+export function chordNow(low = 'c5'): number[] {
+  if (!wanted) return chordNotes('C', pitchOf(low))
+  const bar = beatNow() / BEATS_IN_BAR
+  const { chords } = wanted
+  const harmony = chords[Math.floor(bar) % chords.length].split(' ')
+  return chordNotes(harmony[Math.floor((bar % 1) * harmony.length)], pitchOf(low))
+}
+
+/** Whether something happening now is in time with the music. */
+export function isOnBeat(): boolean {
+  if (!wanted) return false
+  const beat = beatNow()
+  return Math.abs(beat - Math.round(beat)) * secondsPerBeat(wanted, progress) < ON_THE_BEAT
 }
 
 /** How far the player is through the level, from 0 to 1. The music fills out and speeds up along the way. */

@@ -1,4 +1,4 @@
-import type { GameState, LevelConfig, LevelProgress, PairPattern, Weather } from '../types'
+import type { GameState, LevelConfig, LevelProgress, PairPattern, State, Weather } from '../types'
 import { DAY_INFO } from './days'
 
 // Day-specific settings. Each day was tuned so that it can always be cleared with some room for error.
@@ -39,6 +39,9 @@ const CHARACTERS: Record<number, Character> = {
   6: { weather: 'puddles', headStart: 0, obstacles: [...SMALL_HYDRANTS, ...TALL_HYDRANTS, METER, ROOTS], inLanes: ['obsticle-1', 'obsticle-4', 'obsticle-5', METER, ROOTS], pairs: ['high-first', 'low-first', 'level'] },
 }
 
+// Bonus runs are only for fun, so on some of them Willie goes through a change. Their stops have questions about it.
+const BONUS_STATES: Record<number, State> = { 1: 'ice', 2: 'steam' }
+
 const OBJECTIVES = [100, 200, 300, 400, 500]
 const CHECKPOINT_EVERY = 100
 
@@ -66,6 +69,7 @@ function makeLevels(): LevelConfig[] {
         pairs,
         spawnRange: [600, 900],
         isBonus,
+        state: isBonus ? BONUS_STATES[day] : undefined,
         weather,
         ...DAY_DEFAULTS[day],
       } as LevelConfig

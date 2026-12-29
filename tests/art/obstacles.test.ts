@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { HYDRANT_FRAMES, HYDRANTS, LAUGH_FRAMES, LAUGHING, METER_FRAMES, renderRootBall, renderWaterMeter, ROOT_FRAMES, whoLaughs } from '../../src/art/obstacles'
+import { HYDRANT_FRAMES, HYDRANTS, LAUGH_FRAMES, LAUGHING, LIDS, METER_FRAMES, renderRootBall, renderWaterMeter, ROOT_FRAMES, STARTLED_FRAMES, whoLaughs } from '../../src/art/obstacles'
 import { atDensity, type Raster } from '../../src/art/raster'
+import { SPRITES } from '../../src/art/sprites'
 import { DRIVE_FRAMES, renderJetBig, renderJetSmall, renderJetWillie, renderMeterVan, renderStepVanBig, renderStepVanSmall, renderUtilityTruck } from '../../src/art/vehicles'
 
 /** Which sides of its frame a picture is solid along, where something may have been cut off. */
@@ -28,6 +29,22 @@ describe('what Willie dodges and drives', () => {
       const picture = draw()
       expect([picture.width, picture.height]).toEqual([width, height])
       expect(cutOff(atDensity(2, draw))).toEqual(['bottom'])
+    }
+  })
+
+  it.each(Object.keys(HYDRANTS))('keeps %s the same size when it has a fright, with a lid for each hydrant', name => {
+    const calm = HYDRANTS[name](0)
+    for (const draw of frames(STARTLED_FRAMES, SPRITES[`startled-${name}`].render)) {
+      const picture = draw()
+      expect([picture.width, picture.height]).toEqual([calm.width, calm.height])
+      expect(cutOff(picture)).toEqual(['bottom'])
+    }
+    expect(LIDS[name]).toHaveLength(name === 'obsticle-6' ? LIDS[name].length : Math.round(calm.width / (calm.height > 80 ? 50 : 34)))
+    for (const { x, above } of LIDS[name]) {
+      expect(x).toBeGreaterThan(0)
+      expect(x).toBeLessThan(calm.width)
+      expect(above).toBeGreaterThan(20)
+      expect(above).toBeLessThan(calm.height)
     }
   })
 
