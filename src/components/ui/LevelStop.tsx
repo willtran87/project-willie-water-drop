@@ -1,4 +1,4 @@
-import { LEVEL_NAMES } from '../../data/levels'
+import { isCleared, LEVEL_NAMES } from '../../data/levels'
 import type { LevelConfig, LevelProgress } from '../../types'
 import { LockIcon } from './icons'
 import { Sprite } from './Sprite'
@@ -14,8 +14,6 @@ interface LevelStopProps {
   current?: boolean
   onSelect?: () => void
 }
-
-export const isCleared = (progress?: LevelProgress) => Boolean(progress?.completed && progress?.triviaCorrect)
 
 /** One valve on the day's water main. Clearing a level lets the water through to the next. */
 export function LevelStop({ level, progress, unlocked, supplied = false, current = false, onSelect }: LevelStopProps) {

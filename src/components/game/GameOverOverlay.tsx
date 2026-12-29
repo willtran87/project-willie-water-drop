@@ -1,17 +1,21 @@
+import { getCheckpoint, getCheckpoints } from '../../data/levels'
 import { gameEventEmitter, GameEvents } from '../../game/events'
+import type { LevelConfig } from '../../types'
 import { Gauge } from '../ui/Gauge'
 import { Sign } from '../ui/Sign'
 
 interface GameOverOverlayProps {
+  level: LevelConfig
   score: number
-  target: number | null
   /** The best score before this run. */
   best: number
   onRestart: () => void
   onExit: () => void
 }
 
-export function GameOverOverlay({ score, target, best, onRestart, onExit }: GameOverOverlayProps) {
+export function GameOverOverlay({ level, score, best, onRestart, onExit }: GameOverOverlayProps) {
+  const target = level.objective
+  const checkpoint = getCheckpoint(level, score)
   const handleRestart = () => {
     gameEventEmitter.emit(GameEvents.RESTART)
     onRestart()
@@ -19,16 +23,23 @@ export function GameOverOverlay({ score, target, best, onRestart, onExit }: Game
   const goal = target ?? best
 
   return (
-    <Sign title="Game over" delayMs={550}>
+    <Sign title={checkpoint ? 'Bump!' : 'Game over'} delayMs={550}>
       <p className="mt-2 text-lg">
         You scored <strong>{score}</strong>
         {target ? ` of the ${target} you need.` : score > best ? ', your best yet.' : `. Your best is ${best}.`}
       </p>
       {goal > 0 && (
-        <div className="mt-5"><Gauge level={score / goal} mark={target ? best / target : 0} golden={!target && score > best} /></div>
+        <div className="mt-5">
+          <Gauge
+            level={score / goal}
+            mark={target ? best / target : 0}
+            valves={getCheckpoints(level).map(valve => valve / goal)}
+            golden={!target && score > best}
+          />
+        </div>
       )}
       <div className="mt-8 flex flex-wrap gap-4">
-        <button data-first onClick={handleRestart} className="button button-primary flex-1">Try again</button>
+        <button data-first onClick={handleRestart} className="button button-primary flex-1">{checkpoint ? `Carry on from ${checkpoint}` : 'Try again'}</button>
         <button data-back onClick={onExit} className="button flex-1">Level map</button>
       </div>
     </Sign>

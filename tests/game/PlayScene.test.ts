@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { existsSync } from 'node:fs'
 import Phaser from 'phaser'
 import { PlayScene } from '../../src/game/scenes/PlayScene'
 import { PreloadScene } from '../../src/game/scenes/PreloadScene'
+import { play } from '../../src/audio/effects'
 import { gameEventEmitter, GameEvents } from '../../src/game/events'
 import { addSpriteTexture } from '../../src/game/textures'
 import { getLevelById } from '../../src/data/levels'
@@ -28,6 +28,8 @@ vi.hoisted(() => {
 
 // Phaser's source entry point needs an optional debugging package; the bundle doesn't.
 vi.mock('phaser', () => import('phaser/dist/phaser.js' as string))
+
+vi.mock('../../src/audio/effects', () => ({ play: vi.fn() }))
 
 // Tests reach into private scene state
 type Internals = any
@@ -245,12 +247,75 @@ describe('PlayScene', () => {
     expect(level()).toEqual(before)
   })
 
+  it('carries on from the last checkpoint after a bump, at the speed it had there', () => {
+    const started = vi.fn()
+    gameEventEmitter.on(GameEvents.GAME_STARTED, started)
+    startLevel(15)
+    scene.score = 949
+    scene.incrementScore()
+    scene.onPlayerHit()
+    restart()
+    expect(started).toHaveBeenLastCalledWith({ levelId: 15, from: 800 })
+    expect(scene.score).toBe(800)
+    expect(scene.gameSpeed).toBeCloseTo(18)
+
+    gameEventEmitter.emit(GameEvents.RESTART, true)
+    expect(started).toHaveBeenLastCalledWith({ levelId: 15, from: 0 })
+    expect(scene.gameSpeed).toBe(10)
+    gameEventEmitter.off(GameEvents.GAME_STARTED, started)
+  })
+
+  it.each([[11, 20], [31, 29], [41, 10], [51, 18]])('keeps level %i busy, with at least %i obstacles', (levelId, least) => {
+    startLevel(levelId)
+    const spawn = vi.spyOn(scene.obstacleSpawner, levelId === 41 ? 'spawnGrouped' : 'spawnSingle')
+    step(60, 60 * 40)
+    expect(spawn.mock.calls.length).toBeGreaterThanOrEqual(least)
+  })
+
   it('does not accumulate obstacles across restarts', () => {
     startLevel(11)
     const group = scene.data.get('obstacleGroup')
     const initial = group.getLength()
     for (let i = 0; i < 5; i++) restart()
     expect(group.getLength()).toBe(initial)
+  })
+
+  it('has a sound for everything Willie does', () => {
+    const heard = () => vi.mocked(play).mock.calls.splice(0).map(([effect]) => effect).filter(effect => effect !== 'pass')
+    startLevel(21) // Day 2 has double jump, and a target of 400
+    step(60, 30)
+    heard()
+
+    scene.handleJump()
+    step(60, 5)
+    scene.handleJump()
+    expect(heard()).toEqual(['jump', 'jumpAgain'])
+    step(60, 90)
+    expect(heard()).toEqual(['land'])
+
+    scene.score = 99
+    scene.incrementScore()
+    scene.score = 399
+    scene.incrementScore()
+    expect(heard()).toEqual(['milestone', 'goal'])
+
+    restart()
+    scene.onPlayerHit()
+    expect(heard()).toEqual(['hit'])
+    gameEventEmitter.emit(GameEvents.TRIVIA_ANSWERED, true)
+    gameEventEmitter.emit(GameEvents.TRIVIA_ANSWERED, false)
+    expect(heard()).toEqual(['right', 'wrong'])
+
+    startLevel(51)
+    step(60, 30)
+    scene.handleJump()
+    expect(heard()).toEqual(['changeLane'])
+
+    startLevel(12) // A target of 800, so 400 is a checkpoint
+    heard()
+    scene.score = 399
+    scene.incrementScore()
+    expect(heard()).toEqual(['checkpoint'])
   })
 
   it('shows Willie jumping in the air and running on the ground', () => {
@@ -322,14 +387,5 @@ describe('sprites', () => {
       const frame = game!.textures.getFrame(name, 0)
       expect([name, frame.width, frame.height]).toEqual([name, ...size])
     }
-  })
-
-  it('has a file for every sound', () => {
-    const paths: string[] = []
-    PreloadScene.prototype.preload.call({
-      load: { audio: (_key: string, path: string) => paths.push(path) },
-    } as unknown as PreloadScene)
-    expect(paths).not.toHaveLength(0)
-    expect(paths.filter(path => !existsSync(`public/${path}`))).toEqual([])
   })
 })

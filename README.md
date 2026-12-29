@@ -60,15 +60,22 @@ src/
     backdrop.ts            # Sky, hills, town, river, road and ground for each day
     sprites.ts             # List of sprites by name
     canvas.ts              # Turns sprites into images for Phaser and React
+  audio/                   # Every sound is made by code too, with Web Audio
+    songs.ts               # The menu theme and a song for each day
+    notation.ts            # How songs are written down, bar by bar
+    instruments.ts         # Marimba, whistle, steel pan, drums, birds...
+    effects.ts             # Jumps, splashes, chimes, buttons and water
+    music.ts               # Plays the songs, and builds them up during a level
+    mixer.ts               # Loudness, echo and the underwater muffle
+    settings.ts            # Whether sound and music are on
   game/
     textures.ts            # Registers a level's sprites and animations with Phaser
     layout.ts              # Picture size and shape, and sharper drawing on high-resolution screens
     config.ts              # Phaser game configuration
     events.ts              # React <-> Phaser event bridge
-    sound.ts               # Whether sound is on
     timing.ts              # Refresh-rate independent movement
     scenes/
-      PreloadScene.ts      # Audio loading and sprite drawing
+      PreloadScene.ts      # Sprite drawing
       PlayScene.ts         # Main gameplay loop
     objects/
       Player.ts            # Willie / Jet-Willie sprite and physics
@@ -79,22 +86,26 @@ src/
       PhaserGame.tsx       # Phaser lifecycle wrapper
       LevelIntro.tsx       # Water over the screen while a level loads
       HudOverlay.tsx       # Score meter, gauge, pause button and hints
-      PauseMenu.tsx        # Keep running, start over, leave, sound
+      PauseMenu.tsx        # Keep running, start over, leave, sound and music
+      ResumeCountdown.tsx  # 3-2-1 after a pause
       GameOverOverlay.tsx  # Death screen
       TriviaModal.tsx      # Trivia question UI
       LevelClearedOverlay.tsx # Win screen and next level
     ui/
       Water.tsx            # Water that rises and drains between screens
       Sign.tsx             # Panel for menus, questions and results
-      Gauge.tsx            # Pipe that fills with water
+      Gauge.tsx            # Pipe that fills with water, with a valve at each checkpoint
+      HydrantSpray.tsx     # Water arching over Willie in the ending
       LevelStop.tsx        # One level's valve on the day's water main
       icons.tsx            # Button icons
+      ChannelButton.tsx    # Turns sound or music on and off
       Sprite.tsx           # Generated sprite as an image
       Scene.tsx            # A day's landscape for the menus, still or moving
   pages/
     TitlePage.tsx          # Title screen and main menu
     LevelSelectPage.tsx    # Level map for each day
     GamePage.tsx           # Game + HUD + modals
+    EndingPage.tsx         # After every level has been cleared
     NotFoundPage.tsx       # Unknown addresses and level numbers
   data/
     days.ts                # Title, story and tips for each day
@@ -105,16 +116,18 @@ src/
     useScores.ts           # Session scoring state
     useSpriteImage.ts      # Loads generated sprites for the menus
     useMenuKeys.ts         # Arrow keys, Space and Escape in the menus
+    useMenuSounds.ts       # Clicks for buttons and links
   types/
     index.ts               # TypeScript interfaces
 public/
   favicon.svg              # Tab icon
-  apple-touch-icon.png     # Home screen icon on phones
+  manifest.webmanifest     # Lets phones install the game and open it full screen
+  icon-*.png               # Its icons
+  apple-touch-icon.png     # Home screen icon on iPhones
   link-preview.png         # Picture shown when the site is shared
   assets/
     sprites/               # Character and obstacle spritesheets
     environment/           # Ground, clouds, trees, etc.
-    audio/                 # Jump, hit, reach sound effects
     ui/                    # Game over, restart, etc.
 ```
 
@@ -129,19 +142,25 @@ public/
 
 ### Day Progression
 
-Each day introduces new mechanics. Levels 1-5 have score targets (400-2000 pts); Level 6 is a bonus with no objective.
+Each day introduces new mechanics. Levels 1-5 have score targets (400-2000 pts); Level 6 is a bonus with no objective. Clearing levels 1-5 completes a day, and completing all five days leads to the ending.
 
 | Day | Theme | Mechanic |
 |-----|-------|----------|
 | 1 | Drip Training | Single jump, hydrants + water meters |
 | 2 | Double Splash | Double jump unlocked, 4 trivia choices |
-| 3 | Current Affairs | Double jump, denser obstacles |
+| 3 | Current Affairs | Double jump, faster start, denser obstacles |
 | 4 | Meter Madness | Paired water meters at coordinated heights |
 | 5 | Jet-Willie | Water jet truck, lane-switching (foreground/background) |
 
+### Speed and Checkpoints
+
+Levels speed up as the score rises, up to a top speed set for each day. The settings in `src/data/levels.ts` were tuned in a simulation so that every day can be cleared with some room for error, so check any change to them by playing the later levels.
+
+Levels with a target above 400 have a checkpoint every 400 points, shown as valves on the gauge. After a bump, the run carries on from the last one. Bonus runs are a single attempt, without checkpoints.
+
 ### Trivia
 
-When Willie reaches a level's score target he runs to a stop and asks a water conservation trivia question. Answer correctly to clear the level and unlock the next one. Answering incorrectly resets the level.
+When Willie reaches a level's score target he runs to a stop and asks a water conservation trivia question. Every answer comes with a short explanation. Answer correctly to clear the level and unlock the next one. After a wrong answer, Willie runs the last 400 points again and gets another go. `src/data/trivia.ts` lists where the answers were checked.
 
 ### Day 5 Lane Mechanic
 
@@ -153,8 +172,18 @@ The game uses a hybrid React + Phaser architecture:
 
 - **React** handles routing, UI overlays (HUD, game over, trivia), and state persistence
 - **Phaser** handles rendering, physics, input, and gameplay logic
-- **Event bridge** (`gameEventEmitter`) connects the two — React emits `START_LEVEL`, `RESTART`, `PAUSE`, `RESUME`, `MUTE`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `SCORE_CHANGED`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
+- **Event bridge** (`gameEventEmitter`) connects the two — React emits `START_LEVEL`, `RESTART`, `PAUSE`, `RESUME`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `SCORE_CHANGED`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
 - **`pendingLevelId`** resolves the race condition between React's useEffect timing and Phaser's scene lifecycle
+
+### Sound and Music
+
+There are no sound files. Songs are written as text in `src/audio/songs.ts` and played live by small synthesizers, so a tune can be changed by editing its notes.
+
+- Each day has its own song: a bandshell tune, a steel pan, a jig by the creek, evening jazz with ticking meters, and a synth finale for the truck. The menus share a quieter theme.
+- Parts marked `from` join in as the score nears its target, and the tempo rises by up to 12%.
+- Whenever water or a sign covers the game, the music is muffled as if under water.
+- Chimes and fanfares are tuned to the key of the song that is playing.
+- Browsers only allow sound once the player has pressed something, so the title screen is silent until then.
 
 ### Canvas Sizing
 

@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { play } from '../../audio/effects'
 import { LAND_FRAMES } from '../../art/willie'
 
 type PlayerType = 'willie' | 'jet-willie'
@@ -11,7 +12,6 @@ export const ROAD_LIFT = 36
 export const FAR_LANE_TINT = 0x9fa8cf
 
 export class Player extends Phaser.Physics.Arcade.Sprite {
-  private jumpSound: Phaser.Sound.BaseSound
   private jumpCount = 0
   private doubleJumpEnabled = false
   private jumpVelocity = -1600
@@ -37,7 +37,6 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.setOrigin(0, 1)
     this.setDepth(99)
     this.setVisible(false)
-    this.jumpSound = scene.sound.add('jump', { volume: 0.2 })
   }
 
   configure(options: { doubleJump: boolean; jumpVelocity: number; playerType: PlayerType }) {
@@ -72,7 +71,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (body.onFloor()) {
       this.jumpsInAir = 0
       body.setVelocityY(this.jumpVelocity)
-      this.jumpSound.play()
+      play(this.currentType === 'jet-willie' ? 'changeLane' : 'jump')
       this.jumpCount++
 
       // Day 5 jet-willie: jump toggles between foreground/background lanes
@@ -89,7 +88,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.doubleJumpEnabled && this.jumpsInAir < this.maxAirJumps) {
       this.jumpsInAir++
       body.setVelocityY(this.jumpVelocity)
-      this.jumpSound.play()
+      play('jumpAgain')
       this.jumpCount++
       return true
     }

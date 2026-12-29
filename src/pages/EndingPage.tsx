@@ -1,0 +1,53 @@
+import { useEffect, useRef } from 'react'
+import { Navigate } from 'react-router'
+import { useSong } from '../audio/music'
+import { MENU_SONG } from '../audio/songs'
+import { HydrantSpray } from '../components/ui/HydrantSpray'
+import { Prop, Scene, units } from '../components/ui/Scene'
+import { GoLink } from '../components/ui/Water'
+import { getContinueLevel, isComplete, levels } from '../data/levels'
+import { useGameProgress } from '../hooks/useGameProgress'
+import { highlightsChoices } from '../hooks/useMenuKeys'
+
+const QUESTIONS = levels.filter(level => !level.isBonus).length
+const count = (number: number, thing: string) => `${number.toLocaleString('en-US')} ${thing}${number === 1 ? '' : 's'}`
+const fromMiddle = (distance: number) => `calc(50% + ${units(distance)})`
+
+/** The morning after: the hydrants Willie has been dodging all week are opened for him. */
+export function EndingPage() {
+  const { state: { progress, totalJumps, totalDeaths } } = useGameProgress()
+  useSong(MENU_SONG)
+  const first = useRef<HTMLAnchorElement>(null)
+  useEffect(() => { if (highlightsChoices()) first.current?.focus() }, [])
+  if (!isComplete(progress)) return <Navigate to="/" replace />
+
+  return (
+    <main data-menu className="screen ending text-ink">
+      <Scene
+        day={1}
+        sunLeft="16%"
+        landmark="calc(50% - var(--u) * 560)"
+        distant={<Prop name="water-tower-2" right="4%" above={-90} />}
+      >
+        <div className="ending-cast">
+          <Prop name="obsticle-4" left={fromMiddle(-255)} scale={1.15} shadow />
+          <Prop name="obsticle-4" left={fromMiddle(201)} scale={1.15} shadow />
+          <Prop name="willie-cool" left={fromMiddle(-36)} scale={1.4} shadow />
+          <HydrantSpray />
+        </div>
+      </Scene>
+      <div className="ending-words">
+        <h1>The water is flowing</h1>
+        <p>
+          You got Willie through all five days of Water Week,
+          with {QUESTIONS} questions answered, {count(totalJumps, 'jump')} and {count(totalDeaths, 'bump')}.
+        </p>
+        <p className="ending-tip">Here is one to try today: turn off the tap while you brush your teeth. It saves up to 8 gallons a day.</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-4 [@media(height<520px)]:mt-3">
+          <GoLink ref={first} to={`/game/${getContinueLevel(progress).id}`} className="button button-primary">Play a bonus run</GoLink>
+          <GoLink data-back to="/" className="button">Title screen</GoLink>
+        </div>
+      </div>
+    </main>
+  )
+}

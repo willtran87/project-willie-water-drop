@@ -6,6 +6,8 @@ interface ScoreState {
   target: number | null
   jumps: number
   levelId: number | null
+  /** The checkpoint this run set off from, or 0. */
+  startedFrom: number
   isRunning: boolean
   isDead: boolean
   objectiveReached: boolean
@@ -17,6 +19,7 @@ export function useScores() {
     target: null,
     jumps: 0,
     levelId: null,
+    startedFrom: 0,
     isRunning: false,
     isDead: false,
     objectiveReached: false,
@@ -32,12 +35,13 @@ export function useScores() {
       }))
     }
 
-    const onGameStarted = (data: { levelId: number }) => {
+    const onGameStarted = ({ levelId, from }: { levelId: number; from: number }) => {
       setState({
-        score: 0,
+        score: from,
         target: null,
         jumps: 0,
-        levelId: data.levelId,
+        levelId,
+        startedFrom: from,
         isRunning: true,
         isDead: false,
         objectiveReached: false,
@@ -79,7 +83,7 @@ export function useScores() {
 
   const reset = useCallback(() => {
     setState({
-      score: 0, target: null, jumps: 0, levelId: null,
+      score: 0, target: null, jumps: 0, levelId: null, startedFrom: 0,
       isRunning: false, isDead: false, objectiveReached: false,
     })
   }, [])

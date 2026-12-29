@@ -5,9 +5,11 @@ export interface LevelConfig {
   objective: number | null
   startSpeed: number
   speedIncrement: number
+  topSpeed: number
   spawnRateMultiplier: number
   obstacleTypes: string[]
   obstaclePattern: 'random' | 'grouped'
+  /** How far beyond the right edge obstacles start out. */
   spawnRange: [number, number]
   backgroundColor: string
   canDoubleJump: boolean
@@ -23,6 +25,8 @@ export interface TriviaQuestion {
   options: string[]
   correctIndex: number
   timeLimit: number
+  /** Explains the answer, whichever one was picked. */
+  fact: string
 }
 
 export interface LevelProgress {
