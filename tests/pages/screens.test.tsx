@@ -104,6 +104,7 @@ describe('title screen and maps', () => {
       open('/ending')
       expect(screen.getByRole('heading', { name: 'The water is flowing' })).toBeInTheDocument()
       expect(screen.getByText(/25 questions answered, 1,204 jumps and 1 bump\./)).toBeInTheDocument()
+      expect(screen.getByText(/None of the 25 runaway rubber ducks came along\./)).toBeInTheDocument()
     })
 
     it('marks every stop on the map as complete', () => {

@@ -1,10 +1,12 @@
 import Phaser from 'phaser'
 import { play } from '../../audio/effects'
-import { WILLIE_FRAMES, WILLIE_HEADROOM, WILLIE_MARGIN, WILLIE_WIDTH } from '../../art/willie'
+import { WILLIE_FRAMES, WILLIE_HEIGHT, WILLIE_MARGIN, WILLIE_WIDTH } from '../../art/willie'
 import { prefersStillness } from '../../components/ui/Water'
 import { FAR_LANE_TINT } from '../layout'
 import { prepareSprite } from '../textures'
 import { toReferenceFrames } from '../timing'
+import { STATE_FRAMES } from '../../art/states'
+import type { State } from '../../types'
 
 type PlayerType = 'willie' | 'jet-willie'
 
@@ -16,15 +18,30 @@ export const ROAD_LIFT = 36
 export const ROAD_SHADOW_TINT = 0x000000
 const LANE_DEPTH = { near: 100, far: 5 }
 
+const GRAVITY = 5000
+/** How he moves when he isn't liquid. A single jump still clears anything, in both states. */
+const STATES: Record<State, { gravity: number; jump: number; airJump: number; airJumps: number; height: number }> = {
+  ice: { gravity: GRAVITY, jump: -1600, airJump: 0, airJumps: 0, height: 66 },
+  steam: { gravity: 2500, jump: -930, airJump: -750, airJumps: 3, height: 74 },
+}
+const DROP_SPEED = 2400
+// Pressed this many seconds before he lands, it is the next jump that is wanted
+const TOO_LATE_TO_DROP = 0.13
+// His own height, and how far the bottom of his frame is below his feet
+const HEIGHT = 88
+const BELOW_FEET = 1
 // Willie counts as falling a little before the top of a jump, and falls at about the speed he took off with
 const FALLING_FROM = 250
 
 export class Player extends Phaser.Physics.Arcade.Sprite {
   private jumpCount = 0
-  private doubleJumpEnabled = false
   private jumpVelocity = -1600
   private jumpsInAir = 0
-  private maxAirJumps = 1
+  private maxAirJumps = 0
+  private airJumpVelocity = -1600
+  private gravity = GRAVITY
+  private water?: State
+  private isDropping = false
   private currentType: PlayerType = 'willie'
   private inBackground = false
   private isRunning = false
@@ -37,14 +54,21 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     scene.physics.add.existing(this)
 
     const body = this.body as Phaser.Physics.Arcade.Body
-    body.setGravityY(5000)
+    body.setGravityY(GRAVITY)
     body.setCollideWorldBounds(true)
     this.setVisible(false)
   }
 
-  configure(options: { doubleJump: boolean; jumpVelocity: number; playerType: PlayerType }) {
-    this.doubleJumpEnabled = options.doubleJump
-    this.jumpVelocity = options.jumpVelocity
+  configure(options: { doubleJump: boolean; jumpVelocity: number; playerType: PlayerType; state?: State }) {
+    const { gravity, jump, airJump, airJumps, height } = options.state
+      ? STATES[options.state]
+      : { gravity: GRAVITY, jump: options.jumpVelocity, airJump: options.jumpVelocity, airJumps: options.doubleJump ? 1 : 0, height: HEIGHT }
+    this.water = options.state
+    this.gravity = gravity
+    this.jumpVelocity = jump
+    this.airJumpVelocity = airJump
+    this.maxAirJumps = airJumps
+    this.isDropping = false
     this.currentType = options.playerType
     this.inBackground = false
     this.lift = 0
@@ -59,14 +83,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       body.setSize(350, 200)
       body.setOffset(0, TRUCK_OVERHANG)
     } else {
-      this.setTexture('willie')
+      this.setTexture(this.water ? `willie-${this.water}` : 'willie')
       // The room around him is for his arms, and has nothing to do with where he is or what he hits
       this.setOrigin(WILLIE_MARGIN / WILLIE_WIDTH, 1)
       this.setDepth(99)
       const body = this.body as Phaser.Physics.Arcade.Body
-      body.setSize(54, 88)
-      body.setOffset(WILLIE_MARGIN + 21, WILLIE_HEADROOM + 5)
+      body.setSize(54, height)
+      body.setOffset(WILLIE_MARGIN + 21, WILLIE_HEIGHT - BELOW_FEET - height)
     }
+    ;(this.body as Phaser.Physics.Arcade.Body).setGravityY(gravity)
   }
 
   jump(): boolean {
@@ -75,7 +100,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (body.onFloor()) {
       this.jumpsInAir = 0
       body.setVelocityY(this.jumpVelocity)
-      play(this.currentType === 'jet-willie' ? 'changeLane' : 'jump')
+      play(this.currentType === 'jet-willie' ? 'changeLane' : this.water === 'steam' ? 'puff' : 'jump')
       this.jumpCount++
 
       // Day 5 jet-willie: jump toggles between foreground/background lanes
@@ -86,17 +111,34 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       return true
     }
 
-    if (this.doubleJumpEnabled && this.jumpsInAir < this.maxAirJumps) {
+    if (this.jumpsInAir < this.maxAirJumps) {
       this.jumpsInAir++
-      body.setVelocityY(this.jumpVelocity)
-      play('jumpAgain')
-      if (this.currentType === 'willie') this.play('willie-spin')
+      // Never slower than he is already going up
+      body.setVelocityY(Math.min(body.velocity.y, this.airJumpVelocity))
+      play(this.water === 'steam' ? 'puff' : 'jumpAgain')
+      if (this.currentType === 'willie' && !this.water) this.play('willie-spin')
       this.jumpCount++
       return true
     }
 
     return false
   }
+
+  /** A block of ice can't jump in mid-air, but it can stop pretending to fly. Says whether it did. */
+  drop(): boolean {
+    const body = this.body as Phaser.Physics.Arcade.Body
+    if (this.water !== 'ice' || body.onFloor()) return false
+    const fall = this.scene.physics.world.bounds.bottom - body.bottom
+    const landsIn = (Math.sqrt(body.velocity.y ** 2 + 2 * this.gravity * fall) - body.velocity.y) / this.gravity
+    if (this.isDropping || landsIn < TOO_LATE_TO_DROP) return false
+    this.isDropping = true
+    body.setVelocityY(DROP_SPEED)
+    play('plunge')
+    return true
+  }
+
+  /** Seconds from taking off to landing, if he doesn't jump again. */
+  get airTime(): number { return (-2 * this.jumpVelocity) / this.gravity }
 
   isInBackground(): boolean { return this.inBackground }
   /** Whether he is drawn on the road, which he reaches a moment after setting off for it. */
@@ -132,8 +174,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     if (this.isAirborne) {
       this.isAirborne = false
-      this.play('willie-land')
-      this.emit('land')
+      if (!this.water) this.play('willie-land')
+      this.emit('land', this.isDropping)
+      this.isDropping = false
+    } else if (this.water) {
+      this.play(`willie-${this.water}`, true)
     } else if (this.anims.getName() !== 'willie-land') {
       this.play('willie-run', true)
     } else if (!this.anims.isPlaying) {
@@ -144,6 +189,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   /** Stretched at take-off, round at the top and reaching for the ground on the way down, however long that takes. */
   private showFlight(speed: number) {
+    if (this.water) {
+      const progress = (speed - this.jumpVelocity) / (-2 * this.jumpVelocity)
+      this.setTexture(`willie-${this.water}-jump`)
+      this.setFrame(Phaser.Math.Clamp(Math.floor(progress * STATE_FRAMES.jump), 0, STATE_FRAMES.jump - 1))
+      return
+    }
     const isFalling = speed >= FALLING_FROM
     const pose = isFalling ? 'fall' : 'jump'
     const progress = isFalling
@@ -179,7 +230,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.currentType === 'jet-willie') {
       this.play('willie-jet')
     } else {
-      this.play('willie-run')
+      this.play(this.water ? `willie-${this.water}` : 'willie-run')
     }
   }
 
@@ -207,13 +258,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   /** Waits at the start of a run. The truck just stands there. */
   getReady() {
     this.stopRunning()
-    if (this.currentType === 'willie') this.act('willie-idle')
+    if (this.currentType === 'willie') this.act(this.water ? `willie-${this.water}` : 'willie-idle')
   }
 
   hurt() {
     this.stopRunning()
     if (this.currentType === 'jet-willie') {
       this.setTexture('jet-willie-hurt')
+    } else if (this.water) {
+      this.act(`willie-${this.water}-hurt`)
     } else {
       this.setTexture('willie-hurt')
       // First the bump, and then he sees stars

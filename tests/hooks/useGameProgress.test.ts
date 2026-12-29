@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
-import { completeLevel, eraseProgress, keepScore, recordLevelAttempt, useGameProgress } from '../../src/hooks/useGameProgress'
+import { isDuckFound, completeLevel, eraseProgress, keepScore, recordLevelAttempt, useGameProgress } from '../../src/hooks/useGameProgress'
 
 describe('useGameProgress', () => {
   beforeEach(() => {
@@ -111,6 +111,20 @@ describe('useGameProgress', () => {
     expect(renderHook(() => useGameProgress()).result.current.state.facts).toEqual(['11-1', '11-2'])
     act(() => { result.current.eraseProgress() })
     expect(result.current.state.facts).toEqual([])
+  })
+
+  it('keeps each rubber duck once, whatever becomes of the run', () => {
+    localStorage.setItem('willie-water-drop', JSON.stringify({ progress: {}, ducks: [12, 12, '13', 16, 99, null] }))
+    const { result } = renderHook(() => useGameProgress())
+    // There are none on bonus runs, or on levels that don't exist
+    expect(result.current.state.ducks).toEqual([12])
+    act(() => { result.current.catchDuck(34) })
+    act(() => { result.current.catchDuck(34) })
+    act(() => { result.current.recordLevelAttempt(34, 40) })
+    expect(result.current.state.ducks).toEqual([12, 34])
+    expect([isDuckFound(34), isDuckFound(35)]).toEqual([true, false])
+    act(() => { result.current.eraseProgress() })
+    expect(result.current.state.ducks).toEqual([])
   })
 
   it('gives players from before there were facts the ones they have earned', () => {

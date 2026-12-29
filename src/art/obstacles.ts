@@ -3,6 +3,7 @@ import { ball, cylinder, flat, paintSprite, ramp, rounded, vertical, type Painte
 import { FURNITURE } from './scenery'
 import { createRandom } from './noise'
 import { gritted, INK, inked, openMouth, pieEye, stroke, type Pin } from './toon'
+import { WATER } from './willie'
 
 export const HYDRANT_FRAMES = 6
 export const METER_FRAMES = 12
@@ -12,6 +13,7 @@ const RED = ramp('#8a1f27', '#c93833', '#e2604f')
 const RED_SHADE = ramp('#7f2026')
 const STEEL = ramp('#7f8b95', '#c4ccd1', '#f2f4f4')
 const WHITE = ramp('#ffffff')
+const MOUTH = ramp('#5c1226')
 
 // Whatever Willie has to dodge is inked like he is: heavily all the way round, and lightly where its parts meet
 const AROUND = 1.5
@@ -37,11 +39,33 @@ function laugh(p: Painter, x: number, y: number, size: number, mouthY: number) {
   openMouth(p, asIs, x, mouthY, 8.6 * size, 9.4 * size, 1.2 * size)
 }
 
-export type HydrantMood = 'cross' | 'merry' | 'laughing'
+export type HydrantMood = 'cross' | 'merry' | 'laughing' | 'startled'
+
+/** Eyes on whatever is going over, a gulp for a mouth, and brows as high as they go. */
+function gulp(p: Painter, x: number, y: number, mouthY: number, swallow: number) {
+  for (const side of [-1, 1]) {
+    pieEye(p, asIs, x + side * 5.4, y, { rx: 4.9, ry: 6.6, pupil: 0.62, lookX: -1.4, lookY: -2.8, lidColors: RED })
+    stroke(p, asIs, [[x + side * 3, y - 8.9], [x + side * 5.8, y - 9.7], [x + side * 8.6, y - 8.5]], 0.9)
+  }
+  inked(p, ellipse(x, mouthY, 3.4 + swallow, 4.6 - swallow), MOUTH, flat(0), 0.95)
+}
+
+/** The nut and the bonnet on top of a hydrant, which is all that comes off when it pops. */
+const lid = (cx: number, sink: number) => ({
+  nut: rect(cx - 3.5, 3 + sink, cx + 3.5, 10 + sink, 1.4),
+  bonnet: intersect(ellipse(cx, 22 + sink, 13.4, 15), rect(cx - 25, 0, cx + 25, 22 + sink)),
+})
+
+function paintLid(p: Painter, cx: number, sink: number, between: number) {
+  const { nut, bonnet } = lid(cx, sink)
+  p.paint(nut, RED, cylinder(cx, 5))
+  inked(p, bonnet, RED, ball(cx, 24 + sink, 15, 18), between)
+  p.paint(line(cx - 7.4, 17 + sink, cx - 4.6, 12.4 + sink, 1.1), WHITE, flat(0), { alpha: 0.6 })
+}
 
 /**
  * Draws one hydrant in 50x96 units, standing on the bottom edge. `scale` is its size, so that every line is as heavy
- * as the next. `sink` is how far its top half has squashed down, as it bobs to the music.
+ * as the next. `sink` is how far its top half has squashed down, as it bobs to the music. A startled one has lost its lid.
  */
 function hydrant(p: Painter, scale: number, sink = 0, mood: HydrantMood = 'cross') {
   const cx = 25
@@ -55,9 +79,9 @@ function hydrant(p: Painter, scale: number, sink = 0, mood: HydrantMood = 'cross
   // It bulges a little as it squashes
   const barrel = rect(12.6 - sink * 0.35, 22 + sink, 37.4 + sink * 0.35, 82, 2)
   const collar = rect(10, 22 + sink, 40, 28 + sink, 1.6)
-  const nut = rect(21.5, 3 + sink, 28.5, 10 + sink, 1.4)
-  const bonnet = intersect(ellipse(cx, 22 + sink, 13.4, 15), rect(0, 0, 50, 22 + sink))
-  for (const part of [...outlets.flatMap(({ pipe, cap }) => [pipe, cap]), foot, base, barrel, collar, nut, bonnet]) inked(p, part, RED, flat(0), around)
+  const isOpen = mood === 'startled'
+  const top = isOpen ? [ellipse(cx, 22 + sink, 12.4, 3.4)] : Object.values(lid(cx, sink))
+  for (const part of [...outlets.flatMap(({ pipe, cap }) => [pipe, cap]), foot, base, barrel, collar, ...top]) inked(p, part, RED, flat(0), around)
 
   // Side outlets sit behind the barrel
   for (const { pipe, cap } of outlets) {
@@ -68,10 +92,9 @@ function hydrant(p: Painter, scale: number, sink = 0, mood: HydrantMood = 'cross
   inked(p, base, RED, iron(20), between)
   inked(p, foot, RED, iron(24), between)
   p.paint(rect(13, 28 + sink, 37, 32 + sink), RED_SHADE, flat(0), { alpha: 0.4 })
-  // Operating nut, bonnet and collar
-  p.paint(nut, RED, iron(5))
-  inked(p, bonnet, RED, ball(cx, 24 + sink, 15, 18), between)
-  p.paint(line(17.6, 17 + sink, 20.4, 12.4 + sink, 1.1), WHITE, flat(0), { alpha: 0.6 })
+  // Operating nut, bonnet and collar, or the water inside
+  if (isOpen) inked(p, top[0], WATER, vertical(18 + sink, 26 + sink, 0.2, 1), between)
+  else paintLid(p, cx, sink, between)
   inked(p, collar, RED, iron(17), between)
   // One long highlight down the barrel
   p.paint(rect(15.6, 58, 17.4, 76, 0.9), WHITE, flat(0), { alpha: 0.4 })
@@ -81,6 +104,8 @@ function hydrant(p: Painter, scale: number, sink = 0, mood: HydrantMood = 'cross
     gritted(p, asIs, cx, 61 + sink * 0.7, 7.6, 3.6)
   } else if (mood === 'laughing') {
     laugh(p, cx, 38.6 + sink, 1, 55 + sink * 0.7)
+  } else if (mood === 'startled') {
+    gulp(p, cx, 41 + sink, 61 + sink * 0.7, -sink * 0.3)
   } else {
     for (const side of [-1, 1]) pieEye(p, asIs, cx + side * 5.3, 38 + sink, { rx: 4.5, ry: 6.2, pupil: 0.8, lidColors: RED })
     openMouth(p, asIs, cx, 56 + sink * 0.7, 7.6, 7, 1.4)
@@ -92,23 +117,48 @@ function hydrant(p: Painter, scale: number, sink = 0, mood: HydrantMood = 'cross
 /** Down with a bump, and slowly up again. */
 const BOB = [0, 1.6, 2.4, 1.8, 1, 0.4]
 
-const row = (width: number, height: number, ...hydrants: readonly (readonly [x: number, scale: number])[]) => (frame = 0, mood?: HydrantMood): Raster =>
-  paintSprite(width, height, p => {
-    // The line under the foot is what touches the path. Neighbours bob in turn.
-    for (const [i, [x, scale]] of hydrants.entries()) hydrant(p.at(x - 25 * scale, height - 95 * scale - AROUND - 0.3, scale), scale, BOB[(frame + i * 3) % HYDRANT_FRAMES], mood)
-  })
+/** With a start, so it stretches up, and then it trembles. */
+const START = [-2.2, -3.4, -2.6, -3.2]
+export const STARTLED_FRAMES = START.length
 
 const TALL = 0.98
 const SHORT = 0.7
 
-export const HYDRANTS: Record<string, (frame?: number, mood?: HydrantMood) => Raster> = {
-  'obsticle-1': row(34, 70, [17, SHORT]),
-  'obsticle-2': row(68, 70, [17, SHORT], [51, SHORT]),
-  'obsticle-3': row(102, 70, [17, SHORT], [51, 0.6], [85, SHORT]),
-  'obsticle-4': row(50, 96, [25, TALL]),
-  'obsticle-5': row(100, 96, [25, TALL], [75, TALL]),
-  'obsticle-6': row(150, 98, [24, TALL], [60, 0.62], [96, TALL], [132, 0.62]),
+interface Row { size: readonly [width: number, height: number]; hydrants: readonly (readonly [x: number, scale: number])[] }
+const ROWS: Record<string, Row> = {
+  'obsticle-1': { size: [34, 70], hydrants: [[17, SHORT]] },
+  'obsticle-2': { size: [68, 70], hydrants: [[17, SHORT], [51, SHORT]] },
+  'obsticle-3': { size: [102, 70], hydrants: [[17, SHORT], [51, 0.6], [85, SHORT]] },
+  'obsticle-4': { size: [50, 96], hydrants: [[25, TALL]] },
+  'obsticle-5': { size: [100, 96], hydrants: [[25, TALL], [75, TALL]] },
+  'obsticle-6': { size: [150, 98], hydrants: [[24, TALL], [60, 0.62], [96, TALL], [132, 0.62]] },
 }
+
+// The line under the foot is what touches the path
+const topOf = (height: number, scale: number) => height - 95 * scale - AROUND - 0.3
+
+const row = ({ size: [width, height], hydrants }: Row) => (frame = 0, mood?: HydrantMood): Raster =>
+  paintSprite(width, height, p => {
+    // Neighbours bob in turn
+    for (const [i, [x, scale]] of hydrants.entries()) {
+      const sink = mood === 'startled' ? START[(frame + i) % STARTLED_FRAMES] : BOB[(frame + i * 3) % HYDRANT_FRAMES]
+      hydrant(p.at(x - 25 * scale, topOf(height, scale), scale), scale, sink, mood)
+    }
+  })
+
+export const HYDRANTS: Record<string, (frame?: number, mood?: HydrantMood) => Raster> =
+  Object.fromEntries(Object.entries(ROWS).map(([name, hydrants]) => [name, row(hydrants)]))
+
+/** The lid of a tall hydrant, which stands on the bottom edge. */
+export const renderLid = (): Raster => paintSprite(32, 23, p => {
+  for (const part of Object.values(lid(25, 0))) inked(p, part, RED, flat(0), AROUND / TALL)
+  paintLid(p, 25, 0, BETWEEN / TALL)
+}, { x: 16 - 25 * TALL, y: 21 - 22 * TALL, scale: TALL })
+
+/** Where the lids in each row of hydrants go: how far along, how far above the path, and their size next to the drawing of one. */
+export const LIDS: Record<string, readonly { x: number; above: number; size: number }[]> =
+  Object.fromEntries(Object.entries(ROWS).map(([name, { size: [, height], hydrants }]) =>
+    [name, hydrants.map(([x, scale]) => ({ x, above: height - topOf(height, scale) - 24 * scale, size: scale / TALL }))]))
 
 /** The number wheels of a meter, reading 0457, as strokes on a grid two wide and four high. */
 const METER_DIGITS: readonly Point[][] = [

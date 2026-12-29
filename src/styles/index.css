@@ -549,6 +549,125 @@ a.icon-button:active {
   transition: none;
 }
 
+/* ---- Poking whoever is in the picture ---- */
+
+.title-screen .landscape, .title-screen .light { pointer-events: none; }
+.title-screen .logo { pointer-events: none; }
+
+.poke {
+  position: relative;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.poke-body { transform-origin: 50% 100%; }
+.poke-jiggle > .poke-body { animation: jiggle ease-out; }
+.poke-toot > .poke-body { animation: toot ease-out; }
+.poke-squirt > .poke-body { animation: toot ease-out; }
+.poke-sneeze > .poke-body { transform-origin: 50% 50%; animation: sneeze ease-in-out; }
+.poke-burp > .poke-body { animation: burp ease-in-out; }
+
+@keyframes jiggle {
+  12% { transform: scale(1.22, 0.72); }
+  28% { transform: scale(0.84, 1.2); }
+  44% { transform: scale(1.12, 0.88) rotate(4deg); }
+  60% { transform: scale(0.94, 1.07) rotate(-3deg); }
+  78% { transform: scale(1.03, 0.97) rotate(1deg); }
+}
+
+@keyframes toot {
+  20% { transform: scale(1.05, 0.9); }
+  50% { transform: scale(0.98, 1.05); }
+}
+
+/* Aah, aaah, choo */
+@keyframes sneeze {
+  16% { transform: scale(1.06) rotate(-5deg); }
+  24% { transform: scale(1.02) rotate(-3deg); }
+  44% { transform: scale(1.18) rotate(-12deg); }
+  50% { transform: scale(0.82) rotate(12deg) translateY(12%); }
+  62% { transform: scale(1.08) rotate(-3deg); }
+  76% { transform: scale(0.98) rotate(1deg); }
+}
+
+@keyframes burp {
+  26% { transform: scale(1.035, 0.975); }
+  34% { transform: scale(0.98, 1.03); }
+  40% { transform: scale(1.03, 0.98); }
+  46% { transform: scale(0.985, 1.02); }
+  52% { transform: scale(1.025, 0.985); }
+  64% { transform: scale(0.995, 1.01); }
+}
+
+/* The clouds get out of the way of a sneeze */
+.scene:has(.poke-sneeze) .clouds { animation: blown 1.5s ease-out; }
+
+@keyframes blown {
+  0%, 48% { transform: none; }
+  62% { transform: translateX(calc(var(--u) * 46)); }
+}
+
+/* Everything flies from the middle of whoever was poked: hydrants from their top, and the tower from its mouth */
+.poke-bits {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.poke-squirt .poke-bits { top: 22%; }
+.poke-burp .poke-bits { top: 26%; }
+.poke-jiggle .poke-bits { top: 40%; }
+.poke-toot .poke-bits { left: 5%; top: 78%; }
+
+.poke-bits > span {
+  position: absolute;
+  opacity: 0;
+  animation: fly-across 0.75s linear;
+}
+
+.poke-bits img {
+  max-width: none;
+  translate: -50% -50%;
+  animation: fly-up 0.75s both;
+}
+
+.poke-bits-float > span { animation: drift-off 0.85s ease-out; }
+.poke-bits-float img { animation: none; }
+
+@keyframes fly-across {
+  0%, 85% { opacity: 1; }
+  from { transform: none; }
+  to { transform: translateX(var(--x)); opacity: 0; }
+}
+
+@keyframes fly-up {
+  from { transform: none; animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1); }
+  45% { transform: translateY(var(--y)); animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33); }
+  to { transform: translateY(calc(var(--u) * 40)); }
+}
+
+@keyframes drift-off {
+  from { transform: scale(0.5); opacity: 1; }
+  to { transform: translate(var(--x), var(--y)) scale(1.5); opacity: 0; }
+}
+
+.poke-lid {
+  position: absolute;
+  max-width: none;
+  translate: -50% 0;
+  animation: pop-off 0.9s both;
+}
+
+@keyframes pop-off {
+  from { transform: none; animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1); }
+  50% { transform: translateY(calc(var(--u) * -120)) rotate(200deg); animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33); }
+  to { transform: rotate(360deg); }
+}
+
 /* ---- Weather, which changes gently on the level map ---- */
 
 @property --top { syntax: "<color>"; inherits: false; initial-value: white; }
@@ -1031,6 +1150,15 @@ a.icon-button:active {
 
 .map-stop .valve { border-width: 0.22rem; }
 .map-stop .stop-done { top: -0.3rem; right: calc(50% - var(--valve) / 2 - 0.5rem); }
+
+/* The level's rubber duck, sitting on top of its valve */
+.stop-duck {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  translate: -50% -74%;
+  pointer-events: none;
+}
 
 .map-tag {
   display: block;

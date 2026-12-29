@@ -1,6 +1,9 @@
 /** What the sky is doing during a level. `puddles` is fine weather after a shower. */
 export type Weather = 'clear' | 'puddles' | 'breezy' | 'cloudy' | 'rain'
 
+/** What Willie is when he isn't liquid. */
+export type State = 'ice' | 'steam'
+
 export interface LevelConfig {
   id: number
   day: number
@@ -23,6 +26,8 @@ export interface LevelConfig {
   canvasSize: [number, number]
   waterTower: string
   isBonus: boolean
+  /** Set on the bonus runs that Willie spends frozen or boiled. */
+  state?: State
   weather: Weather
 }
 
@@ -52,4 +57,6 @@ export interface GameState {
   totalDeaths: number
   /** The ids of the questions answered correctly. */
   facts: string[]
+  /** The levels whose runaway rubber duck has been caught. */
+  ducks: number[]
 }

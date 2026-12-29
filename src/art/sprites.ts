@@ -1,12 +1,16 @@
 import type { Raster } from './raster'
 import { renderFringe, renderGround, renderHills, renderGrain, renderLawn, renderMeadow, renderPaper, renderPuddle, renderRain, renderRiver, renderRoad, renderSky, renderStars, renderTown } from './backdrop'
-import { BIRD_FRAMES, DUCK_FRAMES, renderBird, renderDucks, renderFirefly, renderPuff } from './critters'
+import { BIRD_FRAMES, BLOOM_FRAMES, BLOOMS, DUCK_FRAMES, GOOSE_FRAMES, PERISCOPE_FRAMES, RUNAWAY_FRAMES, renderBird, renderBloom, renderDucks, renderFirefly, renderGoose, renderPeriscope, renderPuff, renderRubberDuck, renderRunawayDuck } from './critters'
 import { renderHeadlights, renderLandmark, renderStreetLamp } from './landmarks'
 import { renderFlag, renderMap } from './maps'
-import { HYDRANT_FRAMES, HYDRANTS, LAUGH_FRAMES, LAUGHING, METER_FRAMES, renderRootBall, renderShadow, renderTrafficCone, renderWaterMeter, ROOT_FRAMES } from './obstacles'
+import { HYDRANT_FRAMES, HYDRANTS, LAUGH_FRAMES, LAUGHING, METER_FRAMES, renderLid, renderRootBall, renderShadow, renderTrafficCone, renderWaterMeter, ROOT_FRAMES, STARTLED_FRAMES } from './obstacles'
+import { RHYMES, signName } from '../data/rhymes'
 import { renderBench, renderCloud, renderFountain, renderSignpost, renderTree, renderWaterTower } from './scenery'
+import { renderRoadSign } from './signs'
 import { renderSun, renderSunFace, renderTowerFace, SUN_FRAMES, TOWER_FACE_FRAMES } from './sun'
-import { DRIVE_FRAMES, renderJetBig, renderJetSmall, renderJetWillie, renderMeterVan, renderStepVanBig, renderStepVanSmall, renderUtilityTruck } from './vehicles'
+import { DRIVE_FRAMES, renderJetBig, renderJetSmall, renderJetWillie, renderMeterVan, renderSnowplow, renderStepVanBig, renderStepVanSmall, renderUtilityTruck } from './vehicles'
+import type { State } from '../types'
+import { renderState, STATE_FRAMES, type StatePose } from './states'
 import { renderDroplet, renderLogo, renderWillie, WILLIE_FRAMES } from './willie'
 
 interface Sprite {
@@ -18,6 +22,7 @@ interface Sprite {
 
 const still = (render: () => Raster): Sprite => ({ frames: 1, render })
 const animated = (frames: number, fps: number, render: (frame: number) => Raster): Sprite => ({ frames, fps, render })
+const state = (kind: State, pose: StatePose, fps?: number): Sprite => ({ frames: STATE_FRAMES[pose], fps, render: frame => renderState(kind, pose, frame) })
 const willie = (pose: keyof typeof WILLIE_FRAMES, fps?: number): Sprite => ({ frames: WILLIE_FRAMES[pose], fps, render: frame => renderWillie(pose, frame) })
 
 // Trees and houses are arranged a little differently on every visit.
@@ -80,6 +85,12 @@ export const SPRITES: Record<string, Sprite> = {
   'willie-cool': willie('cool', 16),
   'willie-professor': willie('professor', 12),
   'willie-sobbing': willie('sobbing', 12),
+  'willie-ice': state('ice', 'go', 12),
+  'willie-ice-jump': state('ice', 'jump'),
+  'willie-ice-hurt': state('ice', 'hurt', 14),
+  'willie-steam': state('steam', 'go', 12),
+  'willie-steam-jump': state('steam', 'jump'),
+  'willie-steam-hurt': state('steam', 'hurt', 14),
   'jet-willie': animated(DRIVE_FRAMES, 14, i => renderJetWillie('drive', i)),
   'jet-willie-idle': still(() => renderJetWillie('drive')),
   'jet-willie-hurt': still(() => renderJetWillie('hurt')),
@@ -99,6 +110,9 @@ export const SPRITES: Record<string, Sprite> = {
   'stars': still(renderStars),
 
   ...Object.fromEntries(Object.entries(HYDRANTS).map(([name, render]) => [name, animated(HYDRANT_FRAMES, 12, render)])),
+  // As he takes off over them
+  ...Object.fromEntries(Object.entries(HYDRANTS).map(([name, render]) => [`startled-${name}`, animated(STARTLED_FRAMES, 16, frame => render(frame, 'startled'))])),
+  'hydrant-lid': still(renderLid),
   // Opened for Willie once the work is done, so it is pleased to see him
   'hydrant-open': still(() => HYDRANTS['obsticle-4'](0, 'merry')),
   ...Object.fromEntries(Object.entries(LAUGHING).map(([name, render]) => [name, animated(LAUGH_FRAMES, 12, render)])),
@@ -114,12 +128,21 @@ export const SPRITES: Record<string, Sprite> = {
 
   'bird': animated(BIRD_FRAMES, 14, renderBird),
   'ducks': animated(DUCK_FRAMES, 7, renderDucks),
+  'rubber-duck': still(renderRubberDuck),
+  'runaway-duck': animated(RUNAWAY_FRAMES, 8, renderRunawayDuck),
+  // These only turn up once in a while
+  'goose': animated(GOOSE_FRAMES, 11, renderGoose),
+  'periscope': animated(PERISCOPE_FRAMES, 7, renderPeriscope),
+  'snowplow': animated(DRIVE_FRAMES, 10, renderSnowplow),
   'firefly': still(renderFirefly),
+  ...Object.fromEntries(Array.from({ length: BLOOMS }, (_, kind) => [`bloom-${kind}`, animated(BLOOM_FRAMES, 16, frame => renderBloom(kind, frame))])),
 
   'bench': still(renderBench),
   'signpost': still(renderSignpost),
   'traffic-cone': still(renderTrafficCone),
   'water-fountain': still(renderFountain),
+  ...Object.fromEntries(Object.entries(RHYMES).flatMap(([day, rhymes]) => rhymes.flatMap((signs, rhyme) =>
+    signs.map((text, sign) => [signName(Number(day), rhyme, sign), still(() => renderRoadSign(text))])))),
   'street-lamp': still(renderStreetLamp),
   'headlights': still(renderHeadlights),
 

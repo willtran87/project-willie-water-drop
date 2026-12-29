@@ -28,6 +28,8 @@ export class ObstacleSpawner {
   private respawnTime = 0
   private isStopped = false
   private config: LevelConfig
+  /** May put something else where the next obstacle would have gone. Says whether it did. */
+  standIn?: (x: number) => boolean
 
   constructor(
     private scene: Phaser.Scene,
@@ -61,7 +63,14 @@ export class ObstacleSpawner {
     // respawnTime += dt * gameSpeed * spawnRateMultiplier; spawn when >= 1500
     this.respawnTime += dt * gameSpeed * this.config.spawnRateMultiplier
     if (this.respawnTime >= 1500) {
-      if (this.config.obstaclePattern === 'grouped') {
+      const isGrouped = this.config.obstaclePattern === 'grouped'
+      const [nearest, farthest] = isGrouped ? PAIR_DISTANCES : this.config.spawnRange
+      // Right in the middle, so that there is as much room as possible on both sides
+      if (this.standIn?.(this.config.canvasSize[0] + (nearest + farthest) / 2)) {
+        this.respawnTime = 0
+        return
+      }
+      if (isGrouped) {
         this.spawnGrouped()
       } else {
         this.spawnSingle()
@@ -116,6 +125,14 @@ export class ObstacleSpawner {
     this.pool.push(obstacle)
     this.group.add(obstacle)
     return obstacle
+  }
+
+  /** Gives the first hydrant that Willie is about to go over a fright. `reach` is as far as this jump takes him. */
+  startleNext(from: number, reach: number) {
+    if (prefersStillness()) return
+    const ahead = this.pool.filter(obstacle => obstacle.active && obstacle.x + obstacle.width > from && obstacle.x < from + reach)
+    const [next] = ahead.sort((a, b) => a.x - b.x)
+    if (next?.canStartle()) next.startle()
   }
 
   /** Leaves everything where it is, so that nothing rolls on the spot. */
