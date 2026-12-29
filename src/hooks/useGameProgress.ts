@@ -3,7 +3,7 @@ import type { GameState, LevelProgress, Tally } from '../types'
 import { CAST, metSoFar, newFaces } from '../data/cast'
 import { getLevelById, isUnlocked, levels } from '../data/levels'
 import { NO_BUMPS, RIVALS } from '../data/hydrants'
-import { getQuestions } from '../data/trivia'
+import { getQuestions, isQuestion } from '../data/trivia'
 import { load, save } from '../storage'
 
 const STORAGE_KEY = 'willie-water-drop'
@@ -42,15 +42,16 @@ function normalizeState(value: unknown): GameState {
     })
   }
 
-  // There used to be one question for each level, so whoever has cleared a level has answered it
-  const cleared = Object.keys(progress).filter(id => progress[Number(id)].triviaCorrect).flatMap(id => getQuestions(Number(id))[0]?.id ?? [])
+  const saved = Array.isArray(raw.facts) ? raw.facts.filter(isQuestion) : []
+  // There used to be one question for each level, so whoever cleared a level back then has answered it
+  const cleared = Object.keys(progress).filter(id => progress[Number(id)].triviaCorrect && !saved.some(fact => fact.startsWith(`${id}-`)))
+    .flatMap(id => getQuestions(Number(id))[0]?.id ?? [])
   const ducks = Array.isArray(raw.ducks) ? raw.ducks.filter(id => HAS_DUCK.has(id)) : []
   const met = Array.isArray(raw.met) ? raw.met.filter(id => CAST.some(member => member.id === id)) : []
   const hasCounted = Array.isArray(raw.met) && !raw.met.some(id => OLD_HYDRANTS.includes(id))
   const bumps: GameState['bumps'] = Object.fromEntries(Object.entries(raw.bumps ?? {}).filter(([kind]) => isRival(kind))
     .map(([kind, tally]) => [kind, { theirs: normalizeNumber(tally?.theirs), willies: normalizeNumber(tally?.willies) }]))
   const taps = normalizeNumber(raw.taps)
-  const saved = Array.isArray(raw.facts) ? raw.facts.filter(id => typeof id === 'string') : []
 
   return {
     progress,

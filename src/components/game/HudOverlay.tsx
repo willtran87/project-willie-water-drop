@@ -3,7 +3,7 @@ import { play } from '../../audio/effects'
 import { DAY_INFO } from '../../data/days'
 import { STATE_INFO } from '../../data/states'
 import { BOSS_INFO } from '../../data/bosses'
-import { getCheckpoint, getCheckpoints, LEVEL_NAMES } from '../../data/levels'
+import { getBossScore, getCheckpoint, getCheckpoints, LEVEL_NAMES } from '../../data/levels'
 import { howToJump } from '../../hooks/useMenuKeys'
 import type { BossState } from '../../hooks/useScores'
 import type { Boss, LevelConfig } from '../../types'
@@ -52,8 +52,8 @@ export function HudOverlay({ level, score, startedFrom = 0, duckAt, tapAt, tapAh
     { at: tapAt, shownFor: DUCK_SHOWN_FOR, text: 'Leaky tap shut off' },
     { at: duckAt, shownFor: DUCK_SHOWN_FOR, text: 'Rubber duck caught' },
   ]
-  // Whichever happened last. The score waits for a boss, so anything still up when he comes would stay there.
-  const latest = boss ? undefined : news.reduce<typeof news[number] | undefined>((latest, item) =>
+  // Whichever happened last. The score waits for a boss, so anything still up by then would stay there.
+  const latest = boss || score === getBossScore(level) ? undefined : news.reduce<typeof news[number] | undefined>((latest, item) =>
     item.at !== undefined && score - item.at < item.shownFor && item.at >= (latest?.at ?? 0) ? item : latest, undefined)
   useEffect(() => { if (isRecord) play('checkpoint') }, [isRecord])
   // What is left to do is all that matters once he is there

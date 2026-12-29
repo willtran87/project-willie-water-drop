@@ -102,6 +102,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const body = this.body as Phaser.Physics.Arcade.Body
 
     if (body.onFloor()) {
+      // Two fingers at once are one jump. He only leaves the ground with the next step.
+      if (body.velocity.y < 0) return false
       this.jumpsInAir = 0
       body.setVelocityY(this.jumpVelocity)
       play(this.currentType === 'jet-willie' ? 'changeLane' : this.water === 'steam' ? 'puff' : 'jump')

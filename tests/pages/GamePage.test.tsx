@@ -239,6 +239,39 @@ describe('GamePage', () => {
     expect(screen.getByRole('dialog', { name: 'Paused' })).toBeInTheDocument()
   })
 
+  it('pauses at once if they are in another window when Willie sets off, but not once they are back', () => {
+    const paused = () => screen.queryByRole('dialog', { name: 'Paused' })
+    const setOff = () => {
+      mocks.scoreState = { ...mocks.scoreState, isRunning: false }
+      const { rerender } = renderGame(51)
+      return () => {
+        mocks.scoreState = { ...mocks.scoreState, isRunning: true }
+        rerender(gameAt(51))
+      }
+    }
+    let go = setOff()
+    fireEvent.blur(window)
+    go()
+    expect(paused()).toBeInTheDocument()
+    cleanup()
+
+    go = setOff()
+    fireEvent.blur(window)
+    fireEvent.focus(window)
+    go()
+    expect(paused()).not.toBeInTheDocument()
+  })
+
+  it('stays paused when they go to another window while a level is being started over', () => {
+    renderGame(51)
+    fireEvent.click(screen.getByLabelText('Pause'))
+    // Water covers the screen between the press and the fresh start
+    fireEvent.blur(window)
+    fireEvent.click(screen.getByText('Start over'))
+    expect(mocks.emit.mock.calls.slice(-2)).toEqual([[mocks.GameEvents.RESTART, true], [mocks.GameEvents.PAUSE]])
+    expect(screen.getByRole('dialog', { name: 'Paused' })).toBeInTheDocument()
+  })
+
   it('keeps the score of a run in case the page is closed, and counts the run once', () => {
     const { unmount } = renderGame(51)
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)

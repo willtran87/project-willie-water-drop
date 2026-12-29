@@ -211,11 +211,11 @@ function About({ onClose }: { onClose: () => void }) {
         water, sewer, storm water, streets, and fleet services running for the
         community.
       </p>
-      <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 font-bold [@media(height<520px)]:mt-3 underline decoration-ink/40 underline-offset-4">
-        <a href="https://www.awwa.org/communications-and-outreach/drinking-water-week/" target="_blank" rel="noopener noreferrer">Learn more at AWWA.org</a>
-        <a href="https://www.bloomingtonmn.gov/eng/public-works-department" target="_blank" rel="noopener noreferrer">Visit Bloomington Public Works</a>
+      <p className="mt-2 flex flex-wrap gap-x-6 font-bold [@media(height<520px)]:mt-0.5 underline decoration-ink/40 underline-offset-4">
+        <a className="py-2.5" href="https://www.awwa.org/communications-and-outreach/drinking-water-week/" target="_blank" rel="noopener noreferrer">Learn more at AWWA.org</a>
+        <a className="py-2.5" href="https://www.bloomingtonmn.gov/eng/public-works-department" target="_blank" rel="noopener noreferrer">Visit Bloomington Public Works</a>
       </p>
-      <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full [@media(height<520px)]:mt-4">Got it</button>
+      <button data-first data-back onClick={onClose} className="button button-primary mt-4 w-full [@media(height<520px)]:mt-1.5">Got it</button>
     </Sign>
   )
 }

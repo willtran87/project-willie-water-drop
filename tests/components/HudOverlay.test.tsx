@@ -67,11 +67,14 @@ describe('HudOverlay', () => {
     expect(document.querySelector('.hint')).not.toBeInTheDocument()
   })
 
-  it('clears whatever it was saying once a boss is there, as the score waits for him', () => {
-    const at = (boss?: { turns: number; of: number }) => <HudOverlay level={getLevelById(25)!} score={400} best={0} tapAheadAt={398} tapAt={399} duckAt={399} boss={boss} />
-    const { rerender } = render(at())
+  it('clears whatever it was saying once a boss is due, as the score waits for him', () => {
+    const at = (score: number, boss?: { turns: number; of: number }) => <HudOverlay level={getLevelById(25)!} score={score} best={0} tapAheadAt={398} tapAt={399} duckAt={399} boss={boss} />
+    const { rerender } = render(at(399))
     expect(document.querySelector('.checkpoint')).toBeInTheDocument()
-    rerender(at({ turns: 0, of: 3 }))
+    // He may still have to be drawn
+    rerender(at(400))
+    expect(document.querySelector('.checkpoint')).not.toBeInTheDocument()
+    rerender(at(400, { turns: 0, of: 3 }))
     expect(document.querySelector('.checkpoint')).not.toBeInTheDocument()
   })
 

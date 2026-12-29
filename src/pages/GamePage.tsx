@@ -182,6 +182,24 @@ function LevelView({ level }: { level: LevelConfig }) {
     setPause('paused')
   }, [])
 
+  // They may go to another window while water hides Willie, and he would set off without them
+  const isAwayRef = useRef(false)
+  useEffect(() => {
+    const onLeave = () => { isAwayRef.current = true }
+    const onReturn = () => { isAwayRef.current = false }
+    window.addEventListener('blur', onLeave)
+    const returns = ['focus', 'keydown', 'pointerdown'] as const
+    returns.forEach(event => window.addEventListener(event, onReturn))
+    return () => {
+      window.removeEventListener('blur', onLeave)
+      returns.forEach(event => window.removeEventListener(event, onReturn))
+    }
+  }, [])
+
+  const pauseIfAway = useCallback(() => {
+    if (document.hidden || isAwayRef.current) handlePause()
+  }, [handlePause])
+
   const handleResume = useCallback(() => {
     gameEventEmitter.emit(GameEvents.RESUME)
     setPause('none')
@@ -194,7 +212,8 @@ function LevelView({ level }: { level: LevelConfig }) {
     gameEventEmitter.emit(GameEvents.RESTART, fromStart)
     // The new run counts as an attempt of its own
     attemptRecordedRef.current = false
-  }), [score, wash])
+    pauseIfAway()
+  }), [score, wash, pauseIfAway])
 
   const handleCarryOn = useCallback(() => restart(false), [restart])
 
@@ -208,7 +227,7 @@ function LevelView({ level }: { level: LevelConfig }) {
     if (!isRunning) return
     const onVisibilityChange = () => { if (document.hidden) handlePause() }
     // He may have set off after they left
-    onVisibilityChange()
+    pauseIfAway()
     // Escape only leaves full screen, and the browser keeps it to itself
     const onFullScreenChange = () => { if (!document.fullscreenElement) handlePause() }
     document.addEventListener('visibilitychange', onVisibilityChange)
@@ -219,7 +238,7 @@ function LevelView({ level }: { level: LevelConfig }) {
       document.removeEventListener('fullscreenchange', onFullScreenChange)
       window.removeEventListener('blur', handlePause)
     }
-  }, [isRunning, handlePause])
+  }, [isRunning, handlePause, pauseIfAway])
 
   const handleExit = useCallback(() => {
     recordCurrentAttempt()
