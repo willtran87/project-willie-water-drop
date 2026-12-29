@@ -67,6 +67,7 @@ src/
     critters.ts            # Birds, ducks, a goose, a periscope, flowers, fireflies and puffs of dust
     maps.ts                # The map of the town, one of each stop, and the way through them
     backdrop.ts            # Sky, hills, town, river, road, ground, puddles and rain for each stop
+    underground.ts         # The soil and the water main under the path, for upright phones
     weather.ts             # How each kind of weather changes the light
     boss.ts                # The moods that every boss has, his face, and the arrow at whatever needs doing
     drippy.ts              # Drippy the leaky faucet, his moods, and everything that comes out of him
@@ -302,9 +303,10 @@ Everything in Willie's way has a name, listed in `src/data/hydrants.ts`. After a
 - Four signs along the road spell out a rhyme. Each rhyme says the same as one of the trivia facts, noted in `src/data/rhymes.ts`.
 - Every jump plays a note of the chord the band is playing. Landing right on the beat gets a cymbal, and a flower comes up beside the path.
 - Now and then the bird is a goose, a periscope comes up in the creek, or a snowplow goes by.
+- Two of the vehicles come back past the camera. They wait until they wouldn't hide anything that Willie is about to jump over, and stay away from upright phones.
 - Willie, the sun, the water tower, the hydrant and the truck on the title screen can be poked.
 
-They are drawn after a level has started, so that it doesn't take longer to load. Until one is ready it doesn't turn up. Lids, periscopes and birds stay away for players who have asked their device for less motion.
+They are drawn after a level has started, so that it doesn't take longer to load. Until one is ready it doesn't turn up. Lids, periscopes, birds and vehicles close to the camera stay away for players who have asked their device for less motion.
 
 ### Speed and Checkpoints
 
@@ -378,7 +380,7 @@ Levels are laid out in game units: a 1000x340 play area at the first four stops,
 
 The game fills the window on every device. The canvas takes the window's shape and shows more sky and ground around the same play area.
 
-On a phone held upright the full width would make Willie tiny, so the view starts closer. It moves back every 200 points as the level speeds up, and always leaves at least 0.7 seconds to see something coming until the whole width is in view. `viewWidth` in `src/game/layout.ts` works this out.
+On a phone held upright the full width would make Willie tiny, so the view starts closer. It moves back every 200 points as the level speeds up, and always leaves at least 0.7 seconds to see something coming until the whole width is in view. `viewWidth` in `src/game/layout.ts` works this out. The room below the path, where a thumb would rest, shows the water main that runs under the town.
 
 ## License
 

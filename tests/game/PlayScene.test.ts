@@ -10,7 +10,7 @@ import { addSpriteTexture, prepareSprite } from '../../src/game/textures'
 import { DAY_INKS } from '../../src/art/palette'
 import { WEATHER } from '../../src/art/weather'
 import { getLevelById, getSpeed, levels } from '../../src/data/levels'
-import { FAR_LANE_TINT, pictureSize, pixelsPerUnit, resetWebGLSupportCache, sunPlace, TOWER, viewWidth } from '../../src/game/layout'
+import { FAR_LANE_TINT, pictureSize, pixelsPerUnit, resetWebGLSupportCache, sunPlace, TOWER, viewWidth, wouldHide } from '../../src/game/layout'
 import { isOff } from '../../src/settings'
 import { clampFrameDelta, MAX_FRAME_DELTA_MS, toReferenceFrames } from '../../src/game/timing'
 
@@ -896,6 +896,71 @@ describe('PlayScene', () => {
     expect(scene.player.getJumpCount()).toBe(2)
   })
 
+  it.each([[21, 'on foot'], [24, 'on foot'], [26, 'as steam']])('never comes down sooner for jumping again, in level %i %s', levelId => {
+    startLevel(levelId)
+    scene.obstacleSpawner.update = () => {}
+    /** Frames in the air and the height reached, if he jumps again after some frames. */
+    const jump = (again?: number) => {
+      // Far from the target, however often he jumps
+      scene.score = 0
+      step(60, 60)
+      const { body } = scene.player
+      const ground = body.bottom
+      let [frames, top] = [0, 0]
+      scene.handleJump()
+      step(60, 1)
+      while (!scene.player.onGround()) {
+        if (++frames === again) scene.handleJump()
+        top = Math.max(top, ground - body.bottom)
+        step(60, 1)
+      }
+      return { frames, top }
+    }
+    const once = jump()
+    for (let again = 1; again < once.frames; again += 2) {
+      const twice = jump(again)
+      expect(twice.frames, `after ${again} frames`).toBeGreaterThanOrEqual(once.frames)
+      expect(twice.top, `after ${again} frames`).toBeGreaterThanOrEqual(once.top)
+    }
+    // Close to the top it makes a real difference
+    const best = jump(Math.round(once.frames / 2))
+    expect(best.top - once.top).toBeGreaterThan(20)
+    expect(best.frames - once.frames).toBeGreaterThan(5)
+  })
+
+  it('stands the truck in the lane where it was bumped', () => {
+    startLevel(51)
+    scene.obstacleSpawner.update = () => {}
+    step(60, 60)
+    const near = scene.player.y
+    scene.handleJump()
+    step(60, 1)
+    scene.onPlayerHit()
+    step(60, 30)
+    expect(near - scene.player.y).toBeGreaterThan(30)
+    expect(scene.player.isOnRoad()).toBe(true)
+    expect(scene.shadow.y).toBeCloseTo(420 - 36)
+    expect(scene.player.texture.key).toBe('jet-willie-hurt')
+  })
+
+  it('has the truck land like Willie does', () => {
+    vi.mocked(isOnBeat).mockReturnValue(true)
+    try {
+      startLevel(51)
+      scene.obstacleSpawner.update = () => {}
+      step(60, 60)
+      vi.mocked(play).mockClear()
+      scene.handleJump()
+      step(60, 10)
+      expect(play).not.toHaveBeenCalledWith('land')
+      step(60, 30)
+      expect(vi.mocked(play).mock.calls.map(([name]) => name).filter(name => name === 'land' || name === 'cymbal')).toEqual(['land', 'cymbal'])
+      expect(scene.player.texture.key).toBe('jet-willie')
+    } finally {
+      vi.mocked(isOnBeat).mockReturnValue(false)
+    }
+  })
+
   it('keeps the truck wheels in view without moving its collision box', () => {
     Object.assign(game!.canvas, { width: 1200, height: 420 })
     startLevel(51)
@@ -1006,6 +1071,58 @@ describe('PlayScene', () => {
     expect(hasPassed(20)).toBe(false)
   })
 
+  it('sends the big truck past once there is nothing for it to hide', () => {
+    game!.registry.set('aspect', undefined)
+    startLevel(12)
+    scene.obstacleSpawner.update = () => {}
+    for (const name of ['vroom-vroom_small', 'vroom-vroom_big', 'meter-van', 'jet-small', 'jet-big', 'utility-truck']) prepareSprite(scene, name)
+    scene.traffic = scene.createTraffic()
+    step(60, 60)
+    const { passing } = scene.traffic[0]
+    const obstacle = scene.obstacleSpawner.getInactive()
+    // Willie is about to jump over it
+    obstacle.spawn(700, 340, 'obsticle-4')
+    step(60, 1)
+    scene.passingDue = passing
+    step(60, 1)
+    expect(passing.visible).toBe(false)
+    obstacle.recycle()
+    step(60, 1)
+    expect(passing.visible).toBe(true)
+    expect(scene.passingDue).toBeUndefined()
+
+    // The main is in the way on an upright phone
+    passing.setVisible(false)
+    game!.registry.set('aspect', 0.46)
+    scene.passingDue = passing
+    step(60, 1)
+    expect(passing.visible).toBe(false)
+    expect(scene.passingDue).toBeUndefined()
+  })
+
+  it('knows when a passing truck would hide what Willie has to jump over', () => {
+    const willie = { left: 60, right: 104 }
+    const truck = { left: 1400, right: 1800, speed: 1600 }
+    // Follows both of them, and looks for a moment when it matters
+    const isHidden = (left: number, speed: number) => {
+      for (let t = 0; t < 4; t += 0.005) {
+        const obstacle = { left: left - speed * t, right: left + 40 - speed * t }
+        const isUnder = truck.left - truck.speed * t < obstacle.right && truck.right - truck.speed * t > obstacle.left
+        if (isUnder && (obstacle.left - willie.right) / speed < 0.5 && obstacle.right > willie.left) return true
+      }
+      return false
+    }
+    const answers = new Set<boolean>()
+    for (const speed of [480, 700, 1000]) {
+      for (let left = 70; left < 1800; left += 37) {
+        const answer = wouldHide(truck, { left, right: left + 40, speed }, willie)
+        expect(answer, `${left} at ${speed}`).toBe(isHidden(left, speed))
+        answers.add(answer)
+      }
+    }
+    expect(answers.size).toBe(2)
+  })
+
   it.each([11, 51])('moves everything on a strip of ground together in level %i', levelId => {
     startLevel(levelId)
     scene.obstacleSpawner.update = () => {}
@@ -1107,8 +1224,8 @@ describe('PlayScene', () => {
       const face = sun.r * grandeur
       expect(x - face).toBeGreaterThan(0)
       expect(x + face).toBeLessThan(view)
-      // The row with the score is a sixth as high as the phone is wide
-      expect(y - face).toBeGreaterThan(height - headroom - (height * view) / width + view / 6)
+      // The score and the notices under it are a quarter as high as the phone is wide
+      expect(y - face).toBeGreaterThan(height - headroom - (height * view) / width + view / 4)
       const isAbove = y + face < level.canvasSize[1] + TOWER.sunk - TOWER.height * grandeur
       const isBeside = x + face < view - TOWER.width * grandeur
       expect(isAbove || isBeside).toBe(true)
@@ -1120,15 +1237,46 @@ describe('PlayScene', () => {
     expect(sunPlace(levels[0], undefined, 1000, sun)).toEqual({ x: sun.x, y: sun.y })
   })
 
-  it('has grass at the bottom of a tall picture only', () => {
-    game!.registry.set('aspect', 0.46)
+  it('has grass at the bottom of a square picture only', () => {
+    game!.registry.set('aspect', 1.2)
     startLevel(11)
     expect(scene.meadow.visible).toBe(true)
     game!.registry.set('aspect', 2.6)
     expect(scene.meadow.visible).toBe(false)
   })
 
-  it.each([undefined, 0.46, 2.2, 3])('keeps the plants along the bottom edge clear of the path, in a picture of shape %s', aspect => {
+  it.each([11, 44, 53])('shows the water main under the path of level %i on an upright phone', levelId => {
+    game!.registry.set('aspect', 0.46)
+    startLevel(levelId)
+    const { underground, stream, meadow, fringe, config: { canvasSize: [width, ground] } } = scene
+    expect([underground, stream, meadow, fringe].map(({ visible }) => visible)).toEqual([true, true, false, false])
+    // All of the pipe is in the picture, and clear of the path
+    const { height, headroom } = pictureSize(scene.config, 0.46)
+    expect(stream.y - stream.height).toBeGreaterThan(ground + 60)
+    expect(stream.y).toBeLessThan(height - headroom - 10)
+    expect(underground.width).toBeGreaterThan(width)
+    // The water runs along with Willie, but not as fast as he does
+    const [soil, water] = [underground.tilePositionX, stream.tilePositionX]
+    step(60, 30)
+    expect(underground.tilePositionX - soil).toBeGreaterThan(stream.tilePositionX - water)
+    expect(stream.tilePositionX).toBeGreaterThan(water)
+  })
+
+  it('digs down when a phone is turned upright', async () => {
+    game!.registry.set('aspect', 2.2)
+    startLevel(21)
+    scene.textures.remove('stream')
+    expect(scene.underground.visible).toBe(false)
+    game!.registry.set('aspect', 0.46)
+    // Until it has been drawn there is grass
+    expect([scene.underground.visible, scene.meadow.visible]).toEqual([false, true])
+    await vi.waitFor(() => expect(scene.underground.visible).toBe(true), 15000)
+    expect(scene.meadow.visible).toBe(false)
+    game!.registry.set('aspect', 2.2)
+    expect([scene.underground.visible, scene.stream.visible, scene.meadow.visible]).toEqual([false, false, true])
+  }, 20000)
+
+  it.each([undefined, 0.9, 2.2, 3])('keeps the plants along the bottom edge clear of the path, in a picture of shape %s', aspect => {
     game!.registry.set('aspect', aspect)
     startLevel(11)
     const { fringe } = scene

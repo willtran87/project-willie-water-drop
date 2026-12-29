@@ -5,6 +5,7 @@ import { orderSheet } from '../art/studio'
 import { PLACES } from '../art/places'
 import { BOSS_SPRITES, daySprite, FILM_SPRITES, isDaySprite, SPRITES } from '../art/sprites'
 import { WEATHER } from '../art/weather'
+import { showsUnderground } from './layout'
 import { rhymeOf, RHYMES, signName } from '../data/rhymes'
 import type { LevelConfig } from '../types'
 
@@ -60,12 +61,17 @@ const SUN_MOODS = ['sun-shocked', 'sun-cheering']
 const ON_FOOT = /^willie(-|$)/
 const NOT_LIQUID = /^willie-(ice|steam)/
 const OBSTACLES = /^(obsticle-\d|water-meter|root-ball)$/
-const TILED = /^(hills|town|river|road|lawn|ground|meadow|fringe)-|^rain$/
+const TILED = /^(hills|town|river|road|lawn|ground|meadow|fringe|underground)-|^(rain|stream)$/
 
-/** Everything a level shows from the start. Drawing takes time, so nothing else is included. */
-export function levelSprites({ day, waterTower, playerType, obstacleTypes, weather, canDoubleJump, state }: LevelConfig): string[] {
+/** The water main under the path, for pictures that are tall enough to show it. */
+export const undergroundSprites = (level: LevelConfig, aspect?: number): string[] =>
+  showsUnderground(level, aspect) ? [daySprite('underground', level.day), 'stream'] : []
+
+/** Everything a level shows from the start, in a picture of this shape. Drawing takes time, so nothing else is included. */
+export function levelSprites(level: LevelConfig, aspect?: number): string[] {
+  const { day, waterTower, playerType, obstacleTypes, weather, canDoubleJump, state } = level
   const { trees, river } = PLACES[day]
-  const unused = (name: string) => MENUS_ONLY.includes(name) || TRAFFIC.includes(name) || FINALE.includes(name) || EXTRAS.test(name)
+  const unused = (name: string) => MENUS_ONLY.includes(name) || name === 'stream' || TRAFFIC.includes(name) || FINALE.includes(name) || EXTRAS.test(name)
     || (name === 'willie-spin' && !canDoubleJump)
     || (state ? ON_FOOT.test(name) && !name.startsWith(`willie-${state}`) : NOT_LIQUID.test(name))
     || (OBSTACLES.test(name) && !obstacleTypes.includes(name))
@@ -78,6 +84,7 @@ export function levelSprites({ day, waterTower, playerType, obstacleTypes, weath
   return [
     ...Object.keys(SPRITES).filter(name => !isDaySprite(name) && !unused(name)),
     ...landscape.map(name => daySprite(name, day)),
+    ...undergroundSprites(level, aspect),
   ]
 }
 

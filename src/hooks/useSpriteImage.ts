@@ -32,8 +32,9 @@ export function useDrawAhead(level: LevelConfig) {
   useEffect(() => {
     let orders: ReturnType<typeof orderGameSheet>[] = []
     const callOff = whenDrawn(() => {
-      const density = levelDensity(level)
-      orders = [...levelSprites(level), ...bossSprites(level), ...trafficSprites(level), ...finaleSprites(level), ...extraSprites(level).flat()].map(name => orderGameSheet(name, density, false))
+      const aspect = window.innerWidth / window.innerHeight
+      const density = levelDensity(level, aspect)
+      orders = [...levelSprites(level, aspect), ...bossSprites(level), ...trafficSprites(level), ...finaleSprites(level), ...extraSprites(level).flat()].map(name => orderGameSheet(name, density, false))
     })
     return () => {
       callOff()
