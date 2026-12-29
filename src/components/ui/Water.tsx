@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Link, useLocation, useNavigate, type LinkProps } from 'react-router'
 import { play } from '../../audio/effects'
 import { useUnderwater } from '../../audio/music'
@@ -22,7 +22,12 @@ export function Water({ state, children }: { state: 'rising' | 'full' | 'drainin
   return <div className={`water water-${state}`}>{children}</div>
 }
 
-const GoContext = createContext<((to: string) => void) | null>(null)
+interface Transitions {
+  go: (to: string) => void
+  wash: (change: () => void) => void
+}
+
+const TransitionsContext = createContext<Transitions | null>(null)
 
 /** Changes screens by filling the old one with water and draining it from the new one. */
 export function WaterTransitions({ children }: { children: ReactNode }) {
@@ -31,20 +36,39 @@ export function WaterTransitions({ children }: { children: ReactNode }) {
   const [state, setState] = useState<'idle' | 'rising' | 'full' | 'draining'>('idle')
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-  const go = useCallback((to: string) => {
-    if (prefersStillness()) {
-      navigate(to)
-      return
-    }
+  /** Does something once the water has covered the screen. Until then, nothing else can be asked for. */
+  const cover = useCallback((then: () => void) => {
+    if (timer.current !== undefined) return
     setState('rising')
+    timer.current = setTimeout(() => {
+      timer.current = undefined
+      then()
+    }, RISE_MS)
+  }, [])
+  const callOff = useCallback(() => {
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => navigate(to), RISE_MS)
-  }, [navigate])
+    timer.current = undefined
+  }, [])
+
+  const transitions = useMemo<Transitions>(() => ({
+    go: to => {
+      if (prefersStillness()) navigate(to)
+      else cover(() => navigate(to))
+    },
+    wash: change => {
+      if (prefersStillness()) change()
+      else cover(() => {
+        change()
+        setState('full')
+      })
+    },
+  }), [navigate, cover])
 
   // Levels open full of water themselves, and drain it when they are ready to play
   useLayoutEffect(() => {
+    callOff()
     setState(state => state === 'rising' && !location.pathname.startsWith('/game/') ? 'full' : 'idle')
-  }, [location])
+  }, [location, callOff])
 
   useEffect(() => {
     if (state !== 'full') return
@@ -61,20 +85,27 @@ export function WaterTransitions({ children }: { children: ReactNode }) {
     return () => clearTimeout(finished)
   }, [state])
 
-  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => callOff, [callOff])
 
   return (
-    <GoContext value={go}>
+    <TransitionsContext value={transitions}>
       {children}
       {state !== 'idle' && <div className="fixed inset-0 z-50 overflow-hidden"><Water state={state} /></div>}
-    </GoContext>
+    </TransitionsContext>
   )
 }
 
 /** Goes to another screen, by way of the water when there is any. */
 export function useGo(): (to: string) => void {
   const navigate = useNavigate()
-  return useContext(GoContext) ?? navigate
+  return useContext(TransitionsContext)?.go ?? navigate
+}
+
+const changeAtOnce = (change: () => void) => change()
+
+/** Changes something on this screen while water hides it, when there is any. */
+export function useWash(): (change: () => void) => void {
+  return useContext(TransitionsContext)?.wash ?? changeAtOnce
 }
 
 export function GoLink({ to, onClick, ...props }: LinkProps & { to: string; ref?: Ref<HTMLAnchorElement> }) {

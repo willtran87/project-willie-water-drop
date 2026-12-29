@@ -1,6 +1,5 @@
 import { whoLaughs } from '../../art/obstacles'
 import { getCheckpoint, getCheckpoints } from '../../data/levels'
-import { gameEventEmitter, GameEvents } from '../../game/events'
 import type { LevelConfig } from '../../types'
 import { Gauge } from '../ui/Gauge'
 import { Sign } from '../ui/Sign'
@@ -19,10 +18,6 @@ interface GameOverOverlayProps {
 export function GameOverOverlay({ level, score, best, hitBy, onRestart, onExit }: GameOverOverlayProps) {
   const target = level.objective
   const checkpoint = getCheckpoint(level, score)
-  const handleRestart = () => {
-    gameEventEmitter.emit(GameEvents.RESTART)
-    onRestart()
-  }
   const goal = target ?? best
   const isRecord = !target && best > 0 && score > best
 
@@ -43,7 +38,7 @@ export function GameOverOverlay({ level, score, best, hitBy, onRestart, onExit }
         </div>
       )}
       <div className="mt-8 flex flex-wrap gap-4">
-        <button data-first onClick={handleRestart} className="button button-primary flex-1">{checkpoint ? `Carry on from ${checkpoint}` : 'Try again'}</button>
+        <button data-first onClick={onRestart} className="button button-primary flex-1">{checkpoint ? `Carry on from ${checkpoint}` : 'Try again'}</button>
         <button data-back onClick={onExit} className="button flex-1">Level map</button>
       </div>
     </Sign>

@@ -26,24 +26,29 @@ const open = (path = '/') => render(
 )
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 
-describe('title screen and level map', () => {
+describe('title screen and maps', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.useFakeTimers()
   })
   afterEach(() => { vi.useRealTimers() })
 
-  it('starts a new player on the first level', () => {
+  it('leads a new player to the town map', () => {
     open()
     expect(screen.getByRole('heading', { name: 'Willie Water Drop' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/game/11')
+    expect(screen.getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/levels')
   })
 
-  it('carries on where a returning player left off', () => {
+  it('leads a returning player there too, and shows them where they left off', () => {
     localStorage.setItem('willie-water-drop', JSON.stringify({ progress: { 41: { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 } } }))
     open()
-    expect(screen.getByRole('link', { name: 'Continue Day 4, Puddle Jump' })).toHaveAttribute('href', '/game/42')
-    expect(screen.getByRole('link', { name: 'Level map' })).toHaveAttribute('href', '/levels')
+    expect(screen.getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/levels')
+    cleanup()
+    open('/levels')
+    expect(screen.getByRole('link', { name: /^Meter Madness/ })).toHaveAttribute('data-current')
+    cleanup()
+    open('/levels?stop=4')
+    expect(screen.getByRole('link', { name: /Puddle Jump/ })).toHaveAttribute('data-current')
   })
 
   it('credits Drinking Water Week and Bloomington Public Works', () => {
@@ -69,7 +74,7 @@ describe('title screen and level map', () => {
 
   it('fills the screen with water on the way to the map, then drains it', async () => {
     const { container } = open()
-    fireEvent.click(screen.getByText('Level map'))
+    fireEvent.click(screen.getByText('Play'))
     expect(container.querySelector('.water-rising')).toBeInTheDocument()
     expect(screen.queryByText('Drip Training')).not.toBeInTheDocument()
 
@@ -89,21 +94,21 @@ describe('title screen and level map', () => {
       localStorage.setItem('willie-water-drop', JSON.stringify({ progress, totalJumps: 1204, totalDeaths: 1 }))
     })
 
-    it('offers a bonus run and the ending on the title screen', () => {
+    it('offers the ending on the title screen', () => {
       open()
-      expect(screen.getByRole('link', { name: 'Bonus run Day 1' })).toHaveAttribute('href', '/game/16')
+      expect(screen.getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/levels')
       expect(screen.getByRole('link', { name: 'The ending' })).toHaveAttribute('href', '/ending')
     })
 
-    it('sums up the week', () => {
+    it('sums up the trip', () => {
       open('/ending')
       expect(screen.getByRole('heading', { name: 'The water is flowing' })).toBeInTheDocument()
       expect(screen.getByText(/25 questions answered, 1,204 jumps and 1 bump\./)).toBeInTheDocument()
     })
 
-    it('marks every day on the map as complete', () => {
+    it('marks every stop on the map as complete', () => {
       open('/levels')
-      for (const day of [1, 2, 3, 4, 5]) expect(screen.getByLabelText(new RegExp(`^Day ${day},.*, complete$`))).toBeInTheDocument()
+      expect(screen.getAllByLabelText(/, complete$/)).toHaveLength(5)
     })
   })
 
@@ -119,14 +124,15 @@ describe('title screen and level map', () => {
     cleanup()
 
     open('/facts')
-    expect(screen.getByLabelText(/^Day 2,/)).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: /^Double Splash/ })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('heading', { name: 'Double Splash' })).toBeInTheDocument()
     expect(screen.getByText(/^5 of 75 found/)).toBeInTheDocument()
     expect(screen.getByText('Evaporation')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Drip Start.*1 of 3 found/ })).toHaveAttribute('href', '/game/21')
     expect(screen.getByRole('link', { name: /Stream Run.*0 of 3 found/ })).toHaveAttribute('href', '/game/23')
     expect(screen.getByText('Clear level 4 first')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByLabelText(/^Day 1,/))
+    fireEvent.click(screen.getByRole('button', { name: /^Drip Training/ }))
     expect(screen.getByText('Less than 1%')).toBeInTheDocument()
     expect(screen.queryByText('Evaporation')).not.toBeInTheDocument()
   })
@@ -147,12 +153,10 @@ describe('title screen and level map', () => {
     ask()
     fireEvent.click(screen.getByRole('button', { name: 'Keep it' }))
     expect(localStorage.getItem('willie-water-drop')).toBe(saved)
-    expect(screen.getByRole('link', { name: /^Continue/ })).toBeInTheDocument()
 
     ask()
     fireEvent.click(screen.getByRole('button', { name: 'Erase it' }))
     expect(JSON.parse(localStorage.getItem('willie-water-drop')!).progress).toEqual({})
-    expect(screen.getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/game/11')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
@@ -162,9 +166,21 @@ describe('title screen and level map', () => {
     expect(screen.queryByText('The ending')).not.toBeInTheDocument()
   })
 
+  it('never mentions a day of the week to the player', () => {
+    const done = { completed: true, triviaCorrect: true, bestScore: 200, attempts: 1 }
+    const progress = Object.fromEntries(levels.filter(level => !level.isBonus).map(({ id }) => [id, done]))
+    localStorage.setItem('willie-water-drop', JSON.stringify({ progress, facts: [] }))
+    for (const path of ['/', '/levels', ...[1, 2, 3, 4, 5].map(stop => `/levels?stop=${stop}`), '/facts', '/ending']) {
+      const { container } = open(path)
+      const said = [container.textContent, ...[...container.querySelectorAll('[aria-label]')].map(one => one.getAttribute('aria-label'))].join(' ')
+      expect(said).not.toMatch(/\bDay ?\d|\bdays\b/i)
+      cleanup()
+    }
+  })
+
   it('shuts the valves after the first level still to clear', () => {
     localStorage.setItem('willie-water-drop', JSON.stringify({ progress: { 21: { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 } } }))
-    open('/levels?day=2')
+    open('/levels?stop=2')
     expect(screen.getByRole('link', { name: /Puddle Jump/ })).toHaveAttribute('href', '/game/22')
     expect(screen.queryByRole('link', { name: /Stream Run/ })).not.toBeInTheDocument()
     expect(screen.getByText('Clear level 2 first')).toBeInTheDocument()

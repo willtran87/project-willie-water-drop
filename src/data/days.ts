@@ -1,7 +1,11 @@
+/**
+ * The stops on the town map. The code calls each of them a day, because there is one for every day of Drinking Water
+ * Week, but players only ever see their names.
+ */
 export interface DayInfo {
   title: string
   flavor: string
-  /** What is new about playing this day, shown during its first level. The first day explains how to jump. */
+  /** What is new about playing here, shown during the first level. The first stop explains how to jump. */
   tip?: string
 }
 
@@ -20,7 +24,7 @@ export const DAY_INFO: Record<number, DayInfo> = {
   3: {
     title: 'Current Affairs',
     flavor: 'The current is picking up. Willie sets off faster along the creek, and there is more in his way.',
-    tip: 'Obstacles come thicker today, so find the rhythm',
+    tip: 'Obstacles come thicker here, so find the rhythm',
   },
   4: {
     title: 'Meter Madness',

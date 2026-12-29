@@ -68,7 +68,7 @@ const EFFECTS = {
   checkpoint,
   goal,
   question,
-  /** Each of the last few seconds to answer in. */
+  /** Each number, on the way back from a pause. */
   tick: (out, at) => INSTRUMENTS.woodblock(out, at, 880, 0, 0.22),
   right(out, at, key) {
     right(out, at, key)

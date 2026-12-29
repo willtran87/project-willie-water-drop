@@ -196,6 +196,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (!prefersStillness()) this.play(pose)
   }
 
+  /** Waits at the start of a run. The truck just stands there. */
+  getReady() {
+    this.stopRunning()
+    if (this.currentType === 'willie') this.act('willie-idle')
+  }
+
   hurt() {
     this.stopRunning()
     if (this.currentType === 'jet-willie') {

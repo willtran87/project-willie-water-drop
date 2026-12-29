@@ -200,9 +200,3 @@ export function pickQuestion(levelId: number, answered: readonly string[], turn:
   const questions = getQuestions(levelId)
   return questions.find(({ id }) => !answered.includes(id)) ?? questions[turn % questions.length]
 }
-
-/** How many seconds there are to answer: enough to read all of it at an easy pace, and then think. */
-export function getTimeLimit({ question, options }: TriviaQuestion): number {
-  const words = [question, ...options].join(' ').split(' ').length
-  return Math.ceil((12 + words * 0.6) / 5) * 5
-}

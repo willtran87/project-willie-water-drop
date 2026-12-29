@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getQuestions, getTimeLimit, pickQuestion, QUESTION_COUNT } from '../../src/data/trivia'
+import { getQuestions, pickQuestion, QUESTION_COUNT } from '../../src/data/trivia'
 import { levels } from '../../src/data/levels'
 
 const questions = levels.flatMap(level => getQuestions(level.id))
@@ -32,15 +32,5 @@ describe('trivia', () => {
     const all = ['11-1', '11-2', '11-3']
     expect([4, 5, 6].map(turn => ask(all, turn)).sort()).toEqual(all)
     expect(pickQuestion(16, [], 0)).toBeUndefined()
-  })
-
-  it('gives longer questions more time', () => {
-    const [shortest, longest] = [Math.min, Math.max].map(pick => {
-      const lengths = questions.map(({ question, options }) => [question, ...options].join(' ').split(' ').length)
-      return questions[lengths.indexOf(pick(...lengths))]
-    })
-    expect(getTimeLimit(shortest)).toBeGreaterThanOrEqual(15)
-    expect(getTimeLimit(longest)).toBeGreaterThan(getTimeLimit(shortest))
-    for (const question of questions) expect(getTimeLimit(question) % 5).toBe(0)
   })
 })

@@ -38,8 +38,8 @@ const CHARACTERS: Record<number, Character> = {
   6: { weather: 'puddles', headStart: 0, obstacles: [...SMALL_HYDRANTS, ...TALL_HYDRANTS, METER, ROOTS], inLanes: ['obsticle-1', 'obsticle-4', 'obsticle-5', METER, ROOTS], pairs: ['high-first', 'low-first', 'level'] },
 }
 
-const OBJECTIVES = [400, 800, 1200, 1600, 2000]
-const CHECKPOINT_EVERY = 400
+const OBJECTIVES = [200, 400, 600, 800, 1000]
+const CHECKPOINT_EVERY = 200
 
 export const LEVEL_NAMES: Record<number, string> = {
   1: 'Drip Start', 2: 'Puddle Jump', 3: 'Stream Run',

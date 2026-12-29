@@ -3,23 +3,22 @@ import { DAY_INKS } from '../art/palette'
 import { hasDarkSky } from '../art/weather'
 import { useSong } from '../audio/music'
 import { MENU_SONG } from '../audio/songs'
-import { DayNav } from '../components/ui/DayTiles'
-import { BackIcon } from '../components/ui/icons'
+import { BackLink } from '../components/ui/BackLink'
 import { LevelStop } from '../components/ui/LevelStop'
 import { css, Prop, Scene } from '../components/ui/Scene'
-import { GoLink } from '../components/ui/Water'
-import { DAYS } from '../data/days'
+import { StopNav } from '../components/ui/StopTiles'
+import { DAY_INFO, DAYS } from '../data/days'
 import { getLevelsByDay, isCleared } from '../data/levels'
 import { getQuestions, QUESTION_COUNT } from '../data/trivia'
 import { useGameProgress } from '../hooks/useGameProgress'
 
-/** Everything the player has learned, day by day, along the same water main as the level map. */
+/** Everything the player has learned, stop by stop, along the same water main as the maps. */
 export function FactsPage() {
   const { state: { facts }, isLevelUnlocked, getProgress } = useGameProgress()
   const [searchParams, setSearchParams] = useSearchParams()
   useSong(MENU_SONG)
-  // Unless asked for a day, open at the latest fact
-  const [requested, latest] = [Number(searchParams.get('day')), Number(facts.at(-1)?.[0])]
+  // Unless asked for a stop, open at the latest fact
+  const [requested, latest] = [Number(searchParams.get('stop')), Number(facts.at(-1)?.[0])]
   const day = [requested, latest].find(day => DAYS.includes(day)) ?? 1
   const levels = getLevelsByDay(day).filter(level => !level.isBonus)
   const cleared = levels.map(level => isCleared(getProgress(level.id)))
@@ -39,10 +38,11 @@ export function FactsPage() {
         key={day}
         data-scrolls
         tabIndex={0}
-        aria-label={`Facts from Day ${day}`}
+        aria-label={`Facts from ${DAY_INFO[day].title}`}
         className="map-ground facts-ground"
         style={{ borderColor: css(verge[0]) }}
       >
+        <h2 className="facts-stop">{DAY_INFO[day].title}</h2>
         <p className="facts-count">
           <strong>{facts.length} of {QUESTION_COUNT} found.</strong>{facts.length < QUESTION_COUNT && ' Every level has three, so play it again for another.'}
         </p>
@@ -78,10 +78,10 @@ export function FactsPage() {
         </ol>
       </section>
       <div className="corner absolute inset-x-0 top-0 flex items-center justify-between gap-3">
-        <GoLink to="/" data-back aria-label="Title screen" className="icon-button"><BackIcon /></GoLink>
-        <DayNav
+        <BackLink to="/">Title screen</BackLink>
+        <StopNav
           selected={day}
-          onSelect={day => setSearchParams({ day: String(day) })}
+          onSelect={day => setSearchParams({ stop: String(day) })}
           isDone={day => getLevelsByDay(day).flatMap(level => getQuestions(level.id)).every(({ id }) => facts.includes(id))}
         />
       </div>

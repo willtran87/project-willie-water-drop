@@ -42,7 +42,7 @@ export function EndingPage() {
       <div className="ending-words">
         <h1 className="headline">The water is flowing</h1>
         <p>
-          You got Willie through all five days of Water Week,
+          You got Willie all the way across Bloomington,
           with {count(facts.length, 'question')} answered, {count(totalJumps, 'jump')} and {count(totalDeaths, 'bump')}.
         </p>
         <p className="ending-tip">Here is one to try today: turn off the tap while you brush your teeth. It saves up to 8 gallons a day.</p>

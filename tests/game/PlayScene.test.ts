@@ -58,6 +58,8 @@ function startLevel(levelId: number) {
 function restart() {
   gameEventEmitter.emit(GameEvents.RESTART)
   scene.collider.active = false
+  // Until Willie is running at full speed
+  for (let i = 0; i < 120 && scene.player.anims.timeScale < 1 || !scene.isGameRunning; i++) step(60, 1)
 }
 
 function sendSpace(type: 'keydown' | 'keyup', repeat = false) {
@@ -319,14 +321,14 @@ describe('PlayScene', () => {
     scene.handleJump()
     step(60, 10)
 
-    scene.score = 399
+    scene.score = 199
     scene.incrementScore()
     step(60, 20)
     expect(reached).not.toHaveBeenCalled()
     step(60, 80)
     gameEventEmitter.off(GameEvents.OBJECTIVE_REACHED, reached)
 
-    expect(reached).toHaveBeenCalledExactlyOnceWith({ score: 400, jumps: 1, levelId: 11 })
+    expect(reached).toHaveBeenCalledExactlyOnceWith({ score: 200, jumps: 1, levelId: 11 })
     expect(scene.isDead).toBe(false)
     expect(scene.player.onGround()).toBe(true)
     expect(scene.player.texture.key).toBe('willie-professor')
@@ -385,7 +387,7 @@ describe('PlayScene', () => {
     scene.score = 949
     scene.incrementScore()
     scene.onPlayerHit()
-    restart()
+    gameEventEmitter.emit(GameEvents.RESTART)
     expect(started).toHaveBeenLastCalledWith({ levelId: 15, from: 800 })
     expect(scene.score).toBe(800)
     expect(scene.gameSpeed).toBeCloseTo(getSpeed(scene.config, 800))
@@ -396,11 +398,50 @@ describe('PlayScene', () => {
     gameEventEmitter.off(GameEvents.GAME_STARTED, started)
   })
 
-  it.each([[11, 20], [31, 29], [41, 10], [51, 18]])('keeps level %i busy, with at least %i obstacles', (levelId, least) => {
+  it.each([[11, 10], [31, 14], [41, 5], [51, 9]])('keeps level %i busy, with at least %i obstacles', (levelId, least) => {
     startLevel(levelId)
     const spawn = vi.spyOn(scene.obstacleSpawner, levelId === 41 ? 'spawnGrouped' : 'spawnSingle')
-    step(60, 60 * 40)
+    step(60, 60 * 20)
     expect(spawn.mock.calls.length).toBeGreaterThanOrEqual(least)
+  })
+
+  it.each([[15, false], [15, true], [55, false]])('waits for the water to drain before going back into level %i (from the start: %s)', (levelId, fromStart) => {
+    startLevel(levelId)
+    step(60, 30)
+    scene.score = 430
+    if (fromStart) scene.onPause()
+    else scene.onPlayerHit()
+    step(60, 5)
+
+    gameEventEmitter.emit(GameEvents.RESTART, fromStart)
+    const from = fromStart ? 0 : 400
+    const before = scene.ground.tilePositionX
+    step(60, 36) // 600 ms, while the water takes 650
+    expect(scene.score).toBe(from)
+    expect(scene.ground.tilePositionX).toBe(before)
+    expect(scene.player.onGround()).toBe(true)
+    sendSpace('keydown')
+    sendSpace('keyup')
+    expect(scene.player.getJumpCount()).toBe(0)
+
+    // Then he gets up to speed, rather than setting off at a run
+    step(60, 6)
+    const start = scene.ground.tilePositionX - before
+    expect(scene.isGameRunning).toBe(true)
+    step(60, 60)
+    const travelled = scene.ground.tilePositionX
+    step(60, 6)
+    expect(start).toBeGreaterThan(0)
+    expect(start).toBeLessThan((scene.ground.tilePositionX - travelled) / 2)
+    expect(scene.score).toBeGreaterThan(from + 8)
+    expect(scene.score).toBeLessThan(from + 13)
+  })
+
+  it('sets off at once when a level opens, since it is already full of water', () => {
+    startLevel(11)
+    expect(scene.isGameRunning).toBe(true)
+    step(60, 1)
+    expect(scene.player.anims.timeScale).toBe(1)
   })
 
   it('remembers a jump asked for just before landing, but not one from long before', () => {
@@ -445,7 +486,7 @@ describe('PlayScene', () => {
 
   it('has a sound for everything Willie does', () => {
     const heard = () => vi.mocked(play).mock.calls.splice(0).map(([effect]) => effect).filter(effect => effect !== 'pass')
-    startLevel(21) // Day 2 has double jump, and a target of 400
+    startLevel(21) // Day 2 has double jump, and a target of 200
     step(60, 30)
     heard()
 
@@ -474,9 +515,9 @@ describe('PlayScene', () => {
     scene.handleJump()
     expect(heard()).toEqual(['changeLane'])
 
-    startLevel(12) // A target of 800, so 400 is a checkpoint
+    startLevel(12) // A target of 400, so 200 is a checkpoint
     heard()
-    scene.score = 399
+    scene.score = 199
     scene.incrementScore()
     expect(heard()).toEqual(['checkpoint'])
   })

@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useSong } from '../audio/music'
 import { MENU_SONG } from '../audio/songs'
-import { DayNav } from '../components/ui/DayTiles'
-import { BackIcon, CheckIcon } from '../components/ui/icons'
+import { BackLink } from '../components/ui/BackLink'
+import { CheckIcon } from '../components/ui/icons'
 import { LevelStop } from '../components/ui/LevelStop'
 import { MapSheet, useMapAhead } from '../components/ui/MapSheet'
 import { GoLink } from '../components/ui/Water'
@@ -22,17 +22,16 @@ function useStartAtCurrent() {
   return stops
 }
 
-function MapHeader({ title, back, backTo, children }: { title: string; back: string; backTo: string; children?: ReactNode }) {
+function MapHeader({ title, back, backTo }: { title: string; back: string; backTo: string }) {
   return (
     <header className="map-head">
-      <GoLink to={backTo} data-back aria-label={back} className="icon-button"><BackIcon /></GoLink>
+      <BackLink to={backTo}>{back}</BackLink>
       <h1>{title}</h1>
-      {children}
     </header>
   )
 }
 
-/** The whole town, with a place for each day of the week. */
+/** The whole town, with every stop along the water main. */
 function TownMap() {
   const { state: { progress } } = useGameProgress()
   const current = DAYS.indexOf(getContinueLevel(progress).day)
@@ -49,7 +48,7 @@ function TownMap() {
         supplied={DAYS.map((_, i) => i === 0 || isComplete(progress, DAYS[i - 1]))}
         stop={stop}
         current={current}
-        legend="Follow the water main through Drinking Water Week, one day at a time."
+        legend="Follow the water main across town. Choose a stop to see its levels."
       >
         {places => (
           <ol ref={stops}>
@@ -61,15 +60,15 @@ function TownMap() {
               return (
                 <li key={day} className="stop map-stop map-place" style={places[i]}>
                   <GoLink
-                    to={`/levels?day=${day}`}
-                    aria-label={`Day ${day}, ${DAY_INFO[day].title}, ${isDone ? 'complete' : `${done} of ${levels.length} levels cleared`}`}
+                    to={`/levels?stop=${day}`}
+                    aria-label={`${DAY_INFO[day].title}, ${isDone ? 'complete' : `${done} of ${levels.length} levels cleared`}`}
                     data-current={i === current || undefined}
                     onFocus={() => setStop(i)}
                     onMouseEnter={() => setStop(i)}
                     className="stop-label"
                   >
                     <span className={`valve ${isDone ? 'valve-open' : i === current ? 'valve-next' : ''}`}>{day}</span>
-                    {isDone && <span className="day-done"><CheckIcon /></span>}
+                    {isDone && <span className="stop-done"><CheckIcon /></span>}
                     <span className="map-tag">
                       <span className="map-name">{DAY_INFO[day].title}</span>
                       <span className="map-note">{isDone ? 'Complete' : `${done} of ${levels.length}`}</span>
@@ -85,7 +84,7 @@ function TownMap() {
   )
 }
 
-/** One day's part of town, with a valve for every level. */
+/** One stop's part of town, with a valve for every level. */
 function DayMap({ day }: { day: number }) {
   const { isLevelUnlocked, getProgress } = useGameProgress()
   const levels = getLevelsByDay(day)
@@ -126,21 +125,18 @@ function DayMap({ day }: { day: number }) {
   )
 }
 
-/** A map of the town, and one of each day's part of it. */
+/** A map of the town, and one of each stop. */
 export function LevelSelectPage() {
-  const { state } = useGameProgress()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   useSong(MENU_SONG)
-  const day = Number(searchParams.get('day'))
+  const day = Number(searchParams.get('stop'))
 
   return (
     <main data-menu className="screen map-screen">
       {DAYS.includes(day)
         ? (
           <>
-            <MapHeader title={DAY_INFO[day].title} back="Town map" backTo="/levels">
-              <DayNav selected={day} onSelect={day => setSearchParams({ day: String(day) })} isDone={day => isComplete(state.progress, day)} />
-            </MapHeader>
+            <MapHeader title={DAY_INFO[day].title} back="Town map" backTo="/levels" />
             <DayMap key={day} day={day} />
           </>
         )

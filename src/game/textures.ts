@@ -15,6 +15,7 @@ const ANIMATIONS: Animation[] = [
   { key: 'willie-spin', sprite: 'willie-spin', repeat: 0 },
   { key: 'willie-hit', sprite: 'willie-hit', repeat: 0 },
   { key: 'willie-hurt', sprite: 'willie-hurt' },
+  { key: 'willie-idle', sprite: 'willie-idle' },
   { key: 'willie-cool', sprite: 'willie-cool' },
   { key: 'willie-professor', sprite: 'willie-professor' },
   { key: 'willie-sobbing', sprite: 'willie-sobbing' },
@@ -33,11 +34,11 @@ const ANIMATIONS: Animation[] = [
 ]
 
 const DAYLIGHT_ONLY = ['water-fountain', 'traffic-cone', 'bird']
-const MENUS_ONLY = ['logo', 'town-wide', 'town-tall', 'flag', 'paper', 'grain', 'willie-idle', 'hydrant-open', ...Object.keys(LAUGHING)]
+const MENUS_ONLY = ['logo', 'town-wide', 'town-tall', 'flag', 'paper', 'grain', 'hydrant-open', ...Object.keys(LAUGHING)]
 const NIGHT_ONLY = ['street-lamp', 'headlights', 'firefly']
 const LANDSCAPE = ['sky', 'sun', 'sun-face', 'tower-face', 'hills', 'town', 'landmark', 'road', 'lawn', 'ground', 'fringe', 'cloud-a', 'cloud-b', 'cloud-c']
-// What Willie does once a run is over, and how he waits in the menus
-const FINALE = ['willie-professor', 'willie-cool', 'willie-sobbing']
+// What Willie does once a run is over, and how he waits for the next one
+const FINALE = ['willie-idle', 'willie-professor', 'willie-cool', 'willie-sobbing']
 // How the sun, or the moon, takes what happens to him
 const SUN_MOODS = ['sun-shocked', 'sun-cheering']
 const ON_FOOT = /^willie(-|$)/
