@@ -127,9 +127,17 @@ const EYES_OPEN = [42.5, 43.125, 43.75, 44.06, 44.3, 44.38, 44.5, 44.6, 44.7, 44
 const RAIN_STOPS = CUES.valves[0]
 const HOPS = [59.36, 62.04, 63.52, 64.56, 65.9, 67.06, 68.42, 68.9, 69.56, 70.88, 71.38, 72.06]
 
-/** All of them, by the time they are heard. They are made afresh for every showing, as the rain has to be told to stop. */
+/** All of them, by the time they are heard. They are made afresh for every showing, as each of them has rain of its own. */
 export function sounds(): (readonly [at: number, sound: Sound])[] {
   let rain: ReturnType<typeof rainfall> | undefined
+  // It hears right away when to stop, as nobody may be there to say so by then
+  const rainAt = (when: number, out: AudioNode, at: number) => {
+    if (!rain) {
+      rain = rainfall(out, at, 0.075)
+      rain.stop(at + CUES.valves[0] - when)
+    }
+    return rain
+  }
   const patter: number[] = []
   for (let at: number = CUES.storm; at < RAIN_STOPS; at += 0.12) patter.push(at)
 
@@ -183,7 +191,7 @@ export function sounds(): (readonly [at: number, sound: Sound])[] {
     [CUES.storm - 1.3, (out, at) => swell(out, at + 1.3, 1.3, 0.13)],
     ...LIGHTNING.map((when, i) => [when, (out: AudioNode, at: number) => thunder(out, at, [0.48, 0.28, 0.4, 0.36, 0.24][i])] as const),
     // Whoever has been away for a moment may come back in the middle of it
-    ...patter.map(when => [when, (out: AudioNode, at: number) => (rain ??= rainfall(out, at, 0.075)).patter(at + Math.random() * 0.1)] as const),
+    ...patter.map(when => [when, (out: AudioNode, at: number) => rainAt(when, out, at).patter(at + Math.random() * 0.1)] as const),
     [45.7, (out, at) => laugh(out, at, 98, -0.6)],
     [46.2, (out, at) => laugh(out, at, 131, 0.6)],
     [46.6, (out, at) => laugh(out, at, 82, 0)],
@@ -195,7 +203,6 @@ export function sounds(): (readonly [at: number, sound: Sound])[] {
     }],
     [CUES.run - 1.6, (out, at) => swell(out, at + 1.6, 1.6, 0.15)],
     ...HOPS.map(when => [when, jump] as const),
-    [CUES.valves[0], (_out, at) => { rain?.stop(at) }],
     ...CUES.valves.map(when => [when, (out: AudioNode, at: number) => gush(out, at, 0.36)] as const),
     [CUES.truck, (out, at) => gush(out, at, 0.28)],
     [CUES.truck, engine],

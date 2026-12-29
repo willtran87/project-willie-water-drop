@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -123,8 +124,31 @@ describe('the opening', () => {
     await wait((CUES.end - CUES.title) * 1000)
     await wait(3500)
     expect(title()).toBeInTheDocument()
-    expect(reel.shown).toEqual([...reel.shown].sort((a, b) => a - b))
+    // After the picture behind the question
+    const film = reel.shown.slice(1)
+    expect(film).toEqual([...film].sort((a, b) => a - b))
     expect(reel.close).toHaveBeenCalled()
+  })
+
+  it('never hides the question while it fades in, or browsers would refuse to highlight the first button', () => {
+    const css = readFileSync('src/styles/index.css', 'utf8')
+    const [, fade] = css.match(/\.opening-gate \{[^}]*animation: ([\w-]+)/)!
+    expect(css.match(new RegExp(`@keyframes ${fade} \\{[^}]*\\}`))![0]).not.toContain('visibility')
+  })
+
+  it('hangs a picture of the sleeping town behind the question, and still starts from the beginning', async () => {
+    open()
+    const picture = screen.getByRole('img')
+    expect(picture).toHaveClass('opacity-0')
+    await wait(100)
+    expect(picture).toHaveClass('opening-dimmed')
+    expect(reel.shown).toHaveLength(1)
+    expect(reel.shown[0]).toBeGreaterThan(CUES.town)
+    expect(reel.shown[0]).toBeLessThan(CUES.descent)
+    fireEvent.click(screen.getByText('Play the film'))
+    await wait(200)
+    expect(picture).not.toHaveClass('opening-dimmed')
+    expect(reel.shown[1]).toBeLessThan(0.2)
   })
 
   it('can be skipped with Escape', async () => {

@@ -33,13 +33,15 @@ interface ShowingProps {
   end: number
   /** The film gets ready right away, but waits for this. */
   isWanted: boolean
+  /** Until then, this moment of it can be seen with the lights down, in seconds. */
+  stillAt?: number
   /** It is over, or whoever is watching has seen enough. */
   onEnd: () => void
   children?: ReactNode
 }
 
 /** Shows a film, with its captions, its music and a way out. */
-export function Showing({ load, plot, captions, title, titleAt, end, isWanted, onEnd, children }: ShowingProps) {
+export function Showing({ load, plot, captions, title, titleAt, end, isWanted, stillAt, onEnd, children }: ShowingProps) {
   const screen = useRef<HTMLElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [ready, setReady] = useState<{ projector: Projector; kit: Kit }>()
@@ -64,6 +66,10 @@ export function Showing({ load, plot, captions, title, titleAt, end, isWanted, o
       setReady(undefined)
     }
   }, [load])
+
+  useEffect(() => {
+    if (ready && !isWanted && stillAt !== undefined) ready.projector.show(stillAt, 1 / 60)
+  }, [ready, isWanted, stillAt])
 
   useAwake(isWanted)
   // The button that started it is gone. The keys go to the film, but not to Skip, or a stray Space would end it.
@@ -109,7 +115,7 @@ export function Showing({ load, plot, captions, title, titleAt, end, isWanted, o
 
   return (
     <main ref={screen} tabIndex={-1} data-menu className="screen opening" style={{ '--bar': `${bars * 100}dvh` } as CSSProperties}>
-      <canvas ref={canvas} role="img" aria-label={plot} className="opening-picture" />
+      <canvas ref={canvas} role="img" aria-label={plot} className={`opening-picture ${isWanted ? '' : ready ? 'opening-dimmed' : 'opacity-0'}`} />
       <div aria-live="polite" className="opening-captions">{caption && <p key={caption} className="opening-caption">{caption}</p>}</div>
       <div aria-live="polite">{showsTitle && <div className="opening-title">{title}</div>}</div>
       {children}

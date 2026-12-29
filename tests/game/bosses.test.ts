@@ -306,6 +306,15 @@ describe.each(BOSSES)('the fight with %s', boss => {
   })
 })
 
+it.each(['murk', 'greasy'] as const)('stays in view when a phone is turned while %s is out of breath', boss => {
+  game!.registry.set('aspect', 844 / 390)
+  meet(boss)
+  playOn(() => scene.fight.phase === 'tired', boss)
+  game!.registry.set('aspect', 390 / 844)
+  step(1)
+  expect(scene.fight.x).toBe(scene.view - FROM_EDGE)
+})
+
 it('sinks only once when Willie jumps right over the machine', () => {
   meet('murk')
   playOn(() => scene.fight.phase === 'waiting', 'murk')

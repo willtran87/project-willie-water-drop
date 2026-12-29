@@ -21,6 +21,9 @@ export function createGameConfig(parent: string): Phaser.Types.Core.GameConfig {
     antialias: true,
     transparent: false,
     backgroundColor: level.backgroundColor,
+    // Otherwise the first 120 frames each count for a 60th of a second at most, so a phone that shows 30 a second
+    // to save power would start every level at half speed. Long frames are cut short in timing.ts.
+    fps: { panicMax: 0 },
     physics: {
       default: 'arcade',
       arcade: {

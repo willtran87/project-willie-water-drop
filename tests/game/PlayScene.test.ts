@@ -5,6 +5,7 @@ import { PlayScene } from '../../src/game/scenes/PlayScene'
 import { PreloadScene } from '../../src/game/scenes/PreloadScene'
 import { play } from '../../src/audio/effects'
 import { isOnBeat } from '../../src/audio/music'
+import { createGameConfig } from '../../src/game/config'
 import { gameEventEmitter, GameEvents, pendingScore, setPendingLevel } from '../../src/game/events'
 import { addSpriteTexture, prepareSprite } from '../../src/game/textures'
 import { DAY_INKS } from '../../src/art/palette'
@@ -1071,6 +1072,20 @@ describe('PlayScene', () => {
     expect(hasPassed(20)).toBe(false)
   })
 
+  it.each([[46, 12, true], [46, 15, false], [16, 15, true]])('allows for what may turn up any moment in level %i at speed %i', (levelId, speed, isWelcome) => {
+    game!.registry.set('aspect', undefined)
+    startLevel(levelId)
+    scene.obstacleSpawner.update = () => {}
+    for (const name of ['vroom-vroom_small', 'vroom-vroom_big', 'meter-van', 'jet-small', 'jet-big', 'utility-truck']) prepareSprite(scene, name)
+    scene.traffic = scene.createTraffic()
+    step(60, 60)
+    const { passing } = scene.traffic[0]
+    scene.gameSpeed = speed
+    scene.passingDue = passing
+    step(60, 1)
+    expect(passing.visible).toBe(isWelcome)
+  })
+
   it('sends the big truck past once there is nothing for it to hide', () => {
     game!.registry.set('aspect', undefined)
     startLevel(12)
@@ -1232,6 +1247,17 @@ describe('PlayScene', () => {
     }
   })
 
+  it('does not take a level that speeds up for a tower that has moved, when a phone is turned', () => {
+    game!.registry.set('aspect', 390 / 844)
+    startLevel(36)
+    const { view, waterTower } = scene
+    scene.score = 1000
+    scene.fitView()
+    expect(scene.view).toBeGreaterThan(view + 100)
+    game!.registry.set('aspect', 844 / 390)
+    expect(waterTower.x).toBeCloseTo(scene.waterTowerX, 0)
+  })
+
   it('leaves the sun where it was on a wide screen', () => {
     const { sun } = DAY_INKS[1]
     expect(sunPlace(levels[0], undefined, 1000, sun)).toEqual({ x: sun.x, y: sun.y })
@@ -1260,6 +1286,30 @@ describe('PlayScene', () => {
     step(60, 30)
     expect(underground.tilePositionX - soil).toBeGreaterThan(stream.tilePositionX - water)
     expect(stream.tilePositionX).toBeGreaterThan(water)
+  })
+
+  it('keeps the water in the main running after a bump', () => {
+    game!.registry.set('aspect', 0.46)
+    startLevel(11)
+    step(60, 30)
+    scene.onPlayerHit(scene.obstacleSpawner.pool[0])
+    step(60, 60)
+    const [soil, water] = [scene.underground.tilePositionX, scene.stream.tilePositionX]
+    step(60, 60)
+    expect(scene.underground.tilePositionX).toBe(soil)
+    expect(scene.stream.tilePositionX).toBeLessThan(water - 100)
+  })
+
+  it('has no rain in the soil', () => {
+    game!.registry.set('aspect', 0.46)
+    startLevel(55)
+    expect(scene.rain.visible).toBe(true)
+    expect(scene.rain.y).toBeLessThanOrEqual(scene.underground.y - scene.underground.height)
+    // It still reaches the top of the picture
+    const { height, headroom } = pictureSize(scene.config, 0.46)
+    expect(scene.rain.y - scene.rain.height).toBeLessThanOrEqual(-headroom)
+    game!.registry.set('aspect', 2.2)
+    expect(scene.rain.y).toBeGreaterThanOrEqual(height - headroom - 300)
   })
 
   it('digs down when a phone is turned upright', async () => {
@@ -1536,6 +1586,19 @@ describe('PlayScene', () => {
     expect(scene.player.anims.getName()).toBe('willie-spin')
     step(60, 60)
     expect(scene.player.anims.getName()).toBe('willie-run')
+  })
+
+  it('starts at full speed on a phone that only shows 30 frames a second', () => {
+    const clock = new Phaser.Core.TimeStep(game!, createGameConfig('').fps!)
+    const frames: number[] = []
+    clock.start((_time: number, delta: number) => frames.push(delta))
+    clock.raf.stop()
+    const start = performance.now()
+    for (let i = 1; i <= 60; i++) clock.step(start + (i * 1000) / 30)
+    clock.destroy()
+    // The first few are an average with what came before
+    expect(frames.length).toBeGreaterThan(50)
+    frames.slice(12).forEach(delta => expect(delta).toBeCloseTo(1000 / 30, 1))
   })
 
   it('clamps large frame delta spikes so obstacles cannot tunnel past Willie', () => {

@@ -35,6 +35,14 @@ const giggle = (out: AudioNode, at: number, pitch: number) => {
 /** All of them, by the time they are heard. `ducks` is how many of the runaways the player has caught. */
 export function sounds(ducks: number): (readonly [at: number, sound: Sound])[] {
   let rain: ReturnType<typeof rainfall> | undefined
+  // It hears right away when to stop, as nobody may be there to say so by then
+  const rainAt = (when: number, out: AudioNode, at: number) => {
+    if (!rain) {
+      rain = rainfall(out, at, 0.06)
+      rain.stop(at + CUES.pipe - when)
+    }
+    return rain
+  }
   const patter: number[] = []
   for (let at: number = CUES.turns; at < CUES.pipe; at += 0.12) patter.push(at)
 
@@ -80,13 +88,12 @@ export function sounds(ducks: number): (readonly [at: number, sound: Sound])[] {
     [CUES.cloud + 0.5, (out, at) => thunder(out, at, 0.14)],
     [CUES.turns, (out, at) => drop(out, at, 520, 0.3, 0.1)],
     // Whoever has been away for a moment may come back in the middle of it
-    ...patter.map(when => [when, (out: AudioNode, at: number) => (rain ??= rainfall(out, at, 0.06)).patter(at + Math.random() * 0.1)] as const),
+    ...patter.map(when => [when, (out: AudioNode, at: number) => rainAt(when, out, at).patter(at + Math.random() * 0.1)] as const),
     [CUES.falls, (out, at) => {
       tone(out, at, { pitch: 1700, to: 330, glide: CUES.lands - CUES.falls, attack: 0.1, hold: CUES.lands - CUES.falls - 0.2, decay: 0.08, level: 0.05, vibrato: true })
       whoosh(out, at + 0.2, CUES.lands - CUES.falls - 0.3, 0.1)
     }],
     [CUES.lands, (out, at) => splash(out, at, 0.4)],
-    [CUES.pipe, (_out, at) => { rain?.stop(at) }],
     [CUES.pipe, (out, at) => stream(out, at, CUES.tap - CUES.pipe, 0.18)],
     ...[66.3, 66.7, 67, 67.2, 67.36].map((when, i) => [when, (out: AudioNode, at: number) => tone(out, at, { pitch: 520 + i * 45, to: 640 + i * 60, glide: 0.08, attack: 0.02, decay: 0.09, level: 0.045 })] as const),
     [CUES.letsGo, (out, at) => tone(out, at, { pitch: 1500, to: 480, glide: CUES.plop - CUES.letsGo, attack: 0.04, hold: 0.5, decay: 0.06, level: 0.05 })],

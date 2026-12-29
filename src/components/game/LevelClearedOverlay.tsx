@@ -96,7 +96,7 @@ export function LevelClearedOverlay({ level, score, jumps, progress, beaten, bum
   return (
     <Sign title={isStopDone ? `${DAY_INFO[day].title} complete` : 'Level cleared'} picture={picture}>
       {isStopDone && <StopsSoFar latest={day} isDone={day => isComplete(progress, day)} />}
-      <p className={`text-lg leading-snug ${isStopDone ? 'mt-4' : 'mt-2'}`}>
+      <p className={`text-lg leading-snug ${isStopDone ? 'mt-4 [@media(height<520px)]:mt-2' : 'mt-2'}`}>
         {isStopDone
           ? "That's all five levels."
           : <>You reached {score}{jumps !== undefined && ` in ${jumps} ${jumps === 1 ? 'jump' : 'jumps'}`}.</>}

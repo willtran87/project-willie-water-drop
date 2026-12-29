@@ -10,6 +10,8 @@ import { useGuard } from './Guard'
 const PLOT = "At night, the valves of the town's water main slam shut, one by one, and every tap runs dry. One last drop is left: Willie. He runs across town, past everybody in his way, and opens the valves again until the water flows."
 
 const load = () => import('../opening/film')
+/** The town fast asleep, with nothing the matter yet. */
+const ASLEEP = 7.5
 
 /** A short film that opens the game: the night the water stopped. Browsers only let a page be heard once something has been pressed, which is one more reason to ask first. */
 export function OpeningPage() {
@@ -32,7 +34,7 @@ export function OpeningPage() {
   useEffect(() => { if (highlightsChoices()) watch.current?.focus() }, [])
 
   return (
-    <Showing load={load} plot={PLOT} captions={CAPTIONS} title={<Logo />} titleAt={CUES.title} end={CUES.end} isWanted={isWanted} onEnd={leave}>
+    <Showing load={load} plot={PLOT} captions={CAPTIONS} title={<Logo />} titleAt={CUES.title} end={CUES.end} isWanted={isWanted} stillAt={ASLEEP} onEnd={leave}>
       {!isWanted && (
         <div className="opening-gate">
           <h1 className="headline">The night the water stopped</h1>

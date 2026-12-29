@@ -57,7 +57,7 @@ export function EndingPage() {
         <p>
           You got Willie all the way across Bloomington,
           with {count(facts.length, 'question')} answered, {count(totalJumps, 'jump')} and {count(totalDeaths, 'bump')}.
-          {' '}{ducks.length === DUCK_COUNT ? `All ${DUCK_COUNT} runaway rubber ducks came along.` : `${ducks.length || 'None'} of the ${DUCK_COUNT} runaway rubber ducks came along.`}
+          {' '}{ducks.length === DUCK_COUNT ? `All ${DUCK_COUNT} runaway rubber ducks came along.` : `Of the ${DUCK_COUNT} runaway rubber ducks, ${ducks.length || 'none'} came along.`}
           {taps > 0 && ` He also shut off ${count(taps, 'leaky tap')}. Left to drip, ${taps === 1 ? 'it' : 'they'} would waste more than ${count(taps * GALLONS_A_YEAR, 'gallon')} a year.`}
         </p>
         <p className="ending-tip">Here is one to try today: turn off the tap while you brush your teeth. It saves up to 8 gallons a day.</p>

@@ -93,7 +93,7 @@ const BELOW = 60
 // With a second jump he can clear it altogether. This far behind him, there is no landing on it anymore.
 const PAST = 130
 
-/** When he stands at his place by the edge of the view, wherever that is. */
+/** When he stands at his place by the edge of the view, wherever that is. Whoever isn't carried along never leaves it. */
 const AT_EDGE: readonly Phase[] = ['rumbling', 'rising', 'teaching', 'busy', 'laughing', 'fixed']
 
 export const DEPTH = { behind: 60, between: 61, body: 62, face: 63, thrown: 64, hole: 66, earth: 67, station: 68, cue: 160 }
@@ -251,7 +251,7 @@ export abstract class BossFight<A extends Act = Act> {
     this.wobble = Math.max(0, this.wobble - seconds * 2)
     this.point()
     // A phone can be turned in the middle of it all
-    if (AT_EDGE.includes(this.phase)) this.hole.x = this.x += view - this.viewBefore
+    if (AT_EDGE.includes(this.phase) || (!this.build.isCarried && this.phase !== 'away')) this.hole.x = this.x += view - this.viewBefore
     this.viewBefore = view
 
     this.moveLobs(dt)

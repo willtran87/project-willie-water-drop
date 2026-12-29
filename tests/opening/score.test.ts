@@ -42,10 +42,11 @@ describe('the music of the opening', () => {
   ])('rains in the %s for somebody who comes back in the middle of it', (_, film, starts, stops) => {
     for (const from of [starts, (starts + stops) / 2]) {
       vi.clearAllMocks()
-      programme(film).filter(({ at, isMusic }) => !isMusic && at >= from && at <= stops)
+      programme(film).filter(({ at, isMusic }) => !isMusic && at >= from && at <= from + 2)
         .forEach(({ at, play }) => play({ music: out, effects: out, side: () => out }, at))
       expect(rainfall).toHaveBeenCalledOnce()
-      expect(rain.stop).toHaveBeenCalledOnce()
+      // Even if the film is left before then
+      expect(rain.stop).toHaveBeenCalledExactlyOnceWith(expect.closeTo(stops))
     }
   })
 
