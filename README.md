@@ -54,7 +54,7 @@ src/
     palette.ts             # The muted inks each day's landscape is printed in
     noise.ts               # Seeded randomness
     willie.ts              # Willie's poses and run cycle
-    vehicles.ts            # Jet truck, vans and pickup
+    vehicles.ts            # Jet truck, vans and pickup, each with a face and a bounce
     obstacles.ts           # Hydrants, water meters, root ball, traffic cone
     scenery.ts             # Trees, clouds, water towers, street furniture
     landmarks.ts           # Each day's landmark, street lamps and headlights
@@ -92,7 +92,7 @@ src/
   components/
     game/
       PhaserGame.tsx       # Phaser lifecycle wrapper
-      LevelIntro.tsx       # Water over the screen while a level loads
+      LevelIntro.tsx       # Title card while a level loads, with Willie running along the filling pipe
       HudOverlay.tsx       # Score meter, gauge, pause button and hints
       PauseMenu.tsx        # Keep running, start over, leave, sound, music and question timer
       ResumeCountdown.tsx  # 3-2-1 after a pause
@@ -101,7 +101,7 @@ src/
       LevelClearedOverlay.tsx # Win screen and next level, with a celebration for a whole day
     ui/
       Water.tsx            # Water that rises and drains between screens
-      Sign.tsx             # Paper card for menus, questions and results
+      Sign.tsx             # Paper card for menus, questions and results, often with a character on top
       Film.tsx             # Grain of old film over every screen, and the paper the menus are painted on
       Gauge.tsx            # Pipe that fills with water, with a valve at each checkpoint
       HydrantSpray.tsx     # Water arching over Willie after a day, and in the ending
@@ -116,7 +116,7 @@ src/
   pages/
     TitlePage.tsx          # Title screen and main menu
     LevelSelectPage.tsx    # Map of the town, and one for each day
-    FactsPage.tsx          # Every water fact the player has found
+    FactsPage.tsx          # Every water fact the player has found, on slips of paper taped to the table
     GamePage.tsx           # Game + HUD + modals
     lazyGame.ts            # Fetches the game and its engine after the menus
     EndingPage.tsx         # After every level has been cleared
