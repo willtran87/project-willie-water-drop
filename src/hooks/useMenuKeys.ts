@@ -2,11 +2,12 @@ import { useEffect } from 'react'
 import { play } from '../audio/effects'
 
 const STEPS: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
-const CHOICES = 'a[href], button:not(:disabled)'
+const CHOICES = 'a[href], button:not(:disabled), [data-scrolls]'
 
 /**
  * Lets every menu be played from the keyboard: arrows move between choices, Space picks one,
- * and Escape presses whatever is marked `data-back`. An open sign takes over from the screen behind it.
+ * and Escape presses whatever is marked `data-back`. Inside something marked `data-scrolls`, up and down scroll it.
+ * An open sign takes over from the screen behind it.
  */
 export function useMenuKeys() {
   useEffect(() => {
@@ -23,6 +24,7 @@ export function useMenuKeys() {
 
       const menu = sign ?? document.querySelector<HTMLElement>('[data-menu]')
       if (!menu) return
+      if (focused?.matches('[data-scrolls]') && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) return
       const choices = [...menu.querySelectorAll<HTMLElement>(CHOICES)]
       const current = choices.indexOf(focused!)
       let next: number | undefined

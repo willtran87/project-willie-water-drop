@@ -1,11 +1,20 @@
 import Phaser from 'phaser'
 import { Obstacle } from './Obstacle'
 import { clampFrameDelta, toReferenceFrames } from '../timing'
-import type { LevelConfig } from '../../types'
+import { WEATHER } from '../../art/weather'
+import type { LevelConfig, PairPattern } from '../../types'
 
 const ANIMATED_OBSTACLES: Record<string, { animKey: string }> = {
   'water-meter': { animKey: 'floating-water-meter' },
   'root-ball': { animKey: 'floating-root-ball' },
+}
+
+// Far enough apart to land in between
+const PAIR_DISTANCES = [100, 600]
+const PAIR_HEIGHTS: Record<PairPattern, readonly [first: number, second: number]> = {
+  'high-first': [250, 0],
+  'low-first': [0, 250],
+  'level': [50, 50],
 }
 
 const POOL_SIZE = 8
@@ -26,11 +35,7 @@ export class ObstacleSpawner {
   ) {
     this.config = config
 
-    for (let i = 0; i < POOL_SIZE; i++) {
-      const obstacle = new Obstacle(scene, -100, -100, config.obstacleTypes[0])
-      this.pool.push(obstacle)
-      group.add(obstacle)
-    }
+    for (let i = 0; i < POOL_SIZE; i++) this.addObstacle()
   }
 
   update(gameSpeed: number, delta: number) {
@@ -76,9 +81,8 @@ export class ObstacleSpawner {
     if (type === 'water-meter') {
       // Original: height - enemyHeight where enemyHeight = [22, 104]
       const enemyHeight = [22, 104]
-      y = height - enemyHeight[Math.floor(Math.random() * 2)]
-    } else if (type === 'root-ball') {
-      y -= 60
+      // Low on Day 5, so it is plain which lane it is in
+      y = height - enemyHeight[this.config.playerType === 'jet-willie' ? 0 : Math.floor(Math.random() * 2)]
     }
 
     obstacle.spawn(width + distance, y, type, animated?.animKey, height)
@@ -90,29 +94,31 @@ export class ObstacleSpawner {
   }
 
   private spawnGrouped() {
-    // One meter on the ground and one up high, in either order, or two in the middle.
-    // Those two are far enough apart to land in between.
-    const pattern = Math.floor(Math.random() * 3)
-    const heights1 = [250, 250, 50]
-    const distances1 = [600, 100, 100]
-    const heights2 = [0, 0, 50]
-    const distances2 = [100, 600, 600]
-
-    const [width, height] = this.config.canvasSize
-
+    const { pairs, canvasSize: [width, height] } = this.config
+    const heights = PAIR_HEIGHTS[pairs[Math.floor(Math.random() * pairs.length)]]
     // Spawn each meter before fetching the next: getInactive() returns the same
     // obstacle until it is activated.
-    this.getInactive().spawn(width + distances1[pattern], height - heights1[pattern], 'water-meter', 'floating-water-meter', height)
-    this.getInactive().spawn(width + distances2[pattern], height - heights2[pattern], 'water-meter', 'floating-water-meter', height)
+    heights.forEach((above, i) => {
+      this.getInactive().spawn(width + PAIR_DISTANCES[i], height - above, 'water-meter', 'floating-water-meter', height)
+    })
   }
 
   private getInactive(): Obstacle {
     const inactive = this.pool.find(o => !o.active)
-    if (inactive) return inactive
-    const obstacle = new Obstacle(this.scene, -100, -100, this.config.obstacleTypes[0])
+    return inactive ?? this.addObstacle()
+  }
+
+  private addObstacle(): Obstacle {
+    const { obstacleTypes, weather } = this.config
+    const obstacle = new Obstacle(this.scene, -100, -100, obstacleTypes[0], WEATHER[weather].shadows)
     this.pool.push(obstacle)
     this.group.add(obstacle)
     return obstacle
+  }
+
+  /** Leaves everything where it is, so that nothing rolls on the spot. */
+  halt() {
+    this.pool.forEach(({ anims, texture }) => { if (texture.key === 'root-ball') anims.pause() })
   }
 
   /** Clears the way ahead: nothing new appears, and what is already there fades out. */

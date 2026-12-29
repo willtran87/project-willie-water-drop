@@ -113,6 +113,38 @@ export function drop(out: AudioNode, at: number, pitch: number, level: number, s
   tone(out, at, { pitch, to: pitch * 2.3, glide: seconds, attack: 0.004, decay: seconds * 1.5, level })
 }
 
+/** Steady rain, until it is told to stop. */
+export function rainfall(out: AudioNode, at: number, level: number) {
+  const { context } = out
+  const near = context.createGain()
+  near.gain.setValueAtTime(0, at)
+  near.gain.linearRampToValueAtTime(level, at + 1.2)
+  near.connect(out)
+  // The wash of it over the whole town, and the hiss of it on the path
+  const sources = ([['lowpass', 650, 1], ['bandpass', 3800, 0.45]] as const).map(([type, pitch, share]) => {
+    const source = context.createBufferSource()
+    source.buffer = whiteNoise(context)
+    source.loop = true
+    const filter = lowpass(context, at, pitch, undefined, 0)
+    filter.type = type
+    filter.Q.value = 0.4
+    const amount = context.createGain()
+    amount.gain.value = share
+    source.connect(filter).connect(amount).connect(near)
+    source.start(at, Math.random() * NOISE_SECONDS)
+    return source
+  })
+  return {
+    /** One drop landing close by. */
+    patter: (when: number) => drop(near, when, 900 + Math.random() * 1500, 0.1 + Math.random() * 0.25, 0.025),
+    stop(when: number) {
+      near.gain.cancelScheduledValues(when)
+      near.gain.setTargetAtTime(0, when, 0.2)
+      sources.forEach(source => source.stop(when + 1.5))
+    },
+  }
+}
+
 /** Plays one note. Drums and the sounds of nature take no notice of its pitch. */
 export type Instrument = (out: AudioNode, at: number, pitch: number, length: number, level: number) => void
 

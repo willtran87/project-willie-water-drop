@@ -14,17 +14,23 @@ export const townLine = (day: number) => PLACES[day].river ? 56 : 38
 // The least ground that still looks like something to run on
 const MIN_FOREGROUND = 26
 // Ground added to tall pictures, where a thumb would rest
-const MAX_APRON = 170
+const MAX_APRON = 0.24
+// On a phone held upright, the least warning of what is coming, in seconds. Once a level is too fast for that, all of it is shown.
+const WARNING_S = 0.7
+// Where the front of Willie and of his truck are
+const FRONT = { 'willie': 104, 'jet-willie': 500 }
+// More pixels than this can slow a phone down
+const MOST_PIXELS = 7e6
 
 /**
- * The size of the picture for a level, in game units. The level itself is always shown at full width,
- * so everyone sees obstacles coming equally early. Taller screens get more sky, and a little more ground.
+ * The size of the picture for a level, in game units, at the full width of the level.
+ * Taller screens get more sky, and a little more ground.
  */
 export function pictureSize({ canvasSize: [width, playHeight] }: Pick<LevelConfig, 'canvasSize'>, aspect?: number) {
   const standard = playHeight + FOREGROUND
   const wanted = aspect ? Math.round(width / aspect) : standard
   const extra = Math.max(0, wanted - standard)
-  const apron = Math.min(MAX_APRON, Math.round(extra / 5))
+  const apron = Math.round(Math.min(MAX_APRON * width, extra / 5))
   return {
     width,
     height: Math.max(wanted, playHeight + MIN_FOREGROUND),
@@ -36,6 +42,22 @@ export function pictureSize({ canvasSize: [width, playHeight] }: Pick<LevelConfi
     grandeur: extra < 250 ? 1 : 1 + Math.min(0.9, extra / 1500),
   }
 }
+
+type Moving = Pick<LevelConfig, 'canvasSize' | 'playerType'>
+
+/**
+ * How much of a level's width is shown at a speed. Wide screens show all of it. On a phone held upright that would
+ * make Willie tiny, so the view starts closer, and moves back as the level speeds up and there is less time to react.
+ */
+export function viewWidth({ canvasSize: [width], playerType }: Moving, aspect: number | undefined, speed: number): number {
+  if (!aspect || aspect >= 1) return width
+  const needed = FRONT[playerType] + speed * 60 * WARNING_S
+  return Math.round(Math.min(width, Math.max(needed, width * aspect * 1.3)))
+}
+
+/** How many canvas pixels to use per unit for a view, given how finely everything in it has been drawn. */
+export const sharpness = (width: number, height: number, density: number) =>
+  width * height * density ** 2 > MOST_PIXELS ? 1 : density
 
 let webglSupported: boolean | undefined
 
@@ -60,7 +82,11 @@ export function resetWebGLSupportCache(): void {
   webglSupported = undefined
 }
 
-/** How many canvas pixels to use per game unit, so the art stays sharp on high-resolution screens. */
+/** How finely to draw a level's art, in pixels per game unit, so that it stays sharp on high-resolution screens. */
+export function levelDensity(level: Moving & { startSpeed: number }, aspect = window.innerWidth / window.innerHeight): number {
+  return pixelsPerUnit(viewWidth(level, aspect, level.startSpeed))
+}
+
 export function pixelsPerUnit(width: number): number {
   if ((window.innerWidth * window.devicePixelRatio) / width < 1.2) return 1
   // Only the WebGL renderer can draw textures at a different size from the art.

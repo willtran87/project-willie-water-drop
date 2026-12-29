@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
-import { INSTRUMENTS } from './instruments'
+import { INSTRUMENTS, rainfall } from './instruments'
 import { getMixer, openMixerOnFirstPress, type Mixer } from './mixer'
 import { BEATS_IN_BAR, frequency, readBar, type Song } from './notation'
-import { isOff } from './settings'
+import { isOff } from '../settings'
 
 // Notes are handed over this many seconds early, so the music holds steady while a level is drawn
 const AHEAD = 0.45
@@ -10,6 +10,9 @@ const CHECK_EVERY_MS = 50
 // How much faster the music is by the end of a level
 const SPEED_UP = 0.12
 const FADE_SECONDS = 0.15
+// Rain stays well behind the music
+const RAIN_LEVEL = 0.05
+const DROPS_PER_SECOND = 9
 
 interface Band {
   song: Song
@@ -26,6 +29,8 @@ let wanted: Song | undefined
 let band: Band | undefined
 let progress = 0
 let reasonsToBeUnder = 0
+let isRaining = false
+let rain: ReturnType<typeof rainfall> | undefined
 
 export const currentKey = () => wanted?.key ?? 'c4'
 
@@ -49,6 +54,15 @@ export function useUnderwater(under = true) {
   }, [under])
 }
 
+/** The sound of rain while a level is open. It is muffled along with the music. */
+export function useRain(raining: boolean) {
+  useEffect(() => {
+    if (!raining) return
+    isRaining = true
+    return () => { isRaining = false }
+  }, [raining])
+}
+
 export function startAudio() {
   openMixerOnFirstPress()
   setInterval(() => {
@@ -61,6 +75,14 @@ function keepPlaying(mixer: Mixer) {
   mixer.setUnderwater(reasonsToBeUnder > 0)
 
   const now = mixer.context.currentTime
+  if (isRaining) {
+    rain ??= rainfall(mixer.music, now, RAIN_LEVEL)
+    if (Math.random() < (DROPS_PER_SECOND * CHECK_EVERY_MS) / 1000) rain.patter(now + Math.random() * 0.05)
+  } else if (rain) {
+    rain.stop(now)
+    rain = undefined
+  }
+
   const song = isOff('sound') || isOff('music') ? undefined : wanted
   if (song !== band?.song) {
     if (band) fadeOut(band, now)

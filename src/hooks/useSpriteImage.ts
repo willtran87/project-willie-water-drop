@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { getSpriteImage, type SpriteImage } from '../art/canvas'
 import { orderSpriteImage } from '../art/studio'
 import { whenDrawn } from '../components/ui/whenDrawn'
-import { pixelsPerUnit } from '../game/layout'
+import { levelDensity } from '../game/layout'
 import { levelSprites, orderGameSheet, trafficSprites } from '../game/textures'
 import type { LevelConfig } from '../types'
 
@@ -32,7 +32,7 @@ export function useDrawAhead(level: LevelConfig) {
   useEffect(() => {
     let orders: ReturnType<typeof orderGameSheet>[] = []
     const callOff = whenDrawn(() => {
-      const density = pixelsPerUnit(level.canvasSize[0])
+      const density = levelDensity(level)
       orders = [...levelSprites(level), ...trafficSprites(level)].map(name => orderGameSheet(name, density, false))
     })
     return () => {

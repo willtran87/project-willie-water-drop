@@ -4,19 +4,21 @@ import { ObstacleSpawner } from '../objects/ObstacleSpawner'
 import { gameEventEmitter, GameEvents, pendingLevelId, setPendingLevel } from '../events'
 import { levelSprites, orderGameSheet, prepareSprite, trafficSprites } from '../textures'
 import { clampFrameDelta, toReferenceFrames } from '../timing'
-import { FOREGROUND, LANDSCAPE, pictureSize, townLine } from '../layout'
+import { FOREGROUND, LANDSCAPE, pictureSize, sharpness, townLine, viewWidth } from '../layout'
 import { play } from '../../audio/effects'
 import { setMusicProgress } from '../../audio/music'
 import { GROUND_HEIGHT } from '../../art/backdrop'
 import { DAY_INKS } from '../../art/palette'
 import { PLACES } from '../../art/places'
 import { daySprite } from '../../art/sprites'
+import { inLight, RAIN_SLANT, WEATHER } from '../../art/weather'
+import { prefersStillness } from '../../components/ui/Water'
 import { getCheckpoint, getCheckpoints, getLevelById, getSpeed } from '../../data/levels'
 import type { LevelConfig } from '../../types'
 
 // The landscape is stacked behind everything that moves at Willie's depth or closer
 const DEPTH = {
-  sky: -30, sun: -29, clouds: -28, hills: -27, waterTower: -26, distantLandmark: -25, town: -24, river: -23, landmark: -22,
+  rain: 150, puddles: 11, sky: -30, sun: -29, clouds: -28, hills: -27, waterTower: -26, distantLandmark: -25, town: -24, river: -23, landmark: -22,
   farTrees: -21, road: -20, roadside: -19, traffic: -18, lawnFurniture: 1, lawn: 9, ground: 10,
 }
 
@@ -36,6 +38,10 @@ const HEAD_START_MS = 900
 const EARLY_JUMP_MS = 130
 // Where the truck's headlamp is in its picture
 const HEADLAMP = { x: 379, y: 178 }
+// How fast rain falls, in units per second
+const RAINFALL = 1100
+// Phones held upright show a little more of the level each time this many points go by
+const STEP_BACK_EVERY = 400
 // Seconds between one vehicle leaving and the next arriving
 const TRAFFIC_GAP = 2.5
 const TRAFFIC_SPEED = 190
@@ -66,6 +72,13 @@ export class PlayScene extends Phaser.Scene {
   private clouds: Phaser.GameObjects.Image[] = []
   private waterTower!: Phaser.GameObjects.Image
   private strips: Strip[] = []
+  private puddles: Phaser.GameObjects.Image[] = []
+  /** The puddle Willie is running through. */
+  private wading?: Phaser.GameObjects.Image
+  private rain!: Phaser.GameObjects.TileSprite
+  private rainSplashes!: Phaser.GameObjects.Particles.ParticleEmitter
+  /** How much of the level's width is in view. */
+  private view = 0
 
   // Decorative vehicles (Days 1-4 only). One at a time drives along the road, and
   // after some of them a large one rushes back past the camera.
@@ -77,6 +90,8 @@ export class PlayScene extends Phaser.Scene {
 
   private config!: LevelConfig
   private gameSpeed = 0
+  /** How fast the path is going by, which is nothing once Willie has stopped. */
+  private pathSpeed = 0
   private score = 0
   private isGameRunning = false
   private isDead = false
@@ -102,7 +117,8 @@ export class PlayScene extends Phaser.Scene {
       this.add.tileSprite(0, height, width, layerHeight, '__DEFAULT').setOrigin(0, 1).setDepth(depth)
     this.sky = this.add.image(0, height, '__DEFAULT').setOrigin(0, 1).setDepth(DEPTH.sky)
     this.sun = this.add.image(0, 0, '__DEFAULT').setDepth(DEPTH.sun)
-    this.clouds = [width / 2, width - 80, width / 4].map(x => this.add.image(x, 0, '__DEFAULT').setDepth(DEPTH.clouds))
+    // The second three only come out when it is overcast
+    this.clouds = [500, 920, 250, 710, 60, 1080].map(x => this.add.image(x, 0, '__DEFAULT').setDepth(DEPTH.clouds))
     this.hills = layer(128, DEPTH.hills)
     this.waterTower = this.add.image(0, 0, '__DEFAULT').setOrigin(0.5, 1).setDepth(DEPTH.waterTower)
     this.town = layer(64, DEPTH.town)
@@ -111,6 +127,7 @@ export class PlayScene extends Phaser.Scene {
     this.lawn = layer(32, DEPTH.lawn)
     this.ground = layer(GROUND_HEIGHT, DEPTH.ground)
     this.apron = this.add.rectangle(0, 0, width, 1).setOrigin(0, 0).setDepth(DEPTH.ground - 0.5)
+    this.rain = this.add.tileSprite(0, 0, width, height, '__DEFAULT').setOrigin(0, 1).setDepth(DEPTH.rain).setVisible(false)
 
     // Player — gravity and collideWorldBounds settle it on the path
     this.shadow = this.add.image(0, 0, 'shadow').setVisible(false)
@@ -144,6 +161,21 @@ export class PlayScene extends Phaser.Scene {
       emitting: false,
     })
     this.trailParticles.setDepth(98)
+
+    // Rain bouncing off the path, which carries it along
+    this.rainSplashes = this.add.particles(0, 0, 'droplet', {
+      x: { onEmit: () => Phaser.Math.Between(0, this.view + 200) },
+      y: { onEmit: () => this.config.canvasSize[1] + Phaser.Math.Between(-8, 20) },
+      speedX: { onEmit: () => -60 * this.pathSpeed },
+      speedY: { min: -110, max: -60 },
+      scale: { start: 0.32, end: 0.1 },
+      alpha: 0.7,
+      gravityY: 600,
+      lifespan: 260,
+      frequency: 28,
+      emitting: false,
+    })
+    this.rainSplashes.setDepth(DEPTH.puddles + 1)
 
     // Input
     if (this.input.keyboard) {
@@ -197,7 +229,7 @@ export class PlayScene extends Phaser.Scene {
       }
     }
     const vehicles = this.traffic.flatMap(({ vehicle, passing }) => passing ? [vehicle, passing] : [vehicle])
-    vehicles.forEach(vehicle => vehicle.setTint(DAY_INKS[config.day].ambient).setVisible(false))
+    vehicles.forEach(vehicle => vehicle.setTint(inLight(DAY_INKS[config.day].ambient, WEATHER[config.weather].land)).setVisible(false))
     this.trafficTurn = 0
     this.trafficWait = 0.5
   }
@@ -239,6 +271,7 @@ export class PlayScene extends Phaser.Scene {
     // Landscape, in the colours of the day
     const { day } = config
     const { river } = PLACES[day]
+    const light = WEATHER[config.weather]
     const layers = [
       { layer: this.hills, name: 'hills', y: canvasH - LANDSCAPE.hills },
       { layer: this.town, name: 'town', y: canvasH - townLine(day) },
@@ -249,16 +282,19 @@ export class PlayScene extends Phaser.Scene {
     if (river) layers.push({ layer: this.river, name: 'river', y: canvasH - LANDSCAPE.river })
     this.river.setVisible(Boolean(river))
     for (const { layer, name, y } of layers) {
-      layer.setTexture(daySprite(name, day)).setPosition(-OVERSCAN, y).setTileScale(1 / this.density)
+      layer.setTexture(daySprite(name, day)).setPosition(-OVERSCAN, y).setTileScale(1 / this.density).setTint(light.land)
       layer.width = canvasW + 2 * OVERSCAN
     }
-    this.sky.setTexture(daySprite('sky', day))
-    this.sun.setTexture(daySprite('sun', day))
-    this.clouds.forEach((cloud, i) => cloud.setTexture(daySprite(['cloud-a', 'cloud-b', 'cloud-c'][i], day)))
-    this.waterTower.setTexture(daySprite(config.waterTower, day))
+    const [top, horizon] = light.sky
+    this.sky.setTexture(daySprite('sky', day)).setTint(top, top, horizon, horizon)
+    this.sun.setTexture(daySprite('sun', day)).setAlpha(light.sun)
+    this.clouds.forEach((cloud, i) => cloud
+      .setTexture(daySprite(['cloud-a', 'cloud-b', 'cloud-c'][i % 3], day)).setTint(horizon).setVisible(i < 3 || light.overcast))
+    this.waterTower.setTexture(daySprite(config.waterTower, day)).setTint(light.land)
     this.fitPicture()
     this.waterTower.x = this.waterTowerX
     this.placeScenery(config)
+    this.startRain(config.weather === 'rain' && !prefersStillness())
 
     // Vehicles take on the colour of the day's light; obstacles stay bright so they stand out
     void this.bringTraffic(config)
@@ -325,38 +361,72 @@ export class PlayScene extends Phaser.Scene {
   private fitPicture() {
     if (!this.config) return
     const { density } = this
-    const { canvasSize: [, canvasH], day } = this.config
+    const { canvasSize: [, canvasH], day, weather } = this.config
     const { width, height, headroom, apron, grandeur } = pictureSize(this.config, this.registry.get('aspect'))
-    if (this.scale.width !== width * density || this.scale.height !== height * density) {
-      this.scale.resize(width * density, height * density)
-    }
-    this.cameras.main.setSize(width * density, height * density).setOrigin(0, 0).setZoom(density).setScroll(0, -headroom)
+    // Only a level speeding up is shown as moving back
+    this.view = 0
+    this.fitView()
 
     const bottom = canvasH + FOREGROUND
-    this.apron.setPosition(-OVERSCAN, bottom - 1).setSize(width + 2 * OVERSCAN, apron + OVERSCAN + 1)
-      .setFillStyle(Phaser.Display.Color.GetColor(...DAY_INKS[day].verge[0] as [number, number, number]))
+    const verge = Phaser.Display.Color.GetColor(...DAY_INKS[day].verge[0] as [number, number, number])
+    this.apron.setPosition(-OVERSCAN, bottom - 1).setSize(width + 2 * OVERSCAN, apron + OVERSCAN + 1).setFillStyle(inLight(verge, WEATHER[weather].land))
+    this.rain.setPosition(-OVERSCAN, bottom + apron + OVERSCAN).setSize(width + 2 * OVERSCAN, height + 2 * OVERSCAN)
     this.sky.setPosition(-OVERSCAN, bottom).setScale((bottom + headroom + 2 * OVERSCAN) / bottom)
 
     // The higher the sun already is, the more it makes of a taller sky
     const { sun } = DAY_INKS[day]
-    this.sun.setPosition(sun.x, sun.y - headroom * Math.max(0, 1 - sun.y / 200)).setScale(grandeur)
+    this.sun.setPosition(sun.x + WEATHER[weather].sunShift, sun.y - headroom * Math.max(0, 1 - sun.y / 200)).setScale(grandeur)
     this.clouds.forEach((cloud, i) => {
-      cloud.setScale(grandeur).y = [130, 60, 85][i] - headroom * [0.28, 0.72, 0.5][i]
+      cloud.setScale(grandeur * (i < 3 ? 1 : 1.25)).y = [130, 60, 85, 100, 40, 72][i] - headroom * [0.28, 0.72, 0.5, 0.4, 0.6, 0.16][i]
     })
     // Leave out the first row, or the last one shows through above it when the hills are enlarged
     this.hills.setTileScale(grandeur / density).setTilePosition(this.hills.tilePositionX, density).height = 127 * grandeur
     this.waterTower.setScale(grandeur).y = canvasH + 90
   }
 
-  /** Further in when it is drawn larger, so the whole tank stays in view. */
-  private get waterTowerX(): number { return 850 - (this.waterTower.scaleX - 1) * 150 }
+  /** Shows as much of the picture as the level's speed calls for, from the bottom left corner. */
+  private fitView() {
+    const aspect = this.registry.get('aspect')
+    const { width, height, headroom } = pictureSize(this.config, aspect)
+    const soon = (Math.floor(this.score / STEP_BACK_EVERY) + 1) * STEP_BACK_EVERY
+    const view = viewWidth(this.config, aspect, getSpeed(this.config, Math.min(soon, this.config.objective ?? soon)))
+    const viewHeight = Math.round((height * view) / width)
+    const pixels = sharpness(view, viewHeight, this.density)
+    if (this.scale.width !== view * pixels || this.scale.height !== viewHeight * pixels) {
+      this.scale.resize(view * pixels, viewHeight * pixels)
+    }
+    this.cameras.main.setSize(view * pixels, viewHeight * pixels).setOrigin(0, 0).setZoom(pixels).setScroll(0, height - viewHeight - headroom)
+
+    // The page moves the finished picture back, which is smoother than drawing every size in between
+    if (this.view > 0 && view > this.view && !prefersStillness()) {
+      this.game.canvas.animate?.([{ transform: `scale(${view / this.view})` }, { transform: 'none' }], { duration: 1200, easing: 'ease-in-out' })
+    }
+    this.view = view
+  }
+
+  private startRain(isRaining: boolean) {
+    this.rain.setVisible(isRaining)
+    if (isRaining) {
+      this.rain.setTexture('rain').setTileScale(1 / this.density)
+      this.rainSplashes.start()
+    } else {
+      this.rainSplashes.stop()
+    }
+  }
+
+  /** Far enough in that the whole tank is in view, however large it is drawn. */
+  private get waterTowerX(): number {
+    const size = this.waterTower.scaleX
+    return Math.min(850 - (size - 1) * 150, this.view - 105 * size)
+  }
 
   /** Sets out everything that stands beside the road. */
-  private placeScenery({ canvasSize: [, canvasH], day, playerType }: LevelConfig) {
+  private placeScenery({ canvasSize: [, canvasH], day, playerType, weather }: LevelConfig) {
+    const { land, wet } = WEATHER[weather]
     this.strips.forEach(strip => strip.items.forEach(({ object }) => object.destroy()))
 
     const stand = (name: string, x: number, above: number, depth: number, scale = 1) => ({
-      x, object: this.add.image(x, canvasH - above, name).setOrigin(0, 1).setDepth(depth).setScale(scale),
+      x, object: this.add.image(x, canvasH - above, name).setOrigin(0, 1).setDepth(depth).setScale(scale).setTint(land),
     })
     const { trees: [first, second, far], distantLandmark } = PLACES[day]
     const tree = (kind: string, x: number, above: number, depth: number, scale?: number) =>
@@ -364,12 +434,17 @@ export class PlayScene extends Phaser.Scene {
     const farTree = (kind: string, x: number, scale: number) => tree(kind, x, LANDSCAPE.roadside, DEPTH.farTrees, scale)
     const furniture = (name: string, x: number, above: number, depth: number) => {
       const item = stand(name, x, above, depth)
-      item.object.setTint(DAY_INKS[day].ambient)
+      item.object.setTint(inLight(DAY_INKS[day].ambient, land))
       return item
     }
 
     const landmark = stand(daySprite('landmark', day), 250, LANDSCAPE.landmark, distantLandmark ? DEPTH.distantLandmark : DEPTH.landmark)
     const farTrees = [farTree(far, 150, 0.6), farTree(first, 940, 0.52), farTree(far, 1260, 0.58)]
+    // They lie on the path, so they go by with it
+    const puddles = wet ? [420, 1240, 1610].map((x, i) => stand(daySprite('puddle', day), x, -19 - (i % 2) * 5, DEPTH.puddles, i === 1 ? 1.25 : 1)) : []
+    this.puddles = puddles.map(({ object }) => object)
+    this.wading = undefined
+    const onPath: Strip = { pace: 1, loop: 2350, travelled: 0, items: puddles }
     if (playerType === 'jet-willie') {
       // The truck uses the road too, so on Day 5 everything up to its far side goes by at full speed
       const lamp = (x: number) => stand('street-lamp', x, 28, DEPTH.roadside)
@@ -381,6 +456,7 @@ export class PlayScene extends Phaser.Scene {
           furniture('bench', 1120, LANDSCAPE.roadside, DEPTH.roadside), furniture('signpost', 1820, LANDSCAPE.roadside, DEPTH.roadside),
         ] },
       ]
+      this.strips.unshift(onPath)
       return
     }
     const onLawn = (name: string, x: number) => furniture(name, x, LANDSCAPE.furniture, DEPTH.lawnFurniture)
@@ -393,6 +469,7 @@ export class PlayScene extends Phaser.Scene {
         tree(first, 1620, 18, DEPTH.lawnFurniture), onLawn('traffic-cone', 1880),
       ] },
     ]
+    this.strips.unshift(onPath)
   }
 
   /** Goes back to the last checkpoint, or all the way to the start. */
@@ -430,6 +507,7 @@ export class PlayScene extends Phaser.Scene {
     })
 
     setMusicProgress(this.score / (this.config.objective ?? BONUS_BUILD_UP))
+    if (this.score % STEP_BACK_EVERY === 0 && this.score !== this.config.objective) this.fitView()
 
     // Check objective
     if (this.config.objective && this.score >= this.config.objective) {
@@ -471,11 +549,12 @@ export class PlayScene extends Phaser.Scene {
 
     this.player.hurt()
     this.trailParticles.stop()
+    this.obstacleSpawner.halt()
     // He is a drop of water, after all
     this.splash(16)
     play('hit')
 
-    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (!prefersStillness()) {
       this.cameras.main.shake(160, 0.004)
     }
 
@@ -512,11 +591,12 @@ export class PlayScene extends Phaser.Scene {
         return
       }
     } else if (!this.isGameRunning || this.isDead) {
+      if (this.config) this.passTime(0, dt)
       return
     }
 
     if (this.jumpWanted > 0) {
-      this.jumpWanted -= delta
+      this.jumpWanted -= dt
       if (this.player.onGround()) this.handleJump()
     }
 
@@ -532,8 +612,6 @@ export class PlayScene extends Phaser.Scene {
     this.scroll(this.lawn, distance * (isTruckDay ? 1 : PACE.lawn))
     this.scroll(this.road, distance * (isTruckDay ? 1 : PACE.road))
     this.scroll(this.town, distance * PACE.town)
-    // The creek flows a little faster than its banks go by
-    this.scroll(this.river, distance * PACE.town + 14 * seconds)
     this.scroll(this.hills, DRIFT * seconds)
     this.waterTower.x -= DRIFT * seconds
 
@@ -544,18 +622,36 @@ export class PlayScene extends Phaser.Scene {
       }
     }
 
+    this.passTime(speed, dt)
+    this.placeShadow()
+    this.placeHeadlights()
+    this.wade()
+
+    // Update obstacles (pass clamped delta for timer-based spawning)
+    this.obstacleSpawner.update(speed, dt)
+  }
+
+  /** What goes on whether or not Willie is running. `speed` is how fast the path goes by. */
+  private passTime(speed: number, dt: number) {
+    const seconds = dt / 1000
+    this.pathSpeed = speed
+    // The creek flows a little faster than its banks go by
+    this.scroll(this.river, speed * toReferenceFrames(dt) * PACE.town + 14 * seconds)
+
+    // Most of the clouds' speed is Willie's own
+    const drift = DRIFT * WEATHER[this.config.weather].wind * (0.25 + (0.75 * speed) / this.gameSpeed)
     this.clouds.forEach(cloud => {
-      cloud.x -= DRIFT * toReferenceFrames(dt)
+      cloud.x -= drift * toReferenceFrames(dt)
       if (cloud.getBounds().right < 0) cloud.x = this.config.canvasSize[0] + cloud.displayWidth / 2
     })
 
     // Decorative vehicles (Days 1-4 only, matching reference behavior)
-    if (!isTruckDay) this.updateTraffic(seconds)
-    this.placeShadow()
-    this.placeHeadlights()
+    if (this.config.playerType !== 'jet-willie') this.updateTraffic(speed, seconds)
 
-    // Update obstacles (pass clamped delta for timer-based spawning)
-    this.obstacleSpawner.update(speed, dt)
+    if (this.rain.visible) {
+      this.scroll(this.rain, RAINFALL * RAIN_SLANT * seconds)
+      this.rain.tilePositionY -= RAINFALL * seconds * this.density
+    }
   }
 
   /** Canvas pixels per game unit. */
@@ -566,7 +662,21 @@ export class PlayScene extends Phaser.Scene {
     layer.tilePositionX += distance * this.density
   }
 
-  private updateTraffic(seconds: number) {
+  /** Every puddle splashes once as Willie steps or lands in it. */
+  private wade() {
+    const [, canvasH] = this.config.canvasSize
+    const { center, height } = this.player.getFooting(canvasH)
+    const under = height < 4 && !this.player.isInBackground()
+      ? this.puddles.find(({ x, displayWidth }) => center > x + 12 && center < x + displayWidth - 12)
+      : undefined
+    if (under && under !== this.wading) {
+      this.jumpParticles.emitParticleAt(center, canvasH, 5)
+      play('splash')
+    }
+    this.wading = under
+  }
+
+  private updateTraffic(speed: number, seconds: number) {
     if (this.traffic.length === 0) return
     const [canvasW, canvasH] = this.config.canvasSize
 
@@ -582,12 +692,13 @@ export class PlayScene extends Phaser.Scene {
       if (this.trafficWait <= 0) vehicle.setPosition(-vehicle.width, canvasH - LANDSCAPE.traffic).setVisible(true)
       return
     }
-    vehicle.x += TRAFFIC_SPEED * seconds
+    // It keeps its own speed, so it pulls ahead when Willie stops
+    vehicle.x += (TRAFFIC_SPEED + (this.gameSpeed - speed) * 60 * PACE.road) * seconds
     if (vehicle.x < canvasW) return
 
     vehicle.setVisible(false)
     // Close to the camera, so its wheels are just out of the picture
-    if (passing) {
+    if (passing && speed > 0) {
       passing.setPosition(canvasW + 400, canvasH + FOREGROUND + 25).setVisible(true)
       play('pass')
     }
@@ -602,7 +713,7 @@ export class PlayScene extends Phaser.Scene {
     this.shadow
       .setPosition(center, floor)
       .setDisplaySize(width * size, 14 * size)
-      .setAlpha(size)
+      .setAlpha(size * WEATHER[this.config.weather].shadows)
       .setDepth(this.player.depth - 1)
       .setVisible(true)
   }

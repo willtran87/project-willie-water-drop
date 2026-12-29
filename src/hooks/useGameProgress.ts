@@ -1,9 +1,10 @@
 import { useState, useCallback } from 'react'
 import type { GameState, LevelProgress } from '../types'
 import { levels } from '../data/levels'
+import { getQuestions } from '../data/trivia'
 
 const STORAGE_KEY = 'willie-water-drop'
-const EMPTY_STATE: GameState = { progress: {}, totalJumps: 0, totalDeaths: 0 }
+const EMPTY_STATE: GameState = { progress: {}, totalJumps: 0, totalDeaths: 0, facts: [] }
 
 function normalizeNumber(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0
@@ -30,10 +31,15 @@ function normalizeState(value: unknown): GameState {
     })
   }
 
+  // There used to be one question for each level, so whoever has cleared a level has answered it
+  const cleared = Object.keys(progress).filter(id => progress[Number(id)].triviaCorrect).flatMap(id => getQuestions(Number(id))[0]?.id ?? [])
+  const saved = Array.isArray(raw.facts) ? raw.facts.filter(id => typeof id === 'string') : []
+
   return {
     progress,
     totalJumps: normalizeNumber(raw.totalJumps),
     totalDeaths: normalizeNumber(raw.totalDeaths),
+    facts: [...new Set([...cleared, ...saved])],
   }
 }
 
@@ -103,7 +109,7 @@ export function useGameProgress() {
     })
   }, [])
 
-  const completeLevel = useCallback((levelId: number, score: number, triviaCorrect: boolean, jumps = 0) => {
+  const completeLevel = useCallback((levelId: number, score: number, triviaCorrect: boolean, jumps = 0, questionId?: string) => {
     setState(prev => {
       const existing = prev.progress[levelId]
       const newProgress: LevelProgress = {
@@ -116,6 +122,7 @@ export function useGameProgress() {
         ...prev,
         totalJumps: prev.totalJumps + jumps,
         progress: { ...prev.progress, [levelId]: newProgress },
+        facts: triviaCorrect && questionId && !prev.facts.includes(questionId) ? [...prev.facts, questionId] : prev.facts,
       }
       saveState(newState)
       return newState

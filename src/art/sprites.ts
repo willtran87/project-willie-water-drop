@@ -1,5 +1,5 @@
 import type { Raster } from './raster'
-import { renderGround, renderHills, renderLawn, renderRiver, renderRoad, renderSky, renderSun, renderTown } from './backdrop'
+import { renderGround, renderHills, renderLawn, renderPuddle, renderRain, renderRiver, renderRoad, renderSky, renderSun, renderTown } from './backdrop'
 import { renderHeadlights, renderLandmark, renderStreetLamp } from './landmarks'
 import { HYDRANTS, METER_FRAMES, renderRootBall, renderShadow, renderTrafficCone, renderWaterMeter, ROOT_FRAMES } from './obstacles'
 import { renderBench, renderCloud, renderFountain, renderSignpost, renderTree, renderWaterTower } from './scenery'
@@ -32,6 +32,7 @@ const DAY_SPRITES: Record<string, (day: number) => Raster> = {
   'road': renderRoad,
   'lawn': day => renderLawn(day, seed),
   'ground': day => renderGround(day, seed),
+  'puddle': renderPuddle,
   'cloud-a': day => renderCloud(0, day),
   'cloud-b': day => renderCloud(1, day),
   'cloud-c': day => renderCloud(2, day),
@@ -65,6 +66,7 @@ export const SPRITES: Record<string, Sprite> = {
   'droplet': still(renderDroplet),
   'logo': still(renderLogo),
   'shadow': still(renderShadow),
+  'rain': still(renderRain),
 
   ...Object.fromEntries(Object.entries(HYDRANTS).map(([name, render]) => [name, still(render)])),
   'water-meter': animated(METER_FRAMES, renderWaterMeter),

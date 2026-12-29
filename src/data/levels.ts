@@ -1,4 +1,4 @@
-import type { GameState, LevelConfig, LevelProgress } from '../types'
+import type { GameState, LevelConfig, LevelProgress, PairPattern, Weather } from '../types'
 
 // Day-specific settings. Each day was tuned so that it can always be cleared with some room for error.
 const DAY_DEFAULTS: Record<number, Partial<LevelConfig>> = {
@@ -11,8 +11,32 @@ const DAY_DEFAULTS: Record<number, Partial<LevelConfig>> = {
   5: { speedIncrement: 0.007, spawnRateMultiplier: 0.08, backgroundColor: '#1E2B4F', canDoubleJump: false, jumpVelocity: -800, playerType: 'jet-willie', canvasSize: [1200, 420], waterTower: 'water-tower-2', obstaclePattern: 'random' },
 }
 
-const OBSTACLE_TYPES = ['obsticle-1', 'obsticle-2', 'obsticle-3', 'obsticle-4', 'obsticle-5', 'obsticle-6', 'water-meter']
-const DAY5_OBSTACLE_TYPES = ['obsticle-4']
+const SMALL_HYDRANTS = ['obsticle-1', 'obsticle-2', 'obsticle-3']
+const TALL_HYDRANTS = ['obsticle-4', 'obsticle-5', 'obsticle-6']
+const METER = 'water-meter'
+const ROOTS = 'root-ball'
+
+interface Character {
+  weather: Weather
+  /** How much faster than the day's own pace the level sets off. It is no faster by the time it reaches its target. */
+  headStart: number
+  /** What gets in the way. Listing something twice makes it come up more often. */
+  obstacles: string[]
+  /** The same on Day 5, where everything stands in one lane or the other. */
+  inLanes: string[]
+  /** How the meters pair up on Day 4. */
+  pairs: PairPattern[]
+}
+
+// The weather builds up through every day until it rains, then clears for the bonus run
+const CHARACTERS: Record<number, Character> = {
+  1: { weather: 'clear', headStart: 0, obstacles: ['obsticle-1', 'obsticle-2', 'obsticle-4', METER], inLanes: ['obsticle-4'], pairs: ['level'] },
+  2: { weather: 'puddles', headStart: 0.5, obstacles: [...SMALL_HYDRANTS, ROOTS], inLanes: ['obsticle-1', 'obsticle-4', ROOTS], pairs: ['level', 'high-first'] },
+  3: { weather: 'breezy', headStart: 1, obstacles: ['obsticle-2', 'obsticle-4', METER, METER], inLanes: ['obsticle-4', METER], pairs: ['high-first', 'low-first'] },
+  4: { weather: 'cloudy', headStart: 2, obstacles: ['obsticle-3', 'obsticle-5', 'obsticle-6', ROOTS], inLanes: ['obsticle-4', 'obsticle-5', ROOTS], pairs: ['low-first', 'level'] },
+  5: { weather: 'rain', headStart: 3, obstacles: [...SMALL_HYDRANTS, ...TALL_HYDRANTS, METER, ROOTS], inLanes: ['obsticle-1', 'obsticle-4', 'obsticle-5', METER, ROOTS], pairs: ['high-first', 'low-first', 'level'] },
+  6: { weather: 'puddles', headStart: 0, obstacles: [...SMALL_HYDRANTS, ...TALL_HYDRANTS, METER, ROOTS], inLanes: ['obsticle-1', 'obsticle-4', 'obsticle-5', METER, ROOTS], pairs: ['high-first', 'low-first', 'level'] },
+}
 
 const OBJECTIVES = [400, 800, 1200, 1600, 2000]
 const CHECKPOINT_EVERY = 400
@@ -27,19 +51,29 @@ function makeLevels(): LevelConfig[] {
   for (let day = 1; day <= 5; day++) {
     for (let lvl = 1; lvl <= 6; lvl++) {
       const isBonus = lvl === 6
-      result.push({
+      const objective = isBonus ? null : OBJECTIVES[lvl - 1]
+      const { weather, headStart, obstacles, inLanes, pairs } = CHARACTERS[lvl]
+      const level = {
         id: day * 10 + lvl,
         day,
         levelInDay: lvl,
-        objective: isBonus ? null : OBJECTIVES[lvl - 1],
+        objective,
         startSpeed: 10,
         // Any faster and a single jump can no longer clear everything in the way
         topSpeed: 28,
-        obstacleTypes: day === 5 ? DAY5_OBSTACLE_TYPES : OBSTACLE_TYPES,
+        obstacleTypes: day === 5 ? inLanes : day === 4 ? [METER] : obstacles,
+        pairs,
         spawnRange: [600, 900],
         isBonus,
+        weather,
         ...DAY_DEFAULTS[day],
-      } as LevelConfig)
+      } as LevelConfig
+      if (objective) {
+        const finish = getSpeed(level, objective)
+        level.startSpeed += headStart
+        level.speedIncrement = (finish - level.startSpeed) / objective
+      }
+      result.push(level)
     }
   }
   return result

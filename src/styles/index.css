@@ -47,7 +47,7 @@
     outline-offset: 0.25rem;
   }
 
-  .screen.text-white, .hud.text-white, .sign, .map-ground {
+  .screen.text-white, .screen:has(.map-title.text-white), .hud.text-white, .sign, .map-ground {
     --ring: white;
   }
 }
@@ -64,8 +64,12 @@
   padding: max(0.9rem, env(safe-area-inset-top)) max(var(--margin), env(safe-area-inset-right)) 0 max(var(--margin), env(safe-area-inset-left));
 }
 
+/* Words straight on the sky need a little more depth than words on a button */
+.screen.text-ink, .map-title.text-ink, .hud.text-ink { color: #0d2136; }
+
 /* CSS sizes the game, not Phaser: the canvas may hold more pixels than it is shown at */
 #phaser-game-container canvas {
+  transform-origin: 0 100%;
   display: block;
   width: 100% !important;
   height: 100% !important;
@@ -111,6 +115,19 @@
 }
 
 .text-button:hover { color: white; }
+
+.setting-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+}
+
+.setting-buttons .button { gap: 0.4rem; padding-inline: 0.4rem; }
+
+/* Too narrow for the icon and the word side by side */
+@media (width < 480px) {
+  .setting-buttons .button { flex-direction: column; gap: 0.1rem; padding-block: 0.5rem 0.4rem; }
+}
 
 .button-with-icon {
   display: flex;
@@ -229,6 +246,13 @@ a.icon-button:active {
   .hint p:first-child { padding-block: 0.15rem; font-size: 1rem; }
 }
 
+/* Only worth saying on a phone held upright */
+.turn-hint { display: none; }
+
+@media (width < 640px) and (orientation: portrait) and (pointer: coarse) {
+  .turn-hint { display: block; }
+}
+
 .gauge {
   position: relative;
   height: 0.875rem;
@@ -337,6 +361,7 @@ a.icon-button:active {
 /* As large as the window allows, so about the same amount of town is always in view */
 .title-screen {
   --u: max(0.1vw, 100dvh / 640);
+  --tower: 3%;
 }
 
 .logo {
@@ -387,6 +412,11 @@ a.icon-button:active {
 
 .credit:hover { text-decoration: underline; text-underline-offset: 3px; }
 
+@media (width < 360px) {
+  .title-menu { gap: 1rem 0.75rem; }
+  .title-menu .button:not(.button-large) { padding-inline: 0.6rem; }
+}
+
 @media (width < 640px) {
   .logo { margin-top: max(11dvh, 6.2rem); }
   .credit { bottom: max(0.45rem, env(safe-area-inset-bottom)); padding-inline: 0.6rem; font-size: min(0.8rem, 3.4vw); white-space: nowrap; }
@@ -398,6 +428,9 @@ a.icon-button:active {
   .logo { margin-top: 5dvh; font-size: 19dvh; }
   .title-menu { grid-template-columns: auto auto auto; width: auto; align-items: center; margin-top: 6dvh; }
   .title-menu .button-large { grid-column: auto; padding: 0.6rem 1.6rem; font-size: 1.5rem; }
+  /* A second row beside the big button */
+  .title-menu-full { gap: 0.8rem 1rem; }
+  .title-menu-full .button-large { display: grid; align-content: center; grid-row: span 2; align-self: stretch; }
 }
 
 /* A landscape comes into view in one piece, once all of it has been drawn */
@@ -407,6 +440,39 @@ a.icon-button:active {
 
 :root:has(.water) .landscape {
   transition: none;
+}
+
+/* ---- Weather, which changes gently on the level map ---- */
+
+@property --top { syntax: "<color>"; inherits: false; initial-value: white; }
+@property --horizon { syntax: "<color>"; inherits: false; initial-value: white; }
+@property --land { syntax: "<color>"; inherits: false; initial-value: white; }
+
+.light {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--land) calc(var(--u) * 130), var(--horizon) calc(var(--u) * 200), var(--top) var(--sky-top, calc(var(--u) * 420)));
+  mix-blend-mode: multiply;
+  transition: --top 0.5s, --horizon 0.5s, --land 0.5s;
+}
+
+.fades { transition: opacity 0.5s; }
+
+/* Falls the way the drops are drawn, and by whole tiles, so it can repeat without a jump */
+.rain {
+  --tile: calc(var(--u) * 256);
+  position: absolute;
+  inset: calc(var(--tile) * -3) calc(var(--tile) * -2) 0 0;
+  background-size: var(--tile) var(--tile);
+  animation: rain 0.7s linear infinite, appear 0.5s ease-out;
+}
+
+@keyframes rain {
+  to { transform: translate(calc(var(--tile) * -2), calc(var(--tile) * 3)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rain { display: none; }
 }
 
 /* Everything in a moving scene starts together, so Willie's hops stay in time with the hydrants */
@@ -483,6 +549,7 @@ a.icon-button:active {
 .ending {
   --scene-u: max(0.1vw, 100dvh / 640);
   --u: var(--scene-u);
+  --tower: 4%;
 }
 
 /* Willie and the hydrants always fit side by side, and stand on the path at any size */
@@ -514,6 +581,11 @@ a.icon-button:active {
 
 .ending-tip { margin-top: 0.7rem; }
 
+/* Words and buttons take up most of an upright phone, so the tower stands to one side */
+@media (width < 640px) {
+  .title-screen, .ending { --tower: -32%; }
+}
+
 @media (height < 520px) {
   .ending-words { max-width: none; padding-top: 0.8rem; font-size: 0.95rem; }
   .ending-words h1 { margin-bottom: 0.3rem; font-size: 1.9rem; }
@@ -532,10 +604,14 @@ a.icon-button:active {
   --sun: 60%;
   --tower: 5%;
   --u: min(100cqh / 400, 100cqw / 580);
+  /* The deepest part of the sky comes down behind the words, which keeps them easy to read */
+  --sky-middle: calc(var(--u) * 190);
+  --sky-top: calc(var(--u) * 260);
 }
 
 .map-title {
   position: relative;
+  transition: color 0.5s;
   padding: 5.4rem max(var(--margin), env(safe-area-inset-left)) 0;
 }
 
@@ -618,7 +694,8 @@ a:active > .valve { transform: scale(0.95); }
 .main-in, .main-out {
   position: absolute;
   top: calc(var(--valve) / 2 - 0.75rem);
-  width: 50%;
+  /* A hair over half, so there is never a gap between one length and the next */
+  width: calc(50% + 1px);
   height: 1.5rem;
   background: linear-gradient(#e9f1f0, #b9cbcc 55%, #8ea6aa);
 }
@@ -662,7 +739,18 @@ a:active > .valve { transform: scale(0.95); }
 
 .day-done svg { width: 0.95rem; height: 0.95rem; }
 
-@media (width >= 640px) {
+/* The day just finished */
+.day-done-now { animation: check-on 0.45s 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+
+@keyframes check-on {
+  from { transform: scale(0); }
+}
+
+/* On its side, a small phone has no room for the word as well as the title */
+.day-word { display: none; }
+
+@media (width >= 800px), (width >= 640px) and (height >= 520px) {
+  .day-word { display: inline; }
   .day-tile { padding: 0 0.8rem; }
 }
 
@@ -679,9 +767,93 @@ a:active > .valve { transform: scale(0.95); }
 }
 
 @media (height < 520px) {
+  .map-title h1 { font-size: 2rem; line-height: 2.9rem; }
   .map-title { padding-top: 0.9rem; padding-left: calc(max(var(--margin), env(safe-area-inset-left)) + 4.2rem); }
   .map-ground { border-top-width: 8px; padding: 0.8rem 0; }
   .stop { --valve: 3.4rem; }
+}
+
+/* ---- Water facts ---- */
+
+.facts-town {
+  --teacher: 9%;
+  flex: 0 0 min(36dvh, 19rem);
+}
+
+.facts-ground {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  outline-offset: -0.4rem;
+}
+
+.facts-count,
+.facts {
+  max-width: 82rem;
+  margin: 0 auto;
+  padding: 0 max(var(--margin), env(safe-area-inset-left));
+}
+
+.facts-count { margin-bottom: 1.4rem; font-size: 1.125rem; line-height: 1.35; }
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
+  gap: 2rem;
+  line-height: 1.35;
+}
+
+.fact { margin-top: 0.9rem; }
+
+.fact + .fact {
+  border-top: 2px solid rgb(255 255 255 / 0.18);
+  padding-top: 0.9rem;
+}
+
+.fact-link {
+  display: inline-block;
+  padding-block: 0.4rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (width < 640px) {
+  .facts-town { --teacher: 4%; flex-basis: min(34dvh, 15rem); }
+}
+
+@media (height < 520px) {
+  .facts-town { flex-basis: 7rem; }
+  .facts-count { margin-bottom: 0.9rem; }
+}
+
+/* ---- Finishing a day ---- */
+
+.week {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.day-picture {
+  --u: 0.029rem;
+  position: relative;
+  height: 11rem;
+  margin: 0.75rem 0.75rem 0;
+  overflow: hidden;
+  border-radius: 0.75rem;
+}
+
+@media (width >= 640px) {
+  .day-picture { --u: 0.042rem; height: 14rem; }
+  .week { gap: 0.75rem; }
+}
+
+/* On a phone on its side, the week goes beside the title */
+@media (height < 520px) {
+  .day-picture { --u: 0.02rem; height: 5.5rem; }
+  .sign:has(.day-picture) { max-width: 36rem; }
+  .sign:has(.day-picture) h2 { font-size: 1.875rem; line-height: 2.6rem; }
+  .week { justify-content: flex-end; margin-top: -2.6rem; }
 }
 
 /* ---- Water between screens ---- */

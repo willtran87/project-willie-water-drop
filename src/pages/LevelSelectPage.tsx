@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useSearchParams } from 'react-router'
+import { hasDarkSky } from '../art/weather'
 import { DAY_INKS } from '../art/palette'
 import { PLACES } from '../art/places'
 import { mix, rgb } from '../art/raster'
 import { useSong } from '../audio/music'
 import { MENU_SONG } from '../audio/songs'
 import { FOREGROUND } from '../game/layout'
-import { BackIcon, CheckIcon } from '../components/ui/icons'
+import { DayNav } from '../components/ui/DayTiles'
+import { BackIcon } from '../components/ui/icons'
 import { LevelStop } from '../components/ui/LevelStop'
-import { Character, css, hasDarkSky, Prop, Scene, units } from '../components/ui/Scene'
+import { Character, css, Prop, Scene, units } from '../components/ui/Scene'
 import { GoLink } from '../components/ui/Water'
 import { DAY_INFO, DAYS } from '../data/days'
 import { getLevelsByDay, isCleared, isComplete } from '../data/levels'
+import type { Weather } from '../types'
 import { useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices } from '../hooks/useMenuKeys'
 import { useDrawAhead } from '../hooks/useSpriteImage'
@@ -40,11 +43,12 @@ function Walker({ day, stop }: { day: number; stop: number }) {
   )
 }
 
-function DayScene({ day, stop }: { day: number; stop: number }) {
+function DayScene({ day, stop, weather }: { day: number; stop: number; weather: Weather }) {
   const [first, second] = PLACES[day].trees
   return (
     <Scene
       day={day}
+      weather={weather}
       sunLeft="var(--sun)"
       landmark="var(--landmark)"
       distant={<Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="var(--tower)" above={-90} />}
@@ -77,13 +81,15 @@ function DayView({ day }: { day: number }) {
   }, [])
 
   const { verge } = DAY_INKS[day]
+  // The town has the weather of whichever level Willie is standing at
+  const { weather } = levels[stop]
   return (
     <>
       <section className="map-town">
-        <DayScene day={day} stop={stop} />
-        <div className="map-title">
+        <DayScene day={day} stop={stop} weather={weather} />
+        <div className={`map-title ${hasDarkSky(day, weather) ? 'text-white' : 'text-ink'}`}>
           <h1 className="text-3xl font-semibold sm:text-5xl">{DAY_INFO[day].title}</h1>
-          <p className="mt-3 hidden max-w-md text-lg leading-snug text-pretty sm:[@media(height>=520px)]:block">{DAY_INFO[day].flavor}</p>
+          <p className="mt-3 hidden max-w-md text-lg font-medium leading-snug text-pretty sm:[@media(height>=520px)]:block">{DAY_INFO[day].flavor}</p>
         </div>
       </section>
       <section className="map-ground" style={{ background: css(mix(verge[0], rgb('#142030'), 0.35)), borderColor: css(verge[0]) }}>
@@ -118,25 +124,11 @@ export function LevelSelectPage() {
       <DayView key={selectedDay} day={selectedDay} />
       <div className="corner absolute inset-x-0 top-0 flex items-center justify-between gap-3">
         <GoLink to="/" data-back aria-label="Title screen" className="icon-button"><BackIcon /></GoLink>
-        <nav aria-label="Days" className="flex gap-1.5 sm:gap-2.5">
-          {DAYS.map(day => {
-            const { sky } = DAY_INKS[day]
-            const done = isComplete(state.progress, day)
-            return (
-              <button
-                key={day}
-                onClick={() => setSearchParams(day === 1 ? {} : { day: String(day) })}
-                aria-label={`Day ${day}, ${DAY_INFO[day].title}${done ? ', complete' : ''}`}
-                aria-current={selectedDay === day ? 'page' : undefined}
-                className={`day-tile ${hasDarkSky(day) ? 'text-white' : 'text-ink'}`}
-                style={{ background: `linear-gradient(${css(sky[0])}, ${css(sky[1])} 60%, ${css(sky[2])})` }}
-              >
-                <span className="hidden sm:inline">Day</span>{day}
-                {done && <span className="day-done"><CheckIcon /></span>}
-              </button>
-            )
-          })}
-        </nav>
+        <DayNav
+          selected={selectedDay}
+          onSelect={day => setSearchParams(day === 1 ? {} : { day: String(day) })}
+          isDone={day => isComplete(state.progress, day)}
+        />
       </div>
     </main>
   )

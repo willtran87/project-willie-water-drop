@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { LevelSelectPage } from '../../src/pages/LevelSelectPage'
 
@@ -28,5 +28,20 @@ describe('LevelSelectPage', () => {
 
     expect(screen.getByText('Drip Training')).toBeInTheDocument()
     expect(screen.getByLabelText(/^Day 1,/)).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('has the weather of whichever level is chosen', () => {
+    const progress = Object.fromEntries([11, 12, 13, 14].map(id => [id, { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 }]))
+    localStorage.setItem('willie-water-drop', JSON.stringify({ progress, totalJumps: 0, totalDeaths: 0, facts: [] }))
+    const { container } = render(<MemoryRouter initialEntries={['/levels']}><LevelSelectPage /></MemoryRouter>)
+    const light = () => container.querySelector<HTMLElement>('.light')!.style.getPropertyValue('--land')
+    const title = container.querySelector('.map-title')!
+
+    // Waterfall is next, and it rains there
+    expect(light()).toBe('#b4c0cb')
+    expect(title).toHaveClass('text-white')
+    fireEvent.focus(screen.getByRole('link', { name: /Drip Start/ }))
+    expect(light()).toBe('#ffffff')
+    expect(title).toHaveClass('text-ink')
   })
 })

@@ -2,17 +2,16 @@ import Phaser from 'phaser'
 import { PreloadScene } from './scenes/PreloadScene'
 import { PlayScene } from './scenes/PlayScene'
 import { pendingLevelId } from './events'
-import { getLevelById } from '../data/levels'
-import { pictureSize, pixelsPerUnit } from './layout'
+import { getLevelById, levels } from '../data/levels'
+import { levelDensity, pictureSize } from './layout'
 
 export function createGameConfig(parent: string): Phaser.Types.Core.GameConfig {
   // Use the pending level's background color to avoid a flash of wrong color
-  const level = pendingLevelId ? getLevelById(pendingLevelId) : null
-  const bgColor = level?.backgroundColor ?? '#87CEEB'
+  const level = (pendingLevelId ? getLevelById(pendingLevelId) : null) ?? levels[0]
   const container = document.getElementById(parent)
   const aspect = container?.clientHeight ? container.clientWidth / container.clientHeight : undefined
-  const { width, height } = pictureSize(level ?? { canvasSize: [1000, 340] }, aspect)
-  const density = pixelsPerUnit(width)
+  const { width, height } = pictureSize(level, aspect)
+  const density = levelDensity(level, aspect)
 
   return {
     type: Phaser.AUTO,
@@ -21,7 +20,7 @@ export function createGameConfig(parent: string): Phaser.Types.Core.GameConfig {
     parent,
     antialias: true,
     transparent: false,
-    backgroundColor: bgColor,
+    backgroundColor: level.backgroundColor,
     physics: {
       default: 'arcade',
       arcade: {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { DAY_INKS } from '../art/palette'
+import { hasDarkSky } from '../art/weather'
 import { PLACES } from '../art/places'
 import { useSong } from '../audio/music'
 import { MENU_SONG } from '../audio/songs'
@@ -8,22 +9,24 @@ import { useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices, howToJump } from '../hooks/useMenuKeys'
 import { useDrawAhead } from '../hooks/useSpriteImage'
 import { getContinueLevel, isComplete, LEVEL_NAMES } from '../data/levels'
-import { ChannelButton } from '../components/ui/ChannelButton'
+import { SettingButton } from '../components/ui/SettingButton'
 import { FullScreenIcon } from '../components/ui/icons'
-import { Character, css, hasDarkSky, Prop, Scene, Strip, units } from '../components/ui/Scene'
+import { Character, css, Prop, Scene, Strip, units } from '../components/ui/Scene'
 import { Sign } from '../components/ui/Sign'
 import { Sprite } from '../components/ui/Sprite'
 import { GoLink } from '../components/ui/Water'
+import type { LevelConfig } from '../types'
 
 // Hydrants come by this often, in units. The hops in index.css take the same time and clear each one.
 const HYDRANT_SPAN = 1200
 
-/** Willie out for a run, hopping over hydrants, on whichever day the player has reached. */
-function RunningScene({ day }: { day: number }) {
+/** Willie out for a run, hopping over hydrants, in the place and weather the player has reached. */
+function RunningScene({ level: { day, weather } }: { level: LevelConfig }) {
   const [first, second] = PLACES[day].trees
   return (
     <Scene
       day={day}
+      weather={weather}
       moving
       // Just clear of the menu, whatever the size of the window
       sunLeft={`calc(50% + 13.5rem + ${units(36)})`}
@@ -35,7 +38,7 @@ function RunningScene({ day }: { day: number }) {
             <Prop name="cloud-a" left={units(700)} above={250} />
             <Prop name="cloud-c" left={units(1180)} above={330} />
           </Strip>
-          <Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="3%" above={-90} />
+          <Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="var(--tower)" above={-90} />
         </>
       }
       lawn={
@@ -87,8 +90,8 @@ function CornerButtons({ onAddToHomeScreen }: { onAddToHomeScreen: () => void })
   }
   return (
     <div className="corner absolute right-0 top-0 flex gap-3">
-      <ChannelButton channel="sound" className="icon-button" />
-      <ChannelButton channel="music" className="icon-button" />
+      <SettingButton setting="sound" className="icon-button" />
+      <SettingButton setting="music" className="icon-button" />
       {!isInstalled() && (document.fullscreenEnabled || needsHomeScreen) && (
         <button onClick={needsHomeScreen ? onAddToHomeScreen : toggleFullScreen} aria-label="Full screen" className="icon-button"><FullScreenIcon /></button>
       )}
@@ -125,7 +128,7 @@ function HowToPlay({ onClose, onStartFresh }: { onClose: () => void; onStartFres
 function StartFresh({ onClose, onErase }: { onClose: () => void; onErase: () => void }) {
   return (
     <Sign title="Start again?">
-      <p className="mt-3 text-lg leading-snug">This erases every level cleared and every best score on this device. It can't be undone.</p>
+      <p className="mt-3 text-lg leading-snug">This erases every level cleared, best score and water fact on this device. It can't be undone.</p>
       <div className="mt-7 flex flex-wrap gap-4">
         <button data-first data-back onClick={onClose} className="button button-primary flex-1">Keep them</button>
         <button onClick={onErase} className="button flex-1">Erase</button>
@@ -184,11 +187,11 @@ export function TitlePage() {
   useEffect(() => { if (highlightsChoices()) play.current?.focus() }, [])
 
   return (
-    <main data-menu className={`screen title-screen ${hasDarkSky(level.day) ? 'text-white' : 'text-ink'}`}>
-      <RunningScene day={level.day} />
+    <main data-menu className={`screen title-screen ${hasDarkSky(level.day, level.weather) ? 'text-white' : 'text-ink'}`}>
+      <RunningScene level={level} />
       <div className="relative flex h-full flex-col items-center px-5 text-center">
         <Logo />
-        <div className="title-menu">
+        <div className={`title-menu ${state.facts.length > 0 ? 'title-menu-full' : ''}`}>
           <GoLink to={`/game/${level.id}`} ref={play} className="button button-primary button-large col-span-2">
             {isFinished ? 'Bonus run ' : hasStarted ? 'Continue ' : 'Play'}
             {hasStarted && (
@@ -199,6 +202,7 @@ export function TitlePage() {
           </GoLink>
           <GoLink to={`/levels${level.day > 1 ? `?day=${level.day}` : ''}`} className="button">Level map</GoLink>
           <button onClick={() => setSign('how')} className="button">How to play</button>
+          {state.facts.length > 0 && <GoLink to="/facts" className="button col-span-2">Water facts</GoLink>}
         </div>
         <button onClick={() => setSign('about')} className="credit" style={{ background: css(DAY_INKS[level.day].verge[0]) }}>
           Made for Drinking Water Week in Bloomington, Minnesota

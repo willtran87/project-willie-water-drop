@@ -7,6 +7,7 @@ import { TitlePage } from './pages/TitlePage'
 import { LevelSelectPage } from './pages/LevelSelectPage'
 import { fetchGameSoon, GamePage } from './pages/lazyGame'
 import { EndingPage } from './pages/EndingPage'
+import { FactsPage } from './pages/FactsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 
 function App() {
@@ -23,6 +24,7 @@ function App() {
             path="/game/:levelId"
             element={<Suspense fallback={<div className="screen"><Water state="full" /></div>}><GamePage /></Suspense>}
           />
+          <Route path="/facts" element={<FactsPage />} />
           <Route path="/ending" element={<EndingPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

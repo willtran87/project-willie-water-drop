@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { play } from '../../audio/effects'
+import { getTimeLimit } from '../../data/trivia'
+import { useSetting } from '../../settings'
 import type { TriviaQuestion } from '../../types'
 import { Sign } from '../ui/Sign'
 
@@ -17,13 +19,15 @@ interface TriviaModalProps {
 }
 
 export function TriviaModal({ question, isRepeat = false, onAnswer, onContinue }: TriviaModalProps) {
-  const { options, correctIndex, timeLimit, fact } = question
+  const { options, correctIndex, fact } = question
+  const timeLimit = getTimeLimit(question)
+  const [untimed, toggleTimer] = useSetting('timer')
   const [timeLeft, setTimeLeft] = useState(timeLimit)
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
   const [stage, setStage] = useState<'waiting' | 'asking' | 'answered'>('waiting')
   const [order] = useState(() => inOrder(options.length, isRepeat))
   const continueButton = useRef<HTMLButtonElement>(null)
-  const hurry = timeLeft <= 5
+  const hurry = timeLeft <= 5 && !untimed
 
   useEffect(() => play('question'), [])
   useEffect(() => { if (hurry && timeLeft > 0 && stage === 'asking') play('tick') }, [hurry, timeLeft, stage])
@@ -34,11 +38,11 @@ export function TriviaModal({ question, isRepeat = false, onAnswer, onContinue }
   }, [])
 
   useEffect(() => {
-    if (stage !== 'asking') return
+    if (stage !== 'asking' || untimed) return
     // The clock stops while the player is looking at something else
     const timer = setInterval(() => { if (!document.hidden) setTimeLeft(prev => Math.max(0, prev - 1)) }, 1000)
     return () => clearInterval(timer)
-  }, [stage])
+  }, [stage, untimed])
 
   const answer = useCallback((index: number | null) => {
     setSelectedIndex(index)
@@ -80,9 +84,9 @@ export function TriviaModal({ question, isRepeat = false, onAnswer, onContinue }
       title={question.question}
       perch="willie-professor"
       wide
-      aside={!isAnswered && <Countdown timeLeft={timeLeft} timeLimit={timeLimit} hurry={hurry} />}
+      aside={!isAnswered && !untimed && <Countdown timeLeft={timeLeft} timeLimit={timeLimit} hurry={hurry} />}
     >
-      <div className={`mt-6 grid gap-4 transition-opacity duration-300 sm:grid-cols-2 ${stage === 'waiting' ? 'opacity-0' : ''}`}>
+      <div className={`mt-6 grid gap-4 transition-opacity duration-300 sm:grid-cols-2 [@media(height<520px)]:grid-cols-2 ${stage === 'waiting' ? 'opacity-0' : ''}`}>
         {shown.map(i => (
           <button key={i} onClick={() => answer(i)} disabled={stage !== 'asking'} className={`button answer ${getOptionStyle(i)}`}>
             <span className="opacity-60">{LETTERS[order.indexOf(i)]}</span>
@@ -90,6 +94,12 @@ export function TriviaModal({ question, isRepeat = false, onAnswer, onContinue }
           </button>
         ))}
       </div>
+
+      {!isAnswered && !untimed && (
+        <p className="mt-4 -mb-3 text-center">
+          <button onClick={toggleTimer} disabled={stage !== 'asking'} className="text-button">Turn the timer off</button>
+        </p>
+      )}
 
       <div aria-live="polite">
         {isAnswered && (

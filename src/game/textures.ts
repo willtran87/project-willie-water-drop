@@ -3,6 +3,7 @@ import { spriteSheet } from '../art/canvas'
 import { orderSheet } from '../art/studio'
 import { PLACES } from '../art/places'
 import { daySprite, isDaySprite, SPRITES } from '../art/sprites'
+import { WEATHER } from '../art/weather'
 import type { LevelConfig } from '../types'
 
 const TRAFFIC = ['vroom-vroom_small', 'vroom-vroom_big', 'jet-small', 'jet-big', 'meter-van', 'utility-truck']
@@ -11,7 +12,7 @@ const ANIMATIONS = [
   { key: 'willie-land', sprite: 'willie-land', frameRate: 22, repeat: 0 },
   { key: 'willie-jet', sprite: 'jet-willie', frameRate: 14 },
   { key: 'floating-water-meter', sprite: 'water-meter', frameRate: 16 },
-  { key: 'floating-root-ball', sprite: 'root-ball', frameRate: 6 },
+  { key: 'floating-root-ball', sprite: 'root-ball', frameRate: 16 },
   { key: 'vroom-vroom', sprite: 'vroom-vroom_small', frameRate: 10 },
   { key: 'anim-vroom-big', sprite: 'vroom-vroom_big', frameRate: 10 },
   { key: 'anim-jet-small', sprite: 'jet-small', frameRate: 10 },
@@ -23,16 +24,19 @@ const ANIMATIONS = [
 const DAYLIGHT_ONLY = ['water-fountain', 'traffic-cone']
 const NIGHT_ONLY = ['street-lamp', 'headlights']
 const LANDSCAPE = ['sky', 'sun', 'hills', 'town', 'landmark', 'road', 'lawn', 'ground', 'cloud-a', 'cloud-b', 'cloud-c']
-const TILED = /^(hills|town|river|road|lawn|ground)-/
+const OBSTACLES = /^(obsticle-\d|water-meter|root-ball)$/
+const TILED = /^(hills|town|river|road|lawn|ground)-|^rain$/
 
 /** Everything a level shows from the start. Drawing takes time, so nothing else is included. */
-export function levelSprites({ day, waterTower, playerType }: LevelConfig): string[] {
+export function levelSprites({ day, waterTower, playerType, obstacleTypes, weather }: LevelConfig): string[] {
   const { trees, river } = PLACES[day]
-  const unused = (name: string) => name === 'logo' || TRAFFIC.includes(name) || (playerType === 'jet-willie'
-    ? DAYLIGHT_ONLY.includes(name)
-    : NIGHT_ONLY.includes(name) || name.startsWith('jet-willie'))
+  const unused = (name: string) => name === 'logo' || TRAFFIC.includes(name)
+    || (OBSTACLES.test(name) && !obstacleTypes.includes(name))
+    || (name === 'rain' && weather !== 'rain')
+    || (playerType === 'jet-willie' ? DAYLIGHT_ONLY.includes(name) : NIGHT_ONLY.includes(name) || name.startsWith('jet-willie'))
   const landscape = [...LANDSCAPE, waterTower, ...new Set(trees.map(kind => `tree-${kind}`))]
   if (river) landscape.push('river')
+  if (WEATHER[weather].wet) landscape.push('puddle')
   return [
     ...Object.keys(SPRITES).filter(name => !isDaySprite(name) && !unused(name)),
     ...landscape.map(name => daySprite(name, day)),
