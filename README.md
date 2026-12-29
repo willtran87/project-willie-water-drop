@@ -280,11 +280,11 @@ Every level has three questions, 75 in all. Playing a cleared level again asks o
 
 ### The Cast
 
-**The cast** on the title screen shows a picture of everybody the player has met, with a short fact about what each of them has to do with water. There are 21 to meet. Until they have come into the picture during a level, there is only a question mark in their place. Willie is there from the start.
+**The cast** on the title screen shows a picture of everybody the player has met, with a short fact about what each of them has to do with water. There are 26 to meet. Until they have come into the picture during a level, there is only a question mark in their place. Willie is there from the start.
 
-Whoever is met is saved at once. Players from before the cast existed start with everybody they must have seen on the levels they have played. Birds and the periscope stay away for players who have asked their device for less motion, so the page doesn't count those as missing.
+Whoever is met is saved at once. Players from before the cast existed start with everybody they must have seen on the levels they have played, and with whatever is in the way on those they have cleared. Birds and the periscope stay away for players who have asked their device for less motion, so the page doesn't count those as missing.
 
-`src/data/cast.ts` lists the characters, with the source of every fact. Something new in Willie's way or on the road only needs an entry there. Anything else also has to be added to `lookAround()` in `PlayScene.ts`.
+`src/data/cast.ts` lists the characters, with the source of every fact. Whatever Willie runs into goes by its name from `src/data/hydrants.ts`, so each group of hydrants has a card of its own. Something new in Willie's way or on the road only needs an entry there. Anything else also has to be added to `lookAround()` in `PlayScene.ts`.
 
 ### Playing Offline
 

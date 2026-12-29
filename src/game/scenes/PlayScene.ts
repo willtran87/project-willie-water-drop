@@ -956,7 +956,7 @@ export class PlayScene extends Phaser.Scene {
     if (this.lookWait > 0) return
     this.lookWait = LOOK_EVERY
     const obstacles = (this.data.get('obstacleGroup') as Phaser.Physics.Arcade.Group).getChildren() as Obstacle[]
-    const passing = [this.bird, this.periscope, this.duck, this.plow, ...this.traffic.flatMap(({ vehicle, passing }) => [vehicle, passing])]
+    const passing = [this.bird, this.periscope, this.duck, this.tap, this.plow, ...this.traffic.flatMap(({ vehicle, passing }) => [vehicle, passing])]
     for (const one of [...obstacles, ...passing]) {
       if (!one?.visible) continue
       const name = one instanceof Obstacle ? one.kind : one.texture.key
