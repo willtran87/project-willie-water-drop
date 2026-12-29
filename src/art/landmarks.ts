@@ -205,26 +205,28 @@ export const renderLandmark = (day: number): Raster => paintSprite(LANDMARK_WIDT
 })
 
 /** A street lamp and the light it throws, standing 12 units above the bottom edge. */
-export const renderStreetLamp = (): Raster => paintSprite(260, 200, p => {
+export const renderStreetLamp = (isLit = true): Raster => paintSprite(260, 200, p => {
   const { trunk, houses, windows } = DAY_INKS[5]
   const [lamp, foot] = [{ x: 130, y: 30 }, 188]
   const cone = polygon([[lamp.x - 7, lamp.y], [lamp.x + 7, lamp.y], [lamp.x + 78, foot], [lamp.x - 78, foot]])
-  p.paint(cone, [windows], flat(0), {
-    alpha: (x, y) => {
-      const down = clamp((y - lamp.y) / (foot - lamp.y))
-      const edge = clamp(1 - Math.abs(x - lamp.x) / (8 + 70 * down))
-      return 0.34 * (1 - down) ** 1.3 * Math.min(1, edge * 2.2)
-    },
-  })
-  p.paint(ellipse(lamp.x, foot, 100, 11), [windows], flat(0), {
-    alpha: (x, y) => 0.4 * clamp(1 - Math.hypot((x - lamp.x) / 100, (y - foot) / 11)) ** 1.2,
-  })
-  p.paint(circle(lamp.x, lamp.y, 26), [windows], flat(0), { alpha: (x, y) => 0.5 * clamp(1 - Math.hypot(x - lamp.x, y - lamp.y) / 26) ** 2 })
+  if (isLit) {
+    p.paint(cone, [windows], flat(0), {
+      alpha: (x, y) => {
+        const down = clamp((y - lamp.y) / (foot - lamp.y))
+        const edge = clamp(1 - Math.abs(x - lamp.x) / (8 + 70 * down))
+        return 0.34 * (1 - down) ** 1.3 * Math.min(1, edge * 2.2)
+      },
+    })
+    p.paint(ellipse(lamp.x, foot, 100, 11), [windows], flat(0), {
+      alpha: (x, y) => 0.4 * clamp(1 - Math.hypot((x - lamp.x) / 100, (y - foot) / 11)) ** 1.2,
+    })
+    p.paint(circle(lamp.x, lamp.y, 26), [windows], flat(0), { alpha: (x, y) => 0.5 * clamp(1 - Math.hypot(x - lamp.x, y - lamp.y) / 26) ** 2 })
+  }
   const iron = [trunk, houses[1]]
   p.paint(union(rect(100.6, 26, 103.4, foot, 1), line(102, 27, 118, 20, 1.4), line(118, 20, 130, 22, 1.4)), iron, cylinder(102, 3))
   p.paint(rect(98.6, foot - 16, 105.4, foot, 1), iron, cylinder(102, 4))
   p.paint(polygon([[121, 26], [126, 21], [134, 21], [139, 26]], 1), iron, flat(0.4))
-  p.paint(ellipse(lamp.x, 27.5, 7.5, 2.6), ramp('#fff3cf'))
+  p.paint(ellipse(lamp.x, 27.5, 7.5, 2.6), isLit ? ramp('#fff3cf') : [houses[0]])
 }, FURNITURE)
 
 /** The jet truck's headlights. The lamp is at the middle of the left edge. */

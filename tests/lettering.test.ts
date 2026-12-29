@@ -3,6 +3,7 @@ import { inflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { DAY_INFO } from '../src/data/days'
 import { LEVEL_NAMES } from '../src/data/levels'
+import { CAPTIONS } from '../src/opening/script'
 
 /** Every character the game's alphabet has a letter for, from the font's own table. */
 function charactersIn(path: string): Set<string> {
@@ -24,8 +25,9 @@ describe('lettering', () => {
   it('has every character of the names, numbers and buttons set in it', () => {
     const letters = charactersIn('src/assets/lettering.woff')
     const names = [...Object.values(LEVEL_NAMES), ...Object.values(DAY_INFO).map(({ title }) => title)]
-    const signs = ['Bump!', 'New best!', 'Erase your progress?', 'W\u0131ll\u0131e', '0123456789', "Willie's: 100%, 3-2-1.", 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz']
-    const missing = [...names, ...signs].flatMap(text => [...text]).filter(character => !letters.has(character))
+    const signs = ['Bump!', 'New best!', 'Erase your progress?', 'The night the water stopped', 'W\u0131ll\u0131e', '0123456789', "Willie's: 100%, 3-2-1.", 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz']
+    const captions = CAPTIONS.map(({ text }) => text)
+    const missing = [...names, ...signs, ...captions].flatMap(text => [...text]).filter(character => !letters.has(character))
     expect(missing).toEqual([])
   })
 })

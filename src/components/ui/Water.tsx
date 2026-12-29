@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
-import { Link, useLocation, useNavigate, type LinkProps } from 'react-router'
+import { Link, useLocation, useNavigate, type LinkProps, type NavigateOptions } from 'react-router'
 import { play } from '../../audio/effects'
 import { useUnderwater } from '../../audio/music'
 import { isScreenDrawn } from './whenDrawn'
@@ -22,8 +22,10 @@ export function Water({ state, children }: { state: 'rising' | 'full' | 'drainin
   return <div className={`water water-${state}`}>{children}</div>
 }
 
+type Go = (to: string, options?: NavigateOptions) => void
+
 interface Transitions {
-  go: (to: string) => void
+  go: Go
   wash: (change: () => void) => void
 }
 
@@ -51,9 +53,9 @@ export function WaterTransitions({ children }: { children: ReactNode }) {
   }, [])
 
   const transitions = useMemo<Transitions>(() => ({
-    go: to => {
-      if (prefersStillness()) navigate(to)
-      else cover(() => navigate(to))
+    go: (to, options) => {
+      if (prefersStillness()) navigate(to, options)
+      else cover(() => navigate(to, options))
     },
     wash: change => {
       if (prefersStillness()) change()
@@ -105,7 +107,7 @@ export function WaterTransitions({ children }: { children: ReactNode }) {
 }
 
 /** Goes to another screen, by way of the water when there is any. */
-export function useGo(): (to: string) => void {
+export function useGo(): Go {
   const navigate = useNavigate()
   return useContext(TransitionsContext)?.go ?? navigate
 }
