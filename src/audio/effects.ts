@@ -115,5 +115,9 @@ export function play(effect: Effect) {
   // Twice at once is only louder. React's strict mode does that on purpose.
   if (now - (lastPlayed[effect] ?? -1) < 0.04) return
   lastPlayed[effect] = now
-  EFFECTS[effect](mixer.effects, now, pitchOf(currentKey()))
+  try {
+    EFFECTS[effect](mixer.effects, now, pitchOf(currentKey()))
+  } catch {
+    // Ignore WebAudio scheduling errors so gameplay never crashes
+  }
 }

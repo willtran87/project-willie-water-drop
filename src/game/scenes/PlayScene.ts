@@ -3,7 +3,7 @@ import { Player } from '../objects/Player'
 import { ObstacleSpawner } from '../objects/ObstacleSpawner'
 import { gameEventEmitter, GameEvents, pendingLevelId, setPendingLevel } from '../events'
 import { levelSprites, orderGameSheet, prepareSprite, trafficSprites } from '../textures'
-import { toReferenceFrames } from '../timing'
+import { clampFrameDelta, toReferenceFrames } from '../timing'
 import { FOREGROUND, LANDSCAPE, pictureSize, townLine } from '../layout'
 import { play } from '../../audio/effects'
 import { setMusicProgress } from '../../audio/music'
@@ -504,8 +504,9 @@ export class PlayScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
+    const dt = clampFrameDelta(delta)
     if (this.runOut !== null) {
-      this.runOut += delta
+      this.runOut += dt
       if (this.runOut >= RUN_OUT_MS && this.player.onGround()) {
         this.finishRun()
         return
@@ -522,8 +523,8 @@ export class PlayScene extends Phaser.Scene {
     const pace = this.runOut === null ? 1 : Math.max(0, 1 - this.runOut / RUN_OUT_MS)
     if (pace < 1) this.player.setPace(pace)
     const speed = this.gameSpeed * pace
-    const distance = speed * toReferenceFrames(delta)
-    const seconds = delta / 1000
+    const distance = speed * toReferenceFrames(dt)
+    const seconds = dt / 1000
 
     // On Day 5 the truck drives on the road and the lawn's edge, so they keep up with the path
     const isTruckDay = this.config.playerType === 'jet-willie'
@@ -544,7 +545,7 @@ export class PlayScene extends Phaser.Scene {
     }
 
     this.clouds.forEach(cloud => {
-      cloud.x -= DRIFT * toReferenceFrames(delta)
+      cloud.x -= DRIFT * toReferenceFrames(dt)
       if (cloud.getBounds().right < 0) cloud.x = this.config.canvasSize[0] + cloud.displayWidth / 2
     })
 
@@ -553,8 +554,8 @@ export class PlayScene extends Phaser.Scene {
     this.placeShadow()
     this.placeHeadlights()
 
-    // Update obstacles (pass delta for timer-based spawning)
-    this.obstacleSpawner.update(speed, delta)
+    // Update obstacles (pass clamped delta for timer-based spawning)
+    this.obstacleSpawner.update(speed, dt)
   }
 
   /** Canvas pixels per game unit. */

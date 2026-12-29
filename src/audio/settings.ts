@@ -9,7 +9,13 @@ const STORAGE_KEYS: Record<Channel, string> = {
 }
 const listeners = new Set<() => void>()
 
-export const isOff = (channel: Channel) => localStorage.getItem(STORAGE_KEYS[channel]) === 'yes'
+export const isOff = (channel: Channel): boolean => {
+  try {
+    return localStorage.getItem(STORAGE_KEYS[channel]) === 'yes'
+  } catch {
+    return false
+  }
+}
 
 export function onSettingsChange(listener: () => void) {
   listeners.add(listener)
@@ -20,7 +26,11 @@ export function onSettingsChange(listener: () => void) {
 export function useChannel(channel: Channel): [off: boolean, toggle: () => void] {
   const off = useSyncExternalStore(onSettingsChange, () => isOff(channel))
   const toggle = () => {
-    localStorage.setItem(STORAGE_KEYS[channel], off ? 'no' : 'yes')
+    try {
+      localStorage.setItem(STORAGE_KEYS[channel], off ? 'no' : 'yes')
+    } catch {
+      // Ignore storage quota or restricted context errors
+    }
     listeners.forEach(listener => listener())
   }
   return [off, toggle]

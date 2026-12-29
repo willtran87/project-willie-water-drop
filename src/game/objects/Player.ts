@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import { play } from '../../audio/effects'
 import { LAND_FRAMES } from '../../art/willie'
+import { toReferenceFrames } from '../timing'
 
 type PlayerType = 'willie' | 'jet-willie'
 
@@ -114,7 +115,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     super.preUpdate(time, delta)
     if (!this.isRunning) return
     if (this.currentType === 'jet-willie') {
-      this.easeToLane()
+      this.easeToLane(delta)
       return
     }
     const body = this.body as Phaser.Physics.Arcade.Body
@@ -138,10 +139,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   /** Moves the picture between the pavement and the road, leaving the collision box where it is. */
-  private easeToLane() {
+  private easeToLane(delta: number) {
     const remaining = (this.inBackground ? ROAD_LIFT : 0) - this.lift
     if (remaining === 0) return
-    const change = Phaser.Math.Clamp(remaining, -3, 3)
+    const step = 3 * toReferenceFrames(delta)
+    const change = Phaser.Math.Clamp(remaining, -step, step)
     this.lift += change
     this.y -= change
     this.body?.setOffset(0, TRUCK_OVERHANG + this.lift)

@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { Obstacle } from './Obstacle'
-import { toReferenceFrames } from '../timing'
+import { clampFrameDelta, toReferenceFrames } from '../timing'
 import type { LevelConfig } from '../../types'
 
 const ANIMATED_OBSTACLES: Record<string, { animKey: string }> = {
@@ -34,23 +34,24 @@ export class ObstacleSpawner {
   }
 
   update(gameSpeed: number, delta: number) {
-    const distance = gameSpeed * toReferenceFrames(delta)
+    const dt = clampFrameDelta(delta)
+    const distance = gameSpeed * toReferenceFrames(dt)
     this.pool.forEach(obstacle => {
       if (!obstacle.active) return
-      if (this.isStopped) obstacle.setAlpha(Math.max(0, obstacle.alpha - delta / FADE_MS))
+      if (this.isStopped) obstacle.setAlpha(Math.max(0, obstacle.alpha - dt / FADE_MS))
       obstacle.moveLeft(distance)
       if (obstacle.isOffScreen()) { obstacle.recycle() }
     })
 
     if (this.isStopped) return
     if (this.headStart > 0) {
-      this.headStart -= delta
+      this.headStart -= dt
       return
     }
 
     // Delta-based spawn timer matching original:
-    // respawnTime += delta * gameSpeed * spawnRateMultiplier; spawn when >= 1500
-    this.respawnTime += delta * gameSpeed * this.config.spawnRateMultiplier
+    // respawnTime += dt * gameSpeed * spawnRateMultiplier; spawn when >= 1500
+    this.respawnTime += dt * gameSpeed * this.config.spawnRateMultiplier
     if (this.respawnTime >= 1500) {
       if (this.config.obstaclePattern === 'grouped') {
         this.spawnGrouped()
