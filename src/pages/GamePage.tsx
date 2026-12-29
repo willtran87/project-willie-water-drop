@@ -14,9 +14,9 @@ import { ResumeCountdown } from '../components/game/ResumeCountdown'
 import { useCastAhead } from '../components/ui/Scene'
 import { useGo, useWash } from '../components/ui/Water'
 import { useScores } from '../hooks/useScores'
-import { saveLevelAttemptSnapshot, useGameProgress } from '../hooks/useGameProgress'
+import { useGameProgress } from '../hooks/useGameProgress'
 import { gameEventEmitter, GameEvents, setPendingLevel } from '../game/events'
-import { getLevelById, howToUnlock, isComplete } from '../data/levels'
+import { getLevelById, getLevelsByDay, howToUnlock, isComplete } from '../data/levels'
 import { pickQuestion } from '../data/trivia'
 import type { LevelConfig } from '../types'
 import { NotFoundPage } from './NotFoundPage'
@@ -29,12 +29,23 @@ export function GamePage() {
   return <LevelGate key={level.id} level={level} />
 }
 
+const mapOf = (day: number) => `/levels?stop=${day}`
+
 /** The maps only lead to open levels, but an address can lead to any of them. */
 function LevelGate({ level }: { level: LevelConfig }) {
   const { isLevelUnlocked } = useGameProgress()
-  return isLevelUnlocked(level.id)
-    ? <LevelView level={level} />
-    : <NotFoundPage message={`This level is locked. ${howToUnlock(level)}.`} />
+  const isOpen = isLevelUnlocked(level.id)
+  // Progress can be erased in another tab, but not out from under a level
+  const [wasOpen] = useState(isOpen)
+  if (isOpen || wasOpen) return <LevelView level={level} />
+  const [first] = getLevelsByDay(level.day)
+  const isStopOpen = isLevelUnlocked(first.id)
+  return (
+    <NotFoundPage
+      message={`This level is locked. ${howToUnlock(isStopOpen ? level : first)}.`}
+      up={isStopOpen ? { to: mapOf(level.day), label: 'Level map' } : { to: '/levels', label: 'Town map' }}
+    />
+  )
 }
 
 function LevelView({ level }: { level: LevelConfig }) {
@@ -43,7 +54,7 @@ function LevelView({ level }: { level: LevelConfig }) {
   useSong(DAY_SONGS[level.day])
   useRain(level.weather === 'rain')
   const { isDead, hitBy, objectiveReached, score, jumps, startedFrom, isRunning } = useScores()
-  const { completeLevel, recordLevelAttempt, addDeath, getProgress, state } = useGameProgress()
+  const { completeLevel, recordLevelAttempt, keepScore, addDeath, getProgress, state } = useGameProgress()
 
   // Whoever may turn up on a sign during the level
   useCastAhead([...new Set(['willie-idle', ...level.obstacleTypes.map(whoLaughs)])], isRunning)
@@ -57,19 +68,16 @@ function LevelView({ level }: { level: LevelConfig }) {
   const isStopDone = !wasComplete.stop && isComplete(state.progress, level.day)
   const attemptRecordedRef = useRef(false)
   const latestAttemptRef = useRef({
-    levelId: null as number | null,
     score: 0,
     jumps: 0,
     shouldRecord: false,
   })
 
   const [triviaQuestion] = useState(() => pickQuestion(level.id, state.facts, getProgress(level.id)?.attempts ?? 0))
-  const mapOf = (day: number) => `/levels?stop=${day}`
   const levelMap = mapOf(level.day)
 
   useEffect(() => {
     setPendingLevel(level.id)
-    gameEventEmitter.emit(GameEvents.START_LEVEL, level.id)
     return () => {
       setPendingLevel(null)
     }
@@ -92,31 +100,29 @@ function LevelView({ level }: { level: LevelConfig }) {
 
   useEffect(() => {
     latestAttemptRef.current = {
-      levelId: level.id,
       score,
       jumps,
       shouldRecord: canRecordCurrentAttempt && !attemptRecordedRef.current,
     }
-  }, [level, score, jumps, canRecordCurrentAttempt])
+  }, [score, jumps, canRecordCurrentAttempt])
 
   useEffect(() => {
+    // A page that nobody is looking at may be closed without another word
+    const onVisibilityChange = () => {
+      const { score, shouldRecord } = latestAttemptRef.current
+      if (document.hidden && shouldRecord) keepScore(level.id, score)
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
-      const { levelId, score: latestScore, jumps: latestJumps, shouldRecord } = latestAttemptRef.current
-      if (levelId && shouldRecord) {
-        saveLevelAttemptSnapshot(levelId, latestScore, latestJumps)
-      }
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      const { score, jumps, shouldRecord } = latestAttemptRef.current
+      if (shouldRecord) recordLevelAttempt(level.id, score, jumps)
     }
-  }, [])
+  }, [level, keepScore, recordLevelAttempt])
 
   useEffect(() => {
-    if (objectiveReached && triviaQuestion) {
-      setShowTrivia(true)
-    } else if (objectiveReached && !triviaQuestion) {
-      attemptRecordedRef.current = true
-      latestAttemptRef.current.shouldRecord = false
-      completeLevel(level.id, score, true, jumps)
-    }
-  }, [objectiveReached, triviaQuestion, level, score, jumps, completeLevel])
+    if (objectiveReached) setShowTrivia(true)
+  }, [objectiveReached])
 
   useEffect(() => {
     if (isDead && !attemptRecordedRef.current) {
@@ -171,6 +177,8 @@ function LevelView({ level }: { level: LevelConfig }) {
   useEffect(() => {
     if (!isRunning) return
     const onVisibilityChange = () => { if (document.hidden) handlePause() }
+    // He may have set off after they left
+    onVisibilityChange()
     document.addEventListener('visibilitychange', onVisibilityChange)
     return () => document.removeEventListener('visibilitychange', onVisibilityChange)
   }, [isRunning, handlePause])
@@ -183,7 +191,7 @@ function LevelView({ level }: { level: LevelConfig }) {
   return (
     <main className="screen">
       <PhaserGame className="h-full w-full" />
-      <HudOverlay level={level} score={score} best={best} onPause={isRunning && pause !== 'paused' ? handlePause : undefined} />
+      <HudOverlay level={level} score={score} startedFrom={startedFrom} best={best} onPause={isRunning && pause !== 'paused' ? handlePause : undefined} />
       <LevelIntro level={level} best={best} started={isRunning} />
       {pause === 'counting-in' && <ResumeCountdown onDone={handleResume} />}
       {pause === 'paused' && (

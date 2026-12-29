@@ -123,10 +123,10 @@ export function isComplete(progress: Progress, day?: number): boolean {
   return levels.every(level => level.isBonus || (day && level.day !== day) || isCleared(progress[level.id]))
 }
 
-/** Where to go after clearing a level: on to the next one, or the next day. After the last day, whatever is still to clear. */
+/** Where to go after clearing a level: on to the next one, or the next day. If that is done already, whatever is still to clear. */
 export function getNextLevel({ id, day, levelInDay }: LevelConfig, progress: Progress = {}): LevelConfig | undefined {
   if (levelInDay !== 5) return getLevelById(id + 1)
-  return day < 5 ? getLevelById((day + 1) * 10 + 1) : getContinueLevel(progress)
+  return day < 5 && !isComplete(progress, day + 1) ? getLevelById((day + 1) * 10 + 1) : getContinueLevel(progress)
 }
 
 /**

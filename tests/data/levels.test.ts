@@ -21,6 +21,14 @@ describe('levels', () => {
     expect(getNextLevel(getLevelById(from)!)?.id).toBe(to)
   })
 
+  it('leads past a day that is already complete', () => {
+    const allBut = (...ids: number[]) => cleared(...goals.filter(id => !ids.includes(id)))
+    expect(getNextLevel(getLevelById(25)!, allBut(41, 42, 43, 44, 45))?.id).toBe(41)
+    expect(getNextLevel(getLevelById(25)!, allBut(33))?.id).toBe(31)
+    // With nothing left to clear, on to the bonus runs
+    expect(getNextLevel(getLevelById(15)!, cleared(...goals))?.id).toBe(16)
+  })
+
   it('opens one level at a time, all the way across town', () => {
     const open = (...ids: number[]) => levels.filter(level => isUnlocked(level, cleared(...ids))).map(level => level.id)
     expect(open()).toEqual([11])

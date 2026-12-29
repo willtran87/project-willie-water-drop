@@ -27,7 +27,7 @@ function run(script: string, url: URL) {
 }
 
 describe('GitHub Pages deep links', () => {
-  it.each(['levels', 'levels?day=3', 'game/51'])('restores %s after the 404 redirect', path => {
+  it.each(['levels', 'levels?stop=3', 'game/51'])('restores %s after the 404 redirect', path => {
     const requested = new URL(base + path, ORIGIN)
     const home = run(inlineScript('public/404.html'), requested)
     expect(home.pathname).toBe(base)

@@ -36,6 +36,20 @@ describe('useMenuKeys', () => {
     expect(screen.getByText('Play')).toHaveFocus()
   })
 
+  it('takes a key that is held down as one press', () => {
+    const onLink = vi.fn()
+    render(<Screen onLink={onLink} scrolls />)
+    const hold = (key: string) => fireEvent.keyDown(document.activeElement!, { key, repeat: true })
+    screen.getByText('Play').focus()
+    expect(hold(' ')).toBe(false)
+    expect(hold('Enter')).toBe(false)
+    expect(onLink).not.toHaveBeenCalled()
+    expect(hold('ArrowRight')).toBe(false)
+    expect(screen.getByText('Back')).toHaveFocus()
+    screen.getByText('Long').focus()
+    expect(hold(' ')).toBe(true) // the browser scrolls
+  })
+
   it('leaves up and down to whatever scrolls', () => {
     render(<Screen scrolls />)
     screen.getByText('Back').focus()

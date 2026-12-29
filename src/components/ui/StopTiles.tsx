@@ -19,7 +19,7 @@ interface StopNavProps {
   isDone: (day: number) => boolean
 }
 
-/** Moves between stops, with a check on the finished ones. */
+/** Moves between stops, with a check on those with every fact found. */
 export function StopNav({ selected, onSelect, isDone }: StopNavProps) {
   return (
     <nav aria-label="Stops" className="flex gap-1.5 sm:gap-2.5">
@@ -27,7 +27,7 @@ export function StopNav({ selected, onSelect, isDone }: StopNavProps) {
         <button
           key={day}
           onClick={() => onSelect(day)}
-          aria-label={`${DAY_INFO[day].title}${isDone(day) ? ', complete' : ''}`}
+          aria-label={`${DAY_INFO[day].title}${isDone(day) ? ', every fact found' : ''}`}
           aria-current={selected === day ? 'page' : undefined}
           {...look(day)}
         >

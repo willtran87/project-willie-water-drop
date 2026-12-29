@@ -11,14 +11,14 @@ interface SignProps {
   picture?: ReactNode
   /** Wait a moment before appearing, so the player sees what just happened. */
   delayMs?: number
-  /** Space to leave at the right of the title. */
-  aside?: ReactNode
   wide?: boolean
+  /** Uses the width of a phone on its side, so that the button stays in view. */
+  spread?: boolean
   children: ReactNode
 }
 
 /** A card over the game, like the ones between the scenes of a silent film. */
-export function Sign({ title, perch, picture, delayMs = 0, aside, wide = false, children }: SignProps) {
+export function Sign({ title, perch, picture, delayMs = 0, wide = false, spread = false, children }: SignProps) {
   const id = useId()
   const ref = useRef<HTMLDivElement>(null)
   useUnderwater()
@@ -44,7 +44,7 @@ export function Sign({ title, perch, picture, delayMs = 0, aside, wide = false, 
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className={`sign relative m-auto w-full ${wide ? 'max-w-2xl' : 'max-w-md'} ${perch ? wide ? 'sm:[@media(height>=640px)]:translate-y-10' : '[@media(height>=640px)]:translate-y-10' : ''}`}
+        className={`sign relative m-auto w-full ${wide ? 'max-w-2xl' : 'max-w-md'} ${spread ? '[@media(height<520px)]:max-w-2xl' : ''} ${perch ? wide ? 'sm:[@media(height>=640px)]:translate-y-10' : '[@media(height>=640px)]:translate-y-10' : ''}`}
         style={{ animationDelay: `${delayMs}ms` }}
       >
         {perch && (
@@ -58,10 +58,7 @@ export function Sign({ title, perch, picture, delayMs = 0, aside, wide = false, 
         )}
         {picture}
         <div className="p-6 sm:p-9 [@media(height<520px)]:p-6">
-          <div className="flex items-start justify-between gap-5">
-            <h2 id={id} className={wide ? 'question' : 'sign-title'}>{title}</h2>
-            {aside}
-          </div>
+          <h2 id={id} className={wide ? 'question' : 'sign-title'}>{title}</h2>
           {children}
         </div>
       </div>

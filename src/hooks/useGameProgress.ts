@@ -1,7 +1,8 @@
-import { useState, useCallback } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import type { GameState, LevelProgress } from '../types'
 import { getLevelById, isUnlocked } from '../data/levels'
 import { getQuestions } from '../data/trivia'
+import { load, save } from '../storage'
 
 const STORAGE_KEY = 'willie-water-drop'
 const EMPTY_STATE: GameState = { progress: {}, totalJumps: 0, totalDeaths: 0, facts: [] }
@@ -39,112 +40,96 @@ function normalizeState(value: unknown): GameState {
     progress,
     totalJumps: normalizeNumber(raw.totalJumps),
     totalDeaths: normalizeNumber(raw.totalDeaths),
-    facts: [...new Set([...cleared, ...saved])],
+    // The latest one goes last
+    facts: [...new Set([...saved, ...cleared])],
   }
 }
 
-function loadState(): GameState {
+function parseState(saved: string | null): GameState {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored) {
-      return normalizeState(JSON.parse(stored))
-    }
+    return saved ? normalizeState(JSON.parse(saved)) : EMPTY_STATE
   } catch {
     return EMPTY_STATE
   }
-  return EMPTY_STATE
 }
 
-function saveState(state: GameState): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-  } catch {
-    // Ignore storage access or quota errors (e.g. private browsing or sandboxed iframes)
+// Every screen, and every tab, goes by what is saved. It is only read again once that has changed.
+let latest: { saved: string | null; state: GameState } = { saved: null, state: EMPTY_STATE }
+
+function currentState(): GameState {
+  const saved = load(STORAGE_KEY)
+  if (saved !== latest.saved) latest = { saved, state: parseState(saved) }
+  return latest.state
+}
+
+const listeners = new Set<() => void>()
+
+function onChange(listener: () => void) {
+  listeners.add(listener)
+  // Another tab has saved something
+  window.addEventListener('storage', listener)
+  return () => {
+    listeners.delete(listener)
+    window.removeEventListener('storage', listener)
   }
 }
 
-function withLevelAttempt(state: GameState, levelId: number, score: number, jumps = 0): GameState {
-  const existing = state.progress[levelId]
-  const newProgress: LevelProgress = {
-    completed: existing?.completed === true,
-    bestScore: Math.max(score, existing?.bestScore ?? 0),
-    triviaCorrect: existing?.triviaCorrect === true,
-    attempts: (existing?.attempts ?? 0) + 1,
-  }
+function update(change: (state: GameState) => GameState) {
+  save(STORAGE_KEY, JSON.stringify(change(currentState())))
+  listeners.forEach(listener => listener())
+}
 
-  return {
-    ...state,
+const NEVER_PLAYED: LevelProgress = { completed: false, bestScore: 0, triviaCorrect: false, attempts: 0 }
+
+const withLevel = (state: GameState, levelId: number, score: number, changes: (before: LevelProgress) => Partial<LevelProgress>): GameState => {
+  const before = state.progress[levelId] ?? NEVER_PLAYED
+  const after = { ...before, bestScore: Math.max(score, before.bestScore), ...changes(before) }
+  return { ...state, progress: { ...state.progress, [levelId]: after } }
+}
+
+/** Counts a run that is over, but didn't clear its level. */
+export function recordLevelAttempt(levelId: number, score: number, jumps = 0) {
+  update(state => ({
+    ...withLevel(state, levelId, score, before => ({ attempts: before.attempts + 1 })),
     totalJumps: state.totalJumps + jumps,
-    progress: { ...state.progress, [levelId]: newProgress },
-  }
+  }))
 }
 
-export function saveLevelAttemptSnapshot(levelId: number, score: number, jumps = 0): void {
-  const state = loadState()
-  const newState = withLevelAttempt(state, levelId, score, jumps)
-  saveState(newState)
+/** Keeps the score of a run that is still going, in case the player never comes back to it. */
+export function keepScore(levelId: number, score: number) {
+  if (score > (currentState().progress[levelId]?.bestScore ?? 0)) update(state => withLevel(state, levelId, score, () => ({})))
 }
 
+/** Counts a run that reached its target. Only the right answer clears the level. */
+export function completeLevel(levelId: number, score: number, triviaCorrect: boolean, jumps = 0, questionId?: string) {
+  update(state => ({
+    ...withLevel(state, levelId, score, before => ({
+      completed: triviaCorrect || before.completed,
+      triviaCorrect: triviaCorrect || before.triviaCorrect,
+      attempts: before.attempts + 1,
+    })),
+    totalJumps: state.totalJumps + jumps,
+    facts: triviaCorrect && questionId && !state.facts.includes(questionId) ? [...state.facts, questionId] : state.facts,
+  }))
+}
+
+export function addDeath() {
+  update(state => ({ ...state, totalDeaths: state.totalDeaths + 1 }))
+}
+
+export function eraseProgress() {
+  update(() => EMPTY_STATE)
+}
+
+/** What the player has done so far, kept up to date. */
 export function useGameProgress() {
-  const [state, setState] = useState<GameState>(loadState)
+  const state = useSyncExternalStore(onChange, currentState)
 
   const isLevelUnlocked = useCallback((levelId: number): boolean => {
     const level = getLevelById(levelId)
     return level !== undefined && isUnlocked(level, state.progress)
   }, [state])
+  const getProgress = useCallback((levelId: number): LevelProgress | undefined => state.progress[levelId], [state])
 
-  const recordLevelAttempt = useCallback((levelId: number, score: number, jumps = 0) => {
-    setState(prev => {
-      const newState = withLevelAttempt(prev, levelId, score, jumps)
-      saveState(newState)
-      return newState
-    })
-  }, [])
-
-  const completeLevel = useCallback((levelId: number, score: number, triviaCorrect: boolean, jumps = 0, questionId?: string) => {
-    setState(prev => {
-      const existing = prev.progress[levelId]
-      const newProgress: LevelProgress = {
-        completed: triviaCorrect || existing?.completed === true,
-        bestScore: Math.max(score, existing?.bestScore ?? 0),
-        triviaCorrect: triviaCorrect || existing?.triviaCorrect === true,
-        attempts: (existing?.attempts ?? 0) + 1,
-      }
-      const newState: GameState = {
-        ...prev,
-        totalJumps: prev.totalJumps + jumps,
-        progress: { ...prev.progress, [levelId]: newProgress },
-        facts: triviaCorrect && questionId && !prev.facts.includes(questionId) ? [...prev.facts, questionId] : prev.facts,
-      }
-      saveState(newState)
-      return newState
-    })
-  }, [])
-
-  const getProgress = useCallback((levelId: number): LevelProgress | undefined => {
-    return state.progress[levelId]
-  }, [state])
-
-  const addJumps = useCallback((count: number) => {
-    setState(prev => {
-      const newState = { ...prev, totalJumps: prev.totalJumps + count }
-      saveState(newState)
-      return newState
-    })
-  }, [])
-
-  const addDeath = useCallback(() => {
-    setState(prev => {
-      const newState = { ...prev, totalDeaths: prev.totalDeaths + 1 }
-      saveState(newState)
-      return newState
-    })
-  }, [])
-
-  const eraseProgress = useCallback(() => {
-    saveState(EMPTY_STATE)
-    setState(EMPTY_STATE)
-  }, [])
-
-  return { isLevelUnlocked, eraseProgress, recordLevelAttempt, completeLevel, getProgress, addJumps, addDeath, state }
+  return { state, isLevelUnlocked, getProgress, recordLevelAttempt, keepScore, completeLevel, addDeath, eraseProgress }
 }

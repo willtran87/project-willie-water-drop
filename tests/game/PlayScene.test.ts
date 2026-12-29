@@ -6,8 +6,10 @@ import { PreloadScene } from '../../src/game/scenes/PreloadScene'
 import { play } from '../../src/audio/effects'
 import { gameEventEmitter, GameEvents } from '../../src/game/events'
 import { addSpriteTexture } from '../../src/game/textures'
-import { getLevelById, getSpeed } from '../../src/data/levels'
-import { FAR_LANE_TINT, pixelsPerUnit, resetWebGLSupportCache, viewWidth } from '../../src/game/layout'
+import { DAY_INKS } from '../../src/art/palette'
+import { WEATHER } from '../../src/art/weather'
+import { getLevelById, getSpeed, levels } from '../../src/data/levels'
+import { FAR_LANE_TINT, pictureSize, pixelsPerUnit, resetWebGLSupportCache, sunPlace, TOWER, viewWidth } from '../../src/game/layout'
 import { isOff } from '../../src/settings'
 import { clampFrameDelta, MAX_FRAME_DELTA_MS, toReferenceFrames } from '../../src/game/timing'
 
@@ -51,7 +53,7 @@ function step(hz: number, frames: number) {
 }
 
 function startLevel(levelId: number) {
-  gameEventEmitter.emit(GameEvents.START_LEVEL, levelId)
+  scene.startLevel(levelId)
   scene.collider.active = false // keep runs from ending early
 }
 
@@ -358,14 +360,14 @@ describe('PlayScene', () => {
     scene.handleJump()
     step(60, 10)
 
-    scene.score = 199
+    scene.score = 99
     scene.incrementScore()
     step(60, 20)
     expect(reached).not.toHaveBeenCalled()
     step(60, 80)
     gameEventEmitter.off(GameEvents.OBJECTIVE_REACHED, reached)
 
-    expect(reached).toHaveBeenCalledExactlyOnceWith({ score: 200, jumps: 1, levelId: 11 })
+    expect(reached).toHaveBeenCalledExactlyOnceWith({ score: 100, jumps: 1, levelId: 11 })
     expect(scene.isDead).toBe(false)
     expect(scene.player.onGround()).toBe(true)
     expect(scene.player.texture.key).toBe('willie-professor')
@@ -392,6 +394,36 @@ describe('PlayScene', () => {
     expect(scene.cameras.main.scrollY).toBeLessThan(-600)
     step(60, 30)
     expect(level()).toEqual(before)
+  })
+
+  it.each([0.42, 0.46, 0.56])('keeps the sun between the score and the water tower on a phone of shape %s', aspect => {
+    for (const level of levels) {
+      const { sun } = DAY_INKS[level.day]
+      const view = viewWidth(level, aspect, level.startSpeed)
+      const { width, height, headroom, grandeur } = pictureSize(level, aspect)
+      const { x, y } = sunPlace(level, aspect, view, { ...sun, x: sun.x + WEATHER[level.weather].sunShift })
+      const face = sun.r * grandeur
+      expect(x - face).toBeGreaterThan(0)
+      expect(x + face).toBeLessThan(view)
+      // The row with the score is a sixth as high as the phone is wide
+      expect(y - face).toBeGreaterThan(height - headroom - (height * view) / width + view / 6)
+      const isAbove = y + face < level.canvasSize[1] + TOWER.sunk - TOWER.height * grandeur
+      const isBeside = x + face < view - TOWER.width * grandeur
+      expect(isAbove || isBeside).toBe(true)
+    }
+  })
+
+  it('leaves the sun where it was on a wide screen', () => {
+    const { sun } = DAY_INKS[1]
+    expect(sunPlace(levels[0], undefined, 1000, sun)).toEqual({ x: sun.x, y: sun.y })
+  })
+
+  it('has grass at the bottom of a tall picture only', () => {
+    game!.registry.set('aspect', 0.46)
+    startLevel(11)
+    expect(scene.meadow.visible).toBe(true)
+    game!.registry.set('aspect', 2.6)
+    expect(scene.meadow.visible).toBe(false)
   })
 
   it.each([undefined, 0.46, 2.2, 3])('keeps the plants along the bottom edge clear of the path, in a picture of shape %s', aspect => {

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, type MouseEvent } from 'react'
 import { play } from '../../audio/effects'
 import type { TriviaQuestion } from '../../types'
 import { Sign } from '../ui/Sign'
@@ -36,6 +36,16 @@ export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps
     onAnswer(isCorrect)
   }, [correctIndex, onAnswer])
 
+  /** A guess made with the keyboard moves on to the next answer that is left, because one that is crossed off can't be chosen. */
+  const press = ({ detail, currentTarget }: MouseEvent<HTMLButtonElement>, index: number) => {
+    const isFromKeyboard = detail === 0
+    if (isFromKeyboard && index !== correctIndex) {
+      const left = [...currentTarget.parentElement!.querySelectorAll<HTMLElement>('button:enabled')]
+      left[(left.indexOf(currentTarget) + 1) % left.length].focus({ preventScroll: true })
+    }
+    guess(index)
+  }
+
   // The letter beside an answer picks it, and so does its number
   useEffect(() => {
     if (stage !== 'asking') return
@@ -63,12 +73,12 @@ export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps
           return (
             <button
               key={i}
-              onClick={() => guess(i)}
+              onClick={event => press(event, i)}
               disabled={stage !== 'asking' || missed}
               className={`button answer ${isAnswered ? 'answer-right col-span-full' : missed ? 'answer-wrong' : ''}`}
             >
               <span className="font-display text-2xl font-normal leading-none">{LETTERS[i]}</span>
-              <span>{option}</span>
+              <span>{missed ? <><s>{option}</s><span className="sr-only">, not the answer</span></> : option}</span>
             </button>
           )
         })}

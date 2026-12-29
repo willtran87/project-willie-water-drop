@@ -38,7 +38,7 @@ export function LevelStop({ level, progress, unlocked, supplied = false, current
   const look = !unlocked ? 'valve-shut' : cleared ? 'valve-open' : current ? 'valve-next' : ''
   const standing = !unlocked
     ? howToUnlock(level)
-    : note ?? (hasBestScore
+    : note ?? (!cleared && objective && bestScore === objective ? 'Question to answer' : hasBestScore
       ? <><span>Best: {bestScore}</span>{!cleared && objective && <span> of {objective}</span>}</>
       : objective ? `Reach ${objective}` : 'Bonus run')
   const valve = <Valve level={level} look={look} locked={!unlocked} />

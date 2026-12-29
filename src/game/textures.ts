@@ -36,14 +36,14 @@ const ANIMATIONS: Animation[] = [
 const DAYLIGHT_ONLY = ['water-fountain', 'traffic-cone', 'bird']
 const MENUS_ONLY = ['logo', 'town-wide', 'town-tall', 'flag', 'paper', 'grain', 'hydrant-open', ...Object.keys(LAUGHING)]
 const NIGHT_ONLY = ['street-lamp', 'headlights', 'firefly']
-const LANDSCAPE = ['sky', 'sun', 'sun-face', 'tower-face', 'hills', 'town', 'landmark', 'road', 'lawn', 'ground', 'fringe', 'cloud-a', 'cloud-b', 'cloud-c']
+const LANDSCAPE = ['sky', 'sun', 'sun-face', 'tower-face', 'hills', 'town', 'landmark', 'road', 'lawn', 'ground', 'meadow', 'fringe', 'cloud-a', 'cloud-b', 'cloud-c']
 // What Willie does once a run is over, and how he waits for the next one
 const FINALE = ['willie-idle', 'willie-professor', 'willie-cool', 'willie-sobbing']
 // How the sun, or the moon, takes what happens to him
 const SUN_MOODS = ['sun-shocked', 'sun-cheering']
 const ON_FOOT = /^willie(-|$)/
 const OBSTACLES = /^(obsticle-\d|water-meter|root-ball)$/
-const TILED = /^(hills|town|river|road|lawn|ground|fringe)-|^rain$/
+const TILED = /^(hills|town|river|road|lawn|ground|meadow|fringe)-|^rain$/
 
 /** Everything a level shows from the start. Drawing takes time, so nothing else is included. */
 export function levelSprites({ day, waterTower, playerType, obstacleTypes, weather, canDoubleJump }: LevelConfig): string[] {

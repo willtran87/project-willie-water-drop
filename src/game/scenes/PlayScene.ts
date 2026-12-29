@@ -4,10 +4,10 @@ import { ObstacleSpawner } from '../objects/ObstacleSpawner'
 import { gameEventEmitter, GameEvents, pendingLevelId, setPendingLevel } from '../events'
 import { finaleSprites, levelSprites, orderGameSheet, prepareSprite, trafficSprites } from '../textures'
 import { clampFrameDelta, toReferenceFrames } from '../timing'
-import { FOREGROUND, LANDSCAPE, pictureSize, sharpness, townLine, viewWidth } from '../layout'
+import { FOREGROUND, LANDSCAPE, pictureSize, sharpness, sunPlace, TOWER, townLine, viewWidth } from '../layout'
 import { play } from '../../audio/effects'
 import { beatNow, setMusicProgress } from '../../audio/music'
-import { FRINGE_HEIGHT, GROUND_HEIGHT } from '../../art/backdrop'
+import { FRINGE_HEIGHT, GROUND_HEIGHT, MEADOW_HEIGHT } from '../../art/backdrop'
 import { DAY_INKS } from '../../art/palette'
 import { PLACES } from '../../art/places'
 import { daySprite } from '../../art/sprites'
@@ -57,7 +57,7 @@ const CHEER_MS = 1800
 // Seconds between one bird and the next
 const BIRD_GAP = 9
 // Bonus runs have no target, so the music has built up in full by this score
-const BONUS_BUILD_UP = 1000
+const BONUS_BUILD_UP = 500
 
 interface Strip {
   pace: number
@@ -98,6 +98,7 @@ export class PlayScene extends Phaser.Scene {
   private ground!: Phaser.GameObjects.TileSprite
   private fringe!: Phaser.GameObjects.TileSprite
   private apron!: Phaser.GameObjects.Rectangle
+  private meadow!: Phaser.GameObjects.TileSprite
   private clouds: Phaser.GameObjects.Image[] = []
   private waterTower!: Phaser.GameObjects.Image
   private strips: Strip[] = []
@@ -165,6 +166,7 @@ export class PlayScene extends Phaser.Scene {
     this.ground = layer(GROUND_HEIGHT, DEPTH.ground)
     this.fringe = layer(FRINGE_HEIGHT, DEPTH.fringe)
     this.apron = this.add.rectangle(0, 0, width, 1).setOrigin(0, 0).setDepth(DEPTH.ground - 0.5)
+    this.meadow = layer(MEADOW_HEIGHT, DEPTH.ground - 0.4)
     this.rain = this.add.tileSprite(0, 0, width, height, '__DEFAULT').setOrigin(0, 1).setDepth(DEPTH.rain).setVisible(false)
 
     // Player — gravity and collideWorldBounds settle it on the path
@@ -254,7 +256,6 @@ export class PlayScene extends Phaser.Scene {
     this.input.on('pointerdown', () => this.handleJump())
 
     // Listen for React events
-    gameEventEmitter.on(GameEvents.START_LEVEL, this.startLevel, this)
     gameEventEmitter.on(GameEvents.RESTART, this.restartLevel, this)
     gameEventEmitter.on(GameEvents.TRIVIA_ANSWERED, this.onTriviaAnswered, this)
     gameEventEmitter.on(GameEvents.PAUSE, this.onPause, this)
@@ -268,7 +269,6 @@ export class PlayScene extends Phaser.Scene {
     // Store obstacle group reference for spawner setup
     this.data.set('obstacleGroup', this.physics.add.group())
 
-    // Check if React already set a level to start (avoids race condition)
     if (pendingLevelId !== null) {
       this.startLevel(pendingLevelId)
       setPendingLevel(null)
@@ -348,6 +348,7 @@ export class PlayScene extends Phaser.Scene {
       { layer: this.road, name: 'road', y: canvasH - LANDSCAPE.road },
       { layer: this.lawn, name: 'lawn', y: canvasH - LANDSCAPE.lawn },
       { layer: this.ground, name: 'ground', y: canvasH + FOREGROUND },
+      { layer: this.meadow, name: 'meadow', y: canvasH + FOREGROUND + MEADOW_HEIGHT },
       { layer: this.fringe, name: 'fringe', y: canvasH + FOREGROUND },
     ]
     if (river) layers.push({ layer: this.river, name: 'river', y: canvasH - LANDSCAPE.river })
@@ -371,6 +372,7 @@ export class PlayScene extends Phaser.Scene {
     this.birdWait = 3
     this.ducks.setVisible(Boolean(river)).setPosition(760, canvasH - LANDSCAPE.river - 9).setTint(light.land)
     if (river) this.ducks.play('ducks')
+    if (prefersStillness()) this.ducks.stop()
     this.fitPicture()
     this.waterTower.x = this.waterTowerX
     this.placeTowerFace()
@@ -437,7 +439,7 @@ export class PlayScene extends Phaser.Scene {
     }
 
     gameEventEmitter.emit(GameEvents.GAME_STARTED, { levelId, from })
-    gameEventEmitter.emit(GameEvents.SCORE_CHANGED, { score: from, target: config.objective })
+    gameEventEmitter.emit(GameEvents.SCORE_CHANGED, { score: from })
   }
 
   private setOff() {
@@ -469,6 +471,7 @@ export class PlayScene extends Phaser.Scene {
     const bottom = canvasH + FOREGROUND
     const verge = Phaser.Display.Color.GetColor(...DAY_INKS[day].verge[0] as [number, number, number])
     this.apron.setPosition(-OVERSCAN, bottom - 1).setSize(width + 2 * OVERSCAN, apron + OVERSCAN + 1).setFillStyle(inLight(verge, WEATHER[weather].land))
+    this.meadow.setVisible(apron > 0)
     // What grows nearest stands along the bottom edge, as large as it can be without reaching the path
     const edge = height - headroom
     const size = Math.min(NEAREST, (edge - canvasH - PATH_BELOW) / FRINGE_HEIGHT)
@@ -476,17 +479,17 @@ export class PlayScene extends Phaser.Scene {
     this.rain.setPosition(-OVERSCAN, bottom + apron + OVERSCAN).setSize(width + 2 * OVERSCAN, height + 2 * OVERSCAN)
     this.sky.setPosition(-OVERSCAN, bottom).setScale((bottom + headroom + 2 * OVERSCAN) / bottom)
 
-    // The higher the sun already is, the more it makes of a taller sky
-    const { sun } = DAY_INKS[day]
     this.grandeur = grandeur
-    this.sun.setPosition(sun.x + WEATHER[weather].sunShift, sun.y - headroom * Math.max(0, 1 - sun.y / 200)).setScale(grandeur)
+    const { sun } = DAY_INKS[day]
+    const { x, y } = sunPlace(this.config, this.registry.get('aspect'), this.view, { ...sun, x: sun.x + WEATHER[weather].sunShift })
+    this.sun.setPosition(x, y).setScale(grandeur)
     this.sunFace.setPosition(this.sun.x, this.sun.y).setScale(grandeur)
     this.clouds.forEach((cloud, i) => {
       cloud.setScale(grandeur * (i < 3 ? 1 : 1.25)).y = [130, 60, 85, 100, 40, 72][i] - headroom * [0.28, 0.72, 0.5, 0.4, 0.6, 0.16][i]
     })
     // Leave out the first row, or the last one shows through above it when the hills are enlarged
     this.hills.setTileScale(grandeur / density).setTilePosition(this.hills.tilePositionX, density).height = 127 * grandeur
-    this.waterTower.setScale(grandeur).y = canvasH + 90
+    this.waterTower.setScale(grandeur).y = canvasH + TOWER.sunk
   }
 
   /** Shows as much of the picture as the level's speed calls for, from the bottom left corner. */
@@ -522,7 +525,7 @@ export class PlayScene extends Phaser.Scene {
   /** Far enough in that the whole tank is in view, however large it is drawn. */
   private get waterTowerX(): number {
     const size = this.waterTower.scaleX
-    return Math.min(850 - (size - 1) * 150, this.view - 105 * size)
+    return Math.min(850 - (size - 1) * 150, this.view - (TOWER.width / 2) * size)
   }
 
   /** Sets out everything that stands beside the road. */
@@ -622,7 +625,6 @@ export class PlayScene extends Phaser.Scene {
 
     gameEventEmitter.emit(GameEvents.SCORE_CHANGED, {
       score: this.score,
-      target: this.config.objective,
       jumps: this.player.getJumpCount(),
     })
 
@@ -747,6 +749,7 @@ export class PlayScene extends Phaser.Scene {
     // On Day 5 the truck drives on the road and the lawn's edge, so they keep up with the path
     const isTruckDay = this.config.playerType === 'jet-willie'
     this.scroll(this.ground, distance)
+    this.scroll(this.meadow, distance)
     this.scroll(this.fringe, (distance * PACE.fringe) / (this.fringe.tileScaleX * this.density))
     this.scroll(this.lawn, distance * (isTruckDay ? 1 : PACE.lawn))
     this.scroll(this.road, distance * (isTruckDay ? 1 : PACE.road))
@@ -927,7 +930,6 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private cleanupListeners() {
-    gameEventEmitter.off(GameEvents.START_LEVEL, this.startLevel, this)
     gameEventEmitter.off(GameEvents.RESTART, this.restartLevel, this)
     gameEventEmitter.off(GameEvents.TRIVIA_ANSWERED, this.onTriviaAnswered, this)
     gameEventEmitter.off(GameEvents.PAUSE, this.onPause, this)

@@ -5,7 +5,6 @@ import { GamePage } from '../../src/pages/GamePage'
 
 const mocks = vi.hoisted(() => ({
   GameEvents: {
-    START_LEVEL: 'start-level',
     RESTART: 'restart',
     TRIVIA_ANSWERED: 'trivia-answered',
     LOAD_PROGRESS: 'load-progress',
@@ -19,7 +18,6 @@ const mocks = vi.hoisted(() => ({
     objectiveReached: false,
     score: 123,
     jumps: 4,
-    target: 400,
     isRunning: true,
   },
   completeLevel: vi.fn(),
@@ -28,7 +26,7 @@ const mocks = vi.hoisted(() => ({
   getProgress: vi.fn(),
   isLevelUnlocked: vi.fn(() => true),
   gameState: { progress: {} as Record<number, object>, facts: [] as string[] },
-  saveLevelAttemptSnapshot: vi.fn(),
+  keepScore: vi.fn(),
 }))
 
 vi.mock('../../src/components/game/PhaserGame', () => ({
@@ -60,10 +58,10 @@ vi.mock('../../src/hooks/useScores', () => ({
 }))
 
 vi.mock('../../src/hooks/useGameProgress', () => ({
-  saveLevelAttemptSnapshot: mocks.saveLevelAttemptSnapshot,
   useGameProgress: () => ({
     completeLevel: mocks.completeLevel,
     recordLevelAttempt: mocks.recordLevelAttempt,
+    keepScore: mocks.keepScore,
     addDeath: mocks.addDeath,
     getProgress: mocks.getProgress,
     isLevelUnlocked: mocks.isLevelUnlocked,
@@ -95,13 +93,12 @@ describe('GamePage', () => {
       objectiveReached: false,
       score: 123,
       jumps: 4,
-      target: 400,
       isRunning: true,
     }
     mocks.completeLevel.mockClear()
     mocks.recordLevelAttempt.mockClear()
     mocks.addDeath.mockClear()
-    mocks.saveLevelAttemptSnapshot.mockClear()
+    mocks.keepScore.mockClear()
     mocks.emit.mockClear()
     mocks.getProgress.mockReset()
     mocks.setPendingLevel.mockClear()
@@ -171,13 +168,39 @@ describe('GamePage', () => {
     expect(screen.getByRole('dialog', { name: 'Paused' })).toBeInTheDocument()
   })
 
+  it('pauses at once if the player left while the water was hiding Willie', () => {
+    mocks.scoreState = { ...mocks.scoreState, isRunning: false }
+    const { rerender } = renderGame(51)
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    mocks.scoreState = { ...mocks.scoreState, isRunning: true }
+    rerender(gameAt(51))
+    hidden.mockRestore()
+    expect(screen.getByRole('dialog', { name: 'Paused' })).toBeInTheDocument()
+  })
+
+  it('keeps the score of a run in case the page is closed, and counts the run once', () => {
+    const { unmount } = renderGame(51)
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    fireEvent(document, new Event('visibilitychange'))
+    hidden.mockRestore()
+    expect(mocks.keepScore).toHaveBeenCalledWith(51, 123)
+    expect(mocks.recordLevelAttempt).not.toHaveBeenCalled()
+    unmount()
+    expect(mocks.recordLevelAttempt).toHaveBeenCalledExactlyOnceWith(51, 123, 4)
+  })
+
+  it('names the level for the next game to start, without disturbing the one before', () => {
+    renderGame(51)
+    expect(mocks.setPendingLevel).toHaveBeenLastCalledWith(51)
+    expect(mocks.emit).not.toHaveBeenCalled()
+  })
+
   it('celebrates after correct trivia, then goes on to the next level or back to the map', () => {
     mocks.scoreState = {
       isDead: false,
       objectiveReached: true,
-      score: 400,
+      score: 100,
       jumps: 6,
-      target: 400,
       isRunning: false,
     }
 
@@ -189,22 +212,22 @@ describe('GamePage', () => {
     }
     answer()
 
-    expect(mocks.completeLevel).toHaveBeenCalledWith(51, 400, true, 6, '51-1')
-    expect(screen.getByRole('dialog', { name: 'Level cleared' })).toHaveTextContent('You reached 400 in 6 jumps.')
+    expect(mocks.completeLevel).toHaveBeenCalledWith(51, 100, true, 6, '51-1')
+    expect(screen.getByRole('dialog', { name: 'Level cleared' })).toHaveTextContent('You reached 100 in 6 jumps.')
 
     fireEvent.click(screen.getByText('Next level'))
     expect(document.querySelector('.hud')).toHaveTextContent(/^Puddle Jump/)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     answer()
-    expect(mocks.completeLevel).toHaveBeenLastCalledWith(52, 400, true, 6, '52-1')
+    expect(mocks.completeLevel).toHaveBeenLastCalledWith(52, 100, true, 6, '52-1')
     fireEvent.click(screen.getByText('Level map'))
     expect(screen.getByTestId('location')).toHaveTextContent('/levels?stop=5')
   })
 
   it('shows the best score to beat on a bonus run', () => {
     mocks.getProgress.mockReturnValue({ completed: false, bestScore: 512, triviaCorrect: false, attempts: 3 })
-    mocks.scoreState = { ...mocks.scoreState, target: null as never, score: 130 }
+    mocks.scoreState = { ...mocks.scoreState, score: 130 }
     const { rerender, unmount } = renderGame(36)
     expect(document.querySelector('.hud')).toHaveTextContent('Free FlowBest 512')
     rerender(<></>)
@@ -218,7 +241,7 @@ describe('GamePage', () => {
 
   it('leaves out the gauge on a first bonus run, when there is nothing to beat', () => {
     mocks.getProgress.mockReturnValue(undefined)
-    mocks.scoreState = { ...mocks.scoreState, target: null as never, score: 130 }
+    mocks.scoreState = { ...mocks.scoreState, score: 130 }
     renderGame(36)
     expect(document.querySelector('.hud .gauge')).toBeNull()
     cleanup()
@@ -233,7 +256,7 @@ describe('GamePage', () => {
   })
 
   it('keeps asking after a wrong answer, and never sends the player back', () => {
-    mocks.scoreState = { ...mocks.scoreState, objectiveReached: true, score: 400, isRunning: false }
+    mocks.scoreState = { ...mocks.scoreState, objectiveReached: true, score: 100, isRunning: false }
     renderGame(51)
     fireEvent.click(screen.getByText('Answer Incorrect'))
     expect(mocks.emit).toHaveBeenLastCalledWith(mocks.GameEvents.TRIVIA_ANSWERED, false)
@@ -241,18 +264,31 @@ describe('GamePage', () => {
     expect(mocks.completeLevel).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByText('Answer Correct'))
-    expect(mocks.completeLevel).toHaveBeenCalledExactlyOnceWith(51, 400, true, 4, '51-1')
+    expect(mocks.completeLevel).toHaveBeenCalledExactlyOnceWith(51, 100, true, 4, '51-1')
     fireEvent.click(screen.getByText('Go on'))
     expect(screen.getByRole('dialog', { name: 'Level cleared' })).toBeInTheDocument()
   })
 
   it('keeps a locked level shut, even by its address', () => {
-    mocks.isLevelUnlocked.mockReturnValueOnce(false)
+    mocks.isLevelUnlocked.mockReturnValue(false)
     renderGame(31)
     expect(screen.getByRole('heading', { name: 'This level is locked. Clear Double Splash first.' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Town map' })).toHaveAttribute('href', '/levels')
     expect(screen.queryByTestId('phaser-game')).not.toBeInTheDocument()
-    expect(mocks.emit).not.toHaveBeenCalled()
+    expect(mocks.setPendingLevel).not.toHaveBeenCalled()
+
+    // Further into the same stop, the stop still comes first
+    cleanup()
+    renderGame(34)
+    expect(screen.getByRole('heading', { name: 'This level is locked. Clear Double Splash first.' })).toBeInTheDocument()
+
+    // One step up is the map of its stop, if that is open
+    cleanup()
+    mocks.isLevelUnlocked.mockImplementation(((id: number) => id === 31) as never)
+    renderGame(33)
+    expect(screen.getByRole('heading', { name: 'This level is locked. Clear level 2 first.' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Level map' })).toHaveAttribute('href', '/levels?stop=3')
+    mocks.isLevelUnlocked.mockImplementation(() => true)
   })
 
   it('makes something of a new best on a bonus run', () => {
@@ -281,17 +317,17 @@ describe('GamePage', () => {
 
   it('asks a question the player has not answered yet', () => {
     mocks.gameState = { progress: {}, facts: ['51-1'] }
-    mocks.scoreState = { ...mocks.scoreState, objectiveReached: true, score: 400, isRunning: false }
+    mocks.scoreState = { ...mocks.scoreState, objectiveReached: true, score: 100, isRunning: false }
     renderGame(51)
     fireEvent.click(screen.getByText('Answer Correct'))
-    expect(mocks.completeLevel).toHaveBeenCalledExactlyOnceWith(51, 400, true, 4, '51-2')
+    expect(mocks.completeLevel).toHaveBeenCalledExactlyOnceWith(51, 100, true, 4, '51-2')
   })
 
   it('makes something of finishing a stop, but only the first time', () => {
     const done = { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 }
     const day2 = { 21: done, 22: done, 23: done, 24: done }
     const clear = () => {
-      mocks.scoreState = { ...mocks.scoreState, objectiveReached: true, score: 2000, isRunning: false }
+      mocks.scoreState = { ...mocks.scoreState, objectiveReached: true, score: 500, isRunning: false }
       renderGame(25)
       fireEvent.click(screen.getByText('Answer Correct'))
       fireEvent.click(screen.getByText('Go on'))
@@ -315,7 +351,7 @@ describe('GamePage', () => {
     const allBut = (missing: number) => Object.fromEntries([1, 2, 3, 4, 5].flatMap(day => [1, 2, 3, 4, 5].map(n => day * 10 + n)).filter(id => id !== missing).map(id => [id, done]))
     mocks.gameState = { progress: allBut(32), facts: [] }
     mocks.completeLevel.mockImplementationOnce(() => { mocks.gameState = { progress: allBut(0), facts: [] } })
-    mocks.scoreState = { ...mocks.scoreState, objectiveReached: true, score: 800, isRunning: false }
+    mocks.scoreState = { ...mocks.scoreState, objectiveReached: true, score: 200, isRunning: false }
     renderGame(32)
     fireEvent.click(screen.getByText('Answer Correct'))
     fireEvent.click(screen.getByText('Go on'))

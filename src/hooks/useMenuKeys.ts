@@ -14,6 +14,11 @@ export function useMenuKeys() {
     const onKeyDown = (event: KeyboardEvent) => {
       // Alt and an arrow is the browser's own way back
       if (event.altKey || event.ctrlKey || event.metaKey) return
+      // One press is one choice, even if whatever it opened has a button under the same finger
+      if (event.repeat && (event.key === 'Enter' || event.key === ' ') && !(document.activeElement?.matches('[data-scrolls]'))) {
+        event.preventDefault()
+        return
+      }
       const sign = [...document.querySelectorAll<HTMLElement>('[role=dialog]')].pop()
       const focused = document.activeElement as HTMLElement | null
 

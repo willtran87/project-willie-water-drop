@@ -1,11 +1,9 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { gameEventEmitter, GameEvents } from '../game/events'
 
 interface ScoreState {
   score: number
-  target: number | null
   jumps: number
-  levelId: number | null
   /** The checkpoint this run set off from, or 0. */
   startedFrom: number
   isRunning: boolean
@@ -18,9 +16,7 @@ interface ScoreState {
 export function useScores() {
   const [state, setState] = useState<ScoreState>({
     score: 0,
-    target: null,
     jumps: 0,
-    levelId: null,
     startedFrom: 0,
     isRunning: false,
     isDead: false,
@@ -28,21 +24,18 @@ export function useScores() {
   })
 
   useEffect(() => {
-    const onScoreChanged = (data: { score: number; target: number | null; jumps?: number }) => {
+    const onScoreChanged = (data: { score: number; jumps?: number }) => {
       setState(prev => ({
         ...prev,
         score: data.score,
-        target: data.target,
         jumps: data.jumps ?? prev.jumps,
       }))
     }
 
-    const onGameStarted = ({ levelId, from }: { levelId: number; from: number }) => {
+    const onGameStarted = ({ from }: { from: number }) => {
       setState({
         score: from,
-        target: null,
         jumps: 0,
-        levelId,
         startedFrom: from,
         isRunning: true,
         isDead: false,
@@ -84,12 +77,5 @@ export function useScores() {
     }
   }, [])
 
-  const reset = useCallback(() => {
-    setState({
-      score: 0, target: null, jumps: 0, levelId: null, startedFrom: 0,
-      isRunning: false, isDead: false, objectiveReached: false,
-    })
-  }, [])
-
-  return { ...state, reset }
+  return state
 }

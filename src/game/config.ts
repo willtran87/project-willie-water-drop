@@ -27,6 +27,8 @@ export function createGameConfig(parent: string): Phaser.Types.Core.GameConfig {
         debug: false,
       },
     },
+    // Thumbs take turns on a phone, and one may still be resting on the screen
+    input: { activePointers: 3 },
     // Sound comes from src/audio, for the menus as well
     audio: { noAudio: true },
     scene: [PreloadScene, PlayScene],

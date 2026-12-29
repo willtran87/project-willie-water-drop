@@ -58,6 +58,26 @@ export function viewWidth({ canvasSize: [width], playerType }: Moving, aspect: n
   return Math.round(Math.min(width, Math.max(needed, width * aspect * 1.3)))
 }
 
+// How much of an upright phone's width the row with the score is high, with some room under it
+const SCORE_ROW = 0.2
+// The size of the water towers, and how far their feet are below the path
+export const TOWER = { height: 400, width: 210, sunk: 90 }
+
+/** Where the sun or the moon is, in a picture that starts out this wide. */
+export function sunPlace(level: Pick<LevelConfig, 'canvasSize'>, aspect: number | undefined, view: number, sun: { x: number; y: number; r: number }) {
+  const { width, height, headroom, grandeur } = pictureSize(level, aspect)
+  // The higher the sun already is, the more it makes of a taller sky
+  const y = sun.y - headroom * Math.max(0, 1 - sun.y / 200)
+  if (!aspect || aspect >= 1) return { x: sun.x, y }
+  // An upright phone only shows part of the level, so there it keeps between the score and the top of the water tower, or beside the tower
+  const reach = sun.r * 1.7 * grandeur
+  const top = height - headroom - (height * view) / width
+  const highest = top + view * SCORE_ROW + reach
+  const lowest = level.canvasSize[1] + TOWER.sunk - TOWER.height * grandeur - reach * 0.8
+  const rightmost = highest > lowest ? view - TOWER.width * grandeur - reach : view - reach
+  return { x: Math.max(Math.min((sun.x / width) * view, rightmost), reach), y: Math.max(highest, Math.min(y, lowest)) }
+}
+
 /** How many canvas pixels to use per unit for a view, given how finely everything in it has been drawn. */
 export const sharpness = (width: number, height: number, density: number) =>
   width * height * density ** 2 > MOST_PIXELS ? 1 : density

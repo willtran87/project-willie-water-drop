@@ -258,6 +258,35 @@ export function renderLawn(day: number, seed: number): Raster {
 export const PATH_LINE = 68
 export const GROUND_HEIGHT = 128
 
+/** As much ground as is ever added below the path. */
+export const MEADOW_HEIGHT = 240
+
+/** The grass at the bottom of a tall picture, where a thumb would rest. It lies on the plain colour that the ground ends in, and is larger the nearer it is. */
+export function renderMeadow(day: number, seed: number): Raster {
+  const { verge } = DAY_INKS[day]
+  return paintSprite(LAYER_WIDTH, MEADOW_HEIGHT, p => {
+    const random = createRandom(seed + 37)
+    for (let i = 0; i < 150; i++) {
+      const y = random.between(8, MEADOW_HEIGHT - 8)
+      const size = 1 + y / MEADOW_HEIGHT
+      const x = random.between(10, LAYER_WIDTH - 60)
+      p.paint(line(x, y, x + random.between(8, 22) * size, y - random.between(0.4, 2.4), 1.2 * size, 0.4), [verge[1]], flat(0), { alpha: 0.3 })
+    }
+    for (const y of [20, 50, 88, 134, 190]) {
+      const size = 1 + y / MEADOW_HEIGHT
+      for (let x = random.between(24, 90); x < LAYER_WIDTH - 40; x += random.between(56, 190) * size) {
+        const foot = y + random.between(-9, 9)
+        p.paint(tuft(x, foot, random.between(8, 14) * size), [mix(verge[1], verge[0], 0.25 + random.next() * 0.45)])
+        if (random.next() > 0.24) continue
+        const side = random.next() < 0.5 ? -1 : 1
+        for (let i = 0; i < 3; i++) {
+          p.paint(star(x + side * (20 + i * 7) * size, foot - (i % 2) * 4 * size, 2.5 * size, 5, 0.55, i), [rgb('#fff6e3')], flat(0), { alpha: day === 5 ? 0.25 : 0.6 })
+        }
+      }
+    }
+  }, { wash: 0.8 })
+}
+
 export const FRINGE_HEIGHT = 46
 
 /** What grows nearest to the camera, and goes by fastest. It stays below the path, out of the way of whatever is on it. */

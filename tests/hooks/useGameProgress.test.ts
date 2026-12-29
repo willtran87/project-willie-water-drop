@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
-import { saveLevelAttemptSnapshot, useGameProgress } from '../../src/hooks/useGameProgress'
+import { completeLevel, eraseProgress, keepScore, recordLevelAttempt, useGameProgress } from '../../src/hooks/useGameProgress'
 
 describe('useGameProgress', () => {
   beforeEach(() => {
@@ -67,8 +67,8 @@ describe('useGameProgress', () => {
     expect(result.current.isLevelUnlocked(12)).toBe(false)
   })
 
-  it('saves an incomplete attempt snapshot without a mounted hook', () => {
-    saveLevelAttemptSnapshot(11, 250, 3)
+  it('saves an incomplete attempt without a mounted hook', () => {
+    recordLevelAttempt(11, 250, 3)
     const stored = JSON.parse(localStorage.getItem('willie-water-drop')!)
 
     expect(stored.progress[11]).toMatchObject({
@@ -154,16 +154,57 @@ describe('useGameProgress', () => {
         act(() => {
           result.current.completeLevel(11, 500, true, 5)
           result.current.recordLevelAttempt(12, 120, 2)
-          result.current.addJumps(3)
           result.current.addDeath()
         })
       }).not.toThrow()
-      expect(() => saveLevelAttemptSnapshot(11, 300, 1)).not.toThrow()
+      expect(() => act(() => recordLevelAttempt(11, 300, 1))).not.toThrow()
+      // The rest of the visit goes by it, on every screen
+      const next = renderHook(() => useGameProgress()).result.current
+      expect(next.isLevelUnlocked(12)).toBe(true)
+      expect(next.state.totalJumps).toBe(8)
       expect(result.current.getProgress(11)?.completed).toBe(true)
       expect(result.current.state.totalDeaths).toBe(1)
     } finally {
       getSpy.mockRestore()
       setSpy.mockRestore()
+      act(eraseProgress)
     }
+  })
+
+  it('shares progress between screens, whichever of them saves it', () => {
+    const map = renderHook(() => useGameProgress())
+    act(() => { recordLevelAttempt(11, 60, 2) })
+    expect(map.result.current.getProgress(11)?.bestScore).toBe(60)
+  })
+
+  it('adds to what another tab has saved in the meantime', () => {
+    const { result } = renderHook(() => useGameProgress())
+    act(() => { completeLevel(11, 100, true, 5, '11-1') })
+    // As another tab would
+    const saved = JSON.parse(localStorage.getItem('willie-water-drop')!)
+    saved.progress[12] = { completed: true, bestScore: 200, triviaCorrect: true, attempts: 1 }
+    localStorage.setItem('willie-water-drop', JSON.stringify(saved))
+    act(() => { window.dispatchEvent(new StorageEvent('storage')) })
+    expect(result.current.isLevelUnlocked(13)).toBe(true)
+
+    localStorage.setItem('willie-water-drop', JSON.stringify({ ...saved, totalJumps: 50 }))
+    act(() => { result.current.recordLevelAttempt(13, 40, 3) })
+    expect(result.current.state).toMatchObject({ totalJumps: 53, progress: { 12: { bestScore: 200 }, 13: { bestScore: 40 } } })
+  })
+
+  it('keeps the score of an unfinished run without counting it', () => {
+    const { result } = renderHook(() => useGameProgress())
+    act(() => { keepScore(16, 340) })
+    act(() => { keepScore(16, 120) })
+    expect(result.current.getProgress(16)).toEqual({ completed: false, bestScore: 340, triviaCorrect: false, attempts: 0 })
+  })
+
+  it('remembers which fact came last', () => {
+    act(() => {
+      completeLevel(11, 100, true, 0, '11-1')
+      completeLevel(12, 200, true, 0, '12-1')
+      completeLevel(11, 100, true, 0, '11-2')
+    })
+    expect(renderHook(() => useGameProgress()).result.current.state.facts).toEqual(['11-1', '12-1', '11-2'])
   })
 })

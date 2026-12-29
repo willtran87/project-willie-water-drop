@@ -172,8 +172,8 @@ Each stop introduces new mechanics. Levels 1-5 have score targets (100-500 pts);
 
 | Stop | Name | Mechanic |
 |-----|-------|----------|
-| 1 | Drip Training | Single jump, hydrants + water meters |
-| 2 | Double Splash | Double jump unlocked, 4 trivia choices |
+| 1 | Drip Training | Single jump, hydrants, water meters and tree roots |
+| 2 | Double Splash | Double jump unlocked, trickier questions |
 | 3 | Current Affairs | Double jump, faster start, denser obstacles |
 | 4 | Meter Madness | Paired water meters at coordinated heights |
 | 5 | Jet-Willie | Water jet truck, lane-switching (foreground/background) |
@@ -213,7 +213,7 @@ After the first visit the game opens without a connection. A new version is used
 
 ### Starting Again
 
-Progress is kept in the browser. On a shared computer, **How to play** has an **Erase my progress** link that does so, after asking.
+Progress is kept in the browser, and every open tab shares it. If the browser won't keep anything, such as in some private windows, it lasts until the page is closed. On a shared computer, **How to play** has an **Erase my progress** link that does so, after asking.
 
 ### Jet-Willie Lane Mechanic
 
@@ -225,8 +225,8 @@ The game uses a hybrid React + Phaser architecture:
 
 - **React** handles routing, UI overlays (HUD, game over, trivia), and state persistence
 - **Phaser** handles rendering, physics, input, and gameplay logic
-- **Event bridge** (`gameEventEmitter`) connects the two — React emits `START_LEVEL`, `RESTART`, `PAUSE`, `RESUME`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `SCORE_CHANGED`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
-- **`pendingLevelId`** resolves the race condition between React's useEffect timing and Phaser's scene lifecycle
+- **Event bridge** (`gameEventEmitter`) connects the two — React emits `RESTART`, `PAUSE`, `RESUME`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `GAME_STARTED`, `SCORE_CHANGED`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
+- **`pendingLevelId`** tells each new game which level to start with. Every level gets a game of its own
 
 ### Sound and Music
 
@@ -246,7 +246,7 @@ Levels are laid out in game units: a 1000x340 play area at the first four stops,
 
 The game fills the window on every device. The canvas takes the window's shape and shows more sky and ground around the same play area.
 
-On a phone held upright the full width would make Willie tiny, so the view starts closer. It moves back at checkpoints as the level speeds up, and always leaves at least 0.7 seconds to see something coming until the whole width is in view. `viewWidth` in `src/game/layout.ts` works this out.
+On a phone held upright the full width would make Willie tiny, so the view starts closer. It moves back every 200 points as the level speeds up, and always leaves at least 0.7 seconds to see something coming until the whole width is in view. `viewWidth` in `src/game/layout.ts` works this out.
 
 ## License
 
