@@ -16,6 +16,8 @@ function normalizeNumber(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0
 }
 
+/** What two kinds of hydrant were met as, before each had a place in the cast under its own name. */
+const OLD_HYDRANTS = ['little-hydrant', 'tall-hydrant']
 const isRival = (value: unknown) => typeof value === 'string' && value in RIVALS
 
 function normalizeState(value: unknown): GameState {
@@ -44,8 +46,10 @@ function normalizeState(value: unknown): GameState {
   const cleared = Object.keys(progress).filter(id => progress[Number(id)].triviaCorrect).flatMap(id => getQuestions(Number(id))[0]?.id ?? [])
   const ducks = Array.isArray(raw.ducks) ? raw.ducks.filter(id => HAS_DUCK.has(id)) : []
   const met = Array.isArray(raw.met) ? raw.met.filter(id => CAST.some(member => member.id === id)) : []
-  const bumps = Object.entries(raw.bumps ?? {}).filter(([kind]) => isRival(kind))
-    .map(([kind, tally]) => [kind, { theirs: normalizeNumber(tally?.theirs), willies: normalizeNumber(tally?.willies) }])
+  const hasCounted = Array.isArray(raw.met) && !raw.met.some(id => OLD_HYDRANTS.includes(id))
+  const bumps: GameState['bumps'] = Object.fromEntries(Object.entries(raw.bumps ?? {}).filter(([kind]) => isRival(kind))
+    .map(([kind, tally]) => [kind, { theirs: normalizeNumber(tally?.theirs), willies: normalizeNumber(tally?.willies) }]))
+  const taps = normalizeNumber(raw.taps)
   const saved = Array.isArray(raw.facts) ? raw.facts.filter(id => typeof id === 'string') : []
 
   return {
@@ -55,10 +59,9 @@ function normalizeState(value: unknown): GameState {
     // The latest one goes last
     facts: [...new Set([...saved, ...cleared])],
     ducks: [...new Set(ducks)],
-    // Nobody used to keep count of them
-    met: [...new Set([...met, ...metSoFar(progress, ducks)])],
-    bumps: Object.fromEntries(bumps),
-    taps: normalizeNumber(raw.taps),
+    met: [...new Set([...met, ...metSoFar({ progress, ducks, bumps, taps }, hasCounted)])],
+    bumps,
+    taps,
   }
 }
 

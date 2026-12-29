@@ -2,6 +2,7 @@ import { DAY_INKS } from '../art/palette'
 import { PLACES } from '../art/places'
 import { WEATHER } from '../art/weather'
 import type { GameState, LevelConfig } from '../types'
+import { RIVALS } from './hydrants'
 import { getLevelById, isCleared } from './levels'
 
 /** What a character's picture is taken against. */
@@ -28,18 +29,29 @@ export interface CastMember {
 
 // Everybody with a face, roughly in the order that players meet them. Somebody new needs a place in this list. Unless they
 // stand in the way or drive along the road, lookAround() in PlayScene.ts has to know about them too. The facts were checked
-// in December 2026, and have their source above them. Leave the ids alone: players' progress refers to them.
+// in December 2026, and have their source above them. Leave the ids alone: players' progress refers to them. Whatever Willie
+// runs into goes by the name that the card after a bump gives it.
 export const CAST: readonly CastMember[] = [
   // https://www.usgs.gov/water-science-school/science/are-raindrops-shaped-teardrops
   { id: 'willie', name: 'Willie', sprites: ['willie'], picture: { sprite: 'willie-idle', scale: 1.25, backdrop: 'path' }, fact: 'Real raindrops never look like him. Small ones are round, and larger ones flatten out like a hamburger bun.' },
   // https://webarchive.library.unt.edu/eot2008/20090305023122/http:/www.nesc.wvu.edu/ndwc/pdf/OT/TB/OT_HowTo_f02.pdf
-  { id: 'little-hydrant', name: 'Little hydrant', sprites: ['obsticle-1', 'obsticle-2', 'obsticle-3', 'obsticle-6'], picture: { sprite: 'obsticle-1', scale: 1.35, backdrop: 'path' }, fact: 'Where winters are cold, a hydrant is empty until it is opened. Its valve is deep underground, where water does not freeze.' },
+  { id: 'dot', name: RIVALS['obsticle-1'].name, sprites: ['obsticle-1'], picture: { sprite: 'obsticle-1', scale: 1.35, backdrop: 'path' }, fact: 'Where winters are cold, a hydrant is empty until it is opened. Its valve is deep underground, where water does not freeze.' },
+  // https://firemuseumcanada.com/fire-hydrants/
+  { id: 'pip-and-squeak', name: RIVALS['obsticle-2'].name, sprites: ['obsticle-2'], picture: { sprite: 'obsticle-2', scale: 1.35, backdrop: 'path' }, fact: 'Water mains used to be wooden. Firefighters bored a hole in one to get water, then closed it with a fire plug.' },
+  // https://www.minneapolismn.gov/government/departments/public-works/water-treatment-distribution/maintenance/hydrant-flushing
+  { id: 'little-squirts', name: RIVALS['obsticle-3'].name, sprites: ['obsticle-3'], picture: { sprite: 'obsticle-3', scale: 1.35, backdrop: 'path' }, fact: 'City crews open hydrants now and then to keep the water in the pipes good, and to check that the hydrants work.' },
   // https://www.nyc.gov/site/dep/news/19-059/city-h-e-a-t-campaign-warns-dangers-illegally-opening-fire-hydrants
-  { id: 'tall-hydrant', name: 'Tall hydrant', sprites: ['obsticle-4', 'obsticle-5', 'obsticle-6'], picture: { sprite: 'obsticle-4', scale: 1.22, backdrop: 'path' }, fact: 'A hydrant left wide open can pour out more than 1,000 gallons of water a minute.' },
+  { id: 'gus', name: RIVALS['obsticle-4'].name, sprites: ['obsticle-4'], picture: { sprite: 'obsticle-4', scale: 1.22, backdrop: 'path' }, fact: 'A hydrant left wide open can pour out more than 1,000 gallons of water a minute.' },
+  // https://www.calgary.ca/water/customer-service/unidirectional-flushing.html
+  { id: 'gush-brothers', name: RIVALS['obsticle-5'].name, sprites: ['obsticle-5'], picture: { sprite: 'obsticle-5', scale: 1.22, backdrop: 'path' }, fact: "A city's hydrants usually give drinking water. It comes from the same pipes as the water in people's homes." },
+  // https://www.mtas.tennessee.edu/reference/marking-all-fire-hydrants
+  { id: 'spout-quartet', name: RIVALS['obsticle-6'].name, sprites: ['obsticle-6'], picture: { sprite: 'obsticle-6', scale: 1, backdrop: 'path' }, fact: 'In many places, the color of its top shows how much water a hydrant gives: blue the most, then green, orange and red.' },
   // https://www.epa.gov/watersense/fix-leak-week
-  { id: 'water-meter', name: 'Water meter', sprites: ['water-meter'], picture: { sprite: 'water-meter', scale: 1.6, backdrop: 'sky' }, fact: 'An average home loses more than 9,300 gallons of water a year to leaks, and the meter counts every one.' },
+  { id: 'water-meter', name: RIVALS['water-meter'].name, sprites: ['water-meter'], picture: { sprite: 'water-meter', scale: 1.6, backdrop: 'sky' }, fact: 'An average home loses more than 9,300 gallons of water a year to leaks, and the meter counts every one.' },
   // https://www.bloomingtonmn.gov/sites/default/files/media/uar2017.pdf
-  { id: 'tree-roots', name: 'Tree roots', sprites: ['root-ball'], picture: { sprite: 'root-ball', scale: 1.4, backdrop: 'path' }, fact: 'Roots grow into old sewer pipes through the joints and block them. Bloomington has a truck that cuts them out.' },
+  { id: 'tree-roots', name: RIVALS['root-ball'].name, sprites: ['root-ball'], picture: { sprite: 'root-ball', scale: 1.4, backdrop: 'path' }, fact: 'Roots grow into old sewer pipes through the joints and block them. Bloomington has a truck that cuts them out.' },
+  // https://www.epa.gov/watersense/fix-leak-week
+  { id: 'leaky-tap', name: 'Leaky tap', sprites: ['leaky-tap', 'leaky-tap-shut'], picture: { sprite: 'leaky-tap', scale: 1.4, backdrop: 'path', frame: 5 }, fact: 'Leaks in homes across the United States waste nearly 1 trillion gallons of water a year.' },
   // https://www.usgs.gov/water-science-school/science/evaporation-and-water-cycle
   { id: 'sun', name: 'The sun', sprites: ['sun'], picture: { sprite: 'sun-face-1', scale: 1.25, backdrop: 'sky' }, fact: 'The sun turns water into vapor. Nearly 90% of the moisture in the air comes from oceans, seas, lakes and rivers.' },
   // https://www.usgs.gov/water-science-school/science/how-much-does-a-cloud-weigh
@@ -90,13 +102,13 @@ export function regularsOf({ day, weather, playerType, state }: LevelConfig): st
   ]
 }
 
-/** Who the player must have met by now, going by the levels they have played. */
-export function metSoFar(progress: GameState['progress'], ducks: readonly number[]): string[] {
+/** Everybody the player has met according to the rest of what is saved. `hasCounted` says whether it was noted down whenever they saw something in the way. */
+export function metSoFar({ progress, ducks, bumps, taps }: Pick<GameState, 'progress' | 'ducks' | 'bumps' | 'taps'>, hasCounted: boolean): string[] {
   const seen = Object.entries(progress).flatMap(([id, played]) => {
     const level = getLevelById(Number(id))
     if (!level) return []
-    // Nobody gets to the end of a level without having seen what is in the way
-    return [...regularsOf(level), ...isCleared(played) ? level.obstacleTypes : []]
+    // Whoever has cleared a level has most likely seen everything in the way. That is only a guess.
+    return [...regularsOf(level), ...!hasCounted && isCleared(played) ? level.obstacleTypes : []]
   })
-  return idsOf([...seen, ...ducks.length > 0 ? ['rubber-duck'] : []])
+  return idsOf([...seen, ...Object.keys(bumps), ...ducks.length > 0 ? ['rubber-duck'] : [], ...taps > 0 ? ['leaky-tap'] : []])
 }
