@@ -14,20 +14,22 @@ const phrase = (instrument: InstrumentName, level: number, notes: [after: number
     }
   }
 
-const milestone = phrase('vibraphone', 0.2, [[0, 12], [0.09, 19]])
-const checkpoint = phrase('vibraphone', 0.22, [[0, 12], [0.09, 19], [0.18, 24]])
-const goal = phrase('vibraphone', 0.22, [[0, 7], [0.08, 12], [0.16, 16], [0.24, 19], [0.36, 24]])
-const question = phrase('kalimba', 0.24, [[0, 7], [0.16, 12], [0.32, 14]])
+// The band plays these as well
+const milestone = phrase('marimba', 0.22, [[0, 12], [0.09, 19]])
+const checkpoint = phrase('trumpet', 0.2, [[0, 7, 0.07], [0.1, 12, 0.07], [0.2, 16, 0.26]])
+const goal = phrase('trumpet', 0.2, [[0, 7, 0.06], [0.09, 12, 0.06], [0.18, 16, 0.06], [0.27, 19, 0.12], [0.43, 24, 0.4]])
+const question = phrase('marimba', 0.24, [[0, 7], [0.16, 12], [0.32, 14]])
 const right = phrase('marimba', 0.25, [[0, 12], [0.09, 16], [0.18, 19], [0.27, 24], [0.27, 16]])
-const wrong = phrase('marimba', 0.23, [[0, 3], [0.22, 0], [0.22, -5]])
-const oops = phrase('marimba', 0.26, [[0.5, 7], [0.66, 5], [0.82, 3], [1.04, 0], [1.04, -12]])
-const fanfare = phrase('brass', 0.13, [
+const wrong = phrase('trombone', 0.24, [[0, 3, 0.16], [0.24, -1, 0.34]])
+// Wah, wah, wah, waaah
+const oops = phrase('trombone', 0.24, [[0.5, -5, 0.17], [0.76, -6, 0.17], [1.02, -7, 0.17], [1.28, -8, 0.75]])
+const fanfare = phrase('trumpet', 0.17, [
   [0, 7, 0.09], [0.14, 7, 0.09], [0.28, 7, 0.09],
   [0.42, 12, 0.3], [0.42, 7, 0.3], [0.42, 4, 0.3],
   [0.78, 14, 0.12], [0.78, 7, 0.12],
   [0.96, 16, 0.8], [0.96, 12, 0.8], [0.96, 7, 0.8],
 ])
-const sparkle = phrase('vibraphone', 0.12, [[0.96, 24], [1.05, 28], [1.14, 31], [1.23, 36]])
+const sparkle = phrase('marimba', 0.12, [[0.96, 24], [1.05, 28], [1.14, 31], [1.23, 36]])
 
 const EFFECTS = {
   jump(out, at) {

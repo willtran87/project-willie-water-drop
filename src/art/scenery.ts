@@ -1,8 +1,9 @@
-import { circle, clamp, custom, drop, ellipse, intersect, length, line, polygon, polyline, rect, union, type Point, type Shape } from './shapes'
+import { circle, clamp, custom, drop, ellipse, intersect, length, line, polygon, polyline, rect, subtract, union, type Point, type Shape } from './shapes'
 import { ball, cylinder, flat, mix, paintSprite, ramp, rgb, vertical, type Painter, type Ramp, type Raster, type RGB } from './raster'
 import { createRandom, noise } from './noise'
 import { DAY_INKS } from './palette'
 import type { TreeKind } from './places'
+import { place } from './toon'
 import { WATER } from './willie'
 
 const WHITE = ramp('#ffffff')
@@ -129,6 +130,19 @@ export function renderTree(kind: TreeKind, day: number, seed: number): Raster {
   }, { wash: 1 })
 }
 
+/** A cloud with its cheeks full of wind, or asleep on its feet. */
+function cloudFace(p: Painter, x: number, y: number, color: RGB, isPuffing: boolean) {
+  const pen = [color]
+  for (const side of [-1, 1]) {
+    p.paint(place(curl(0, 0, 3.6, 0.85), x + side * 8, y - 2, Math.PI), pen)
+    p.paint(ellipse(x + side * 14, y + 3, 4.2, 2.7), [rgb('#ee7258')], flat(0), { alpha: 0.34 })
+  }
+  if (isPuffing) {
+    p.paint(subtract(ellipse(x, y + 5, 2.6, 2.9), ellipse(x, y + 5, 1.2, 1.5)), pen)
+    for (const [dx, dy, long] of [[-9, 6.5, 8], [-7, 9.4, 5]]) p.paint(rect(x + dx - long, y + dy, x + dx, y + dy + 0.9, 0.45), pen, flat(0), { alpha: 0.6 })
+  } else p.paint(place(curl(0, 0, 4.4, 0.9), x, y + 2, Math.PI), pen)
+}
+
 /** Billowing clouds with curls in them, sitting on a flat base. */
 export function renderCloud(variant: number, day: number): Raster {
   const { cloud, sky } = DAY_INKS[day]
@@ -152,6 +166,8 @@ export function renderCloud(variant: number, day: number): Raster {
       // Two arcs, one inside the other, make a swirl
       p.paint(union(curl(x, y, r * 0.58, 1), curl(x + r * 0.2, y + r * 0.06, r * 0.3, 0.8)), [line.color], flat(0), { alpha: 0.7, clip: shape })
     }
+    // The smallest has no room for a face
+    if (variant < 2) cloudFace(p, variant ? 82 : 74, 37, mix(line.color, pencil(cloud[0]), 0.6), variant === 0)
   }, { wash: 0.45 })
 }
 

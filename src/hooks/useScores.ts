@@ -10,6 +10,8 @@ interface ScoreState {
   startedFrom: number
   isRunning: boolean
   isDead: boolean
+  /** The obstacle that ended the run. */
+  hitBy?: string
   objectiveReached: boolean
 }
 
@@ -48,13 +50,14 @@ export function useScores() {
       })
     }
 
-    const onPlayerDied = (data: { score: number; jumps: number }) => {
+    const onPlayerDied = (data: { score: number; jumps: number; hitBy?: string }) => {
       setState(prev => ({
         ...prev,
         score: data.score,
         jumps: data.jumps,
         isRunning: false,
         isDead: true,
+        hitBy: data.hitBy,
       }))
     }
 

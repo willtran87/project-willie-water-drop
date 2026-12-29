@@ -1,7 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { DAY_INKS } from '../../art/palette'
+import { LAUGHING } from '../../art/obstacles'
 import { PLACES } from '../../art/places'
 import { daySprite, isDaySprite, SPRITES } from '../../art/sprites'
+import { orderSpriteImage } from '../../art/studio'
+import { TOWER_FACE_AT } from '../../art/sun'
 import { WEATHER } from '../../art/weather'
 import { WILLIE_BODY } from '../../art/willie'
 import type { RGB } from '../../art/raster'
@@ -23,13 +26,33 @@ const SPEED = 300
 // Layers repeat after this many units
 const TILE = 1024
 
-const SceneContext = createContext({ day: 1, density: SHARP, waiting: new Set<object>() })
+export const SceneContext = createContext({ day: 1, density: SHARP, waiting: new Set<object>() })
+
+/** What a sprite is called in the colours of a day, if it has them. */
+const onDay = (name: string, day: number) => isDaySprite(daySprite(name, day)) ? daySprite(name, day) : name
+
+/** Everything that the parts of a scene share, and whether all of them have been drawn. */
+export function useNewScene(day: number, density = SHARP) {
+  const waiting = useRef(new Set<object>()).current
+  const [isDrawn, setDrawn] = useState(false)
+  const context = useMemo(() => ({ day, density, waiting }), [day, density, waiting])
+
+  // Sprites are drawn one at a time, so look again whenever the page has had a chance to catch up
+  useEffect(() => {
+    if (isDrawn) return
+    const check = () => { if (waiting.size === 0) setDrawn(true) }
+    const timer = setInterval(check, 50)
+    check()
+    return () => clearInterval(timer)
+  }, [isDrawn, waiting])
+  return { context, isDrawn }
+}
 
 /** Fetches a sprite for a scene, and holds the scene back until it has been drawn. */
-function useSceneImage(name: string, whole = false) {
-  const { day, density, waiting } = useContext(SceneContext)
-  const colored = daySprite(name, day)
-  const image = useSpriteImage(isDaySprite(colored) ? colored : name, density, whole)
+export function useSceneImage(name: string, whole = false, sharpness?: number) {
+  const { day, density: usual, waiting } = useContext(SceneContext)
+  const density = sharpness ?? usual
+  const image = useSpriteImage(onDay(name, day), density, whole)
   const isReady = Boolean(image)
   useEffect(() => {
     if (isReady) return
@@ -38,6 +61,19 @@ function useSceneImage(name: string, whole = false) {
     return () => { waiting.delete(ticket) }
   }, [isReady, waiting])
   return image
+}
+
+/**
+ * Has characters drawn before they are needed, once there is nothing more pressing to draw. Browsers only turn drawings
+ * into images when they have a moment to spare, which can take seconds in the middle of a level.
+ */
+export function useCastAhead(names: readonly string[], isTime: boolean) {
+  const cast = names.join()
+  useEffect(() => {
+    if (!isTime) return
+    const orders = cast.split(',').map(name => orderSpriteImage(name, SHARP, true, false))
+    return () => orders.forEach(({ cancel }) => cancel())
+  }, [cast, isTime])
 }
 
 /** How something goes by in a moving scene: `span` units, then over again. The motion itself is in the CSS. */
@@ -79,8 +115,9 @@ interface CharacterProps {
 
 /** A sprite with all its frames, untrimmed so that one pose can replace another. It plays inside `.running`. */
 export function Character({ name, scale = 1, className = '' }: CharacterProps) {
+  const { day } = useContext(SceneContext)
   const image = useSceneImage(name, true)
-  const { frames, fps = 1 } = SPRITES[name]
+  const { frames, fps = 1 } = SPRITES[onDay(name, day)]
   if (!image) return null
   return (
     <div
@@ -105,13 +142,17 @@ interface PropProps {
   className?: string
 }
 
+// Everything along the road bobs to the music
+const DANCERS = /^(tree-|obsticle-|bench|signpost|water-fountain|hydrant)/
+
 /** Something standing in a scene. Day-coloured sprites pick up the scene's own day, and Willie never keeps still. */
 export function Prop({ name, left, right, above = 0, scale = 1, shadow = false, className = '' }: PropProps) {
   const isWillie = name.startsWith('willie')
-  const image = useSceneImage(name, isWillie)
+  const isLaughing = name in LAUGHING
+  const image = useSceneImage(name, isWillie || isLaughing)
   if (!image) return null
   // His place is where his body is, so that waving an arm doesn't move him
-  const width = (isWillie ? WILLIE_BODY.right - WILLIE_BODY.left : image.width) * scale
+  const width = (isWillie ? WILLIE_BODY.right - WILLIE_BODY.left : isLaughing ? image.width / SPRITES[name].frames : image.width) * scale
   const place: CSSProperties = { left, right, width: units(width) }
   return (
     <>
@@ -131,11 +172,20 @@ export function Prop({ name, left, right, above = 0, scale = 1, shadow = false, 
         <div className={`running absolute ${className}`} style={{ ...place, bottom: units(FOREGROUND + above - WILLIE_BODY.below * scale) }}>
           <div className="w-max" style={{ marginLeft: units(-WILLIE_BODY.left * scale) }}><Character name={name} scale={scale} /></div>
         </div>
+      ) : isLaughing ? (
+        <div className={`running absolute ${className}`} style={{ ...place, bottom: units(FOREGROUND + above) }}><Character name={name} scale={scale} /></div>
+      ) : name in TOWER_FACE_AT ? (
+        <div className={`dances-slowly absolute ${className}`} style={{ ...place, bottom: units(FOREGROUND + above) }}>
+          <img src={image.url} alt="" className="block w-full max-w-none" />
+          <div className="running absolute left-1/2 -translate-x-1/2 translate-y-1/2" style={{ bottom: units((400 - TOWER_FACE_AT[name]) * scale) }}>
+            <Character name="tower-face" scale={scale} />
+          </div>
+        </div>
       ) : (
         <img
           src={image.url}
           alt=""
-          className={`absolute max-w-none ${className}`}
+          className={`absolute max-w-none ${name.startsWith('tree-') ? 'sways' : DANCERS.test(name) ? 'dances' : ''} ${className}`}
           style={{ ...place, bottom: units(FOREGROUND + above) }}
         />
       )}
@@ -143,18 +193,16 @@ export function Prop({ name, left, right, above = 0, scale = 1, shadow = false, 
   )
 }
 
+/** How far up the sun is. A screen with something in the way can lower it. */
+const sunHeight = (day: number) => `calc(var(--u) * (${400 - DAY_INKS[day].sun.y} - var(--sun-drop, 0)))`
+
 /** The sun, or the moon on Day 5, with its face. */
-function Sun({ left, light }: { left: string; light: number }) {
+function Sun({ left, light, isCheering }: { left: string; light: number; isCheering: boolean }) {
   const { day } = useContext(SceneContext)
-  const image = useSceneImage('sun')
-  if (!image) return null
   return (
-    <img
-      src={image.url}
-      alt=""
-      className="fades absolute max-w-none -translate-x-1/2 translate-y-1/2"
-      style={{ opacity: light, left, bottom: units(400 - DAY_INKS[day].sun.y), width: units(image.width) }}
-    />
+    <div className="fades running absolute -translate-x-1/2 translate-y-1/2" style={{ opacity: Math.min(1, light * 2.5), left, bottom: sunHeight(day) }}>
+      <Character name={isCheering ? 'sun-cheering' : 'sun-face'} />
+    </div>
   )
 }
 
@@ -176,7 +224,7 @@ function Sky({ day, sunLeft, sunlight }: { day: number; sunLeft: string; sunligh
         style={{
           opacity: sunlight,
           left: sunLeft,
-          bottom: units(400 - sun.y),
+          bottom: sunHeight(day),
           width: units(sun.r * 12),
           background: `radial-gradient(closest-side, ${css(sun.color, 0.42)} 17%, ${css(sun.color, 0.12)} 50%, transparent)`,
         }}
@@ -224,13 +272,13 @@ function Puddles({ shown, moving }: { shown: boolean; moving: boolean }) {
   )
 }
 
-function Rain() {
+export function Rain() {
   const image = useSceneImage('rain')
   return image && <div className="rain" style={{ backgroundImage: `url(${image.url})` }} />
 }
 
 /** The colour of the light, laid over the whole landscape as the game does to each part of it. */
-function Light({ weather }: { weather: Weather }) {
+export function Light({ weather }: { weather: Weather }) {
   const { sky: [top, horizon], land } = WEATHER[weather]
   return <div className="light" style={{ '--top': hex(top), '--horizon': hex(horizon), '--land': hex(land) } as CSSProperties} />
 }
@@ -248,6 +296,8 @@ interface SceneProps {
   landmark?: string
   /** Whether the landscape goes by, as it does in the game. */
   moving?: boolean
+  /** Whether there is something for the sun to cheer about. */
+  cheering?: boolean
   /** Stands behind the edge of town, like the water towers. */
   distant?: ReactNode
   /** Stands on the lawn. */
@@ -257,20 +307,8 @@ interface SceneProps {
 }
 
 /** A view of Bloomington on one of the game's five days. Decorative, so hidden from screen readers. */
-export function Scene({ day, weather = 'clear', sunLeft = '24%', density = SHARP, className = '', clouds = false, landmark, moving = false, distant, lawn, children }: SceneProps) {
-  const waiting = useRef(new Set<object>()).current
-  const [isDrawn, setDrawn] = useState(false)
-  const context = useMemo(() => ({ day, density, waiting }), [day, density, waiting])
-
-  // Sprites are drawn one at a time, so look again whenever the page has had a chance to catch up
-  useEffect(() => {
-    if (isDrawn) return
-    const check = () => { if (waiting.size === 0) setDrawn(true) }
-    const timer = setInterval(check, 50)
-    check()
-    return () => clearInterval(timer)
-  }, [isDrawn, waiting])
-
+export function Scene({ day, weather = 'clear', sunLeft = '24%', density = SHARP, className = '', clouds = false, landmark, moving = false, cheering = false, distant, lawn, children }: SceneProps) {
+  const { context, isDrawn } = useNewScene(day, density)
   const { river, distantLandmark } = PLACES[day]
   const { sun, overcast, wet } = WEATHER[weather]
   // A moving scene keeps the same weather, so it only needs what it starts with
@@ -283,8 +321,9 @@ export function Scene({ day, weather = 'clear', sunLeft = '24%', density = SHARP
       <div aria-hidden="true" className={`absolute inset-0 isolate overflow-hidden ${className}`}>
         <Sky day={day} sunLeft={sunLeft} sunlight={sun} />
         <div className={layer}>
-          <Sun left={sunLeft} light={sun} />
+          <Sun left={sunLeft} light={sun} isCheering={cheering} />
           {clouds && <Clouds kind="fair" moving={moving} />}
+          {clouds && moving && day < 5 && weather !== 'rain' && <div className="bird running"><Character name="bird" /></div>}
           {mayHave(overcast) && <Clouds kind="overcast" shown={overcast} moving={moving} />}
           <Layer name="hills" bottom={FOREGROUND + LANDSCAPE.hills} pace={0.01} />
           {distant}
@@ -302,6 +341,7 @@ export function Scene({ day, weather = 'clear', sunLeft = '24%', density = SHARP
         {/* Whatever stands on the path keeps its own colours, as it does in the game */}
         <div className={layer}>
           {children}
+          {moving && <Layer name="fringe" bottom={0} pace={1.7} />}
           {weather === 'rain' && <Rain />}
         </div>
       </div>

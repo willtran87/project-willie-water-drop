@@ -1,6 +1,6 @@
 import { circle, clamp, custom, drop, ellipse, grow, intersect, length, polygon, polyline, rect, subtract, type Point, type Shape } from './shapes'
 import { flat, paintSprite, ramp, rounded, type Painter, type Raster, type Shade } from './raster'
-import { BOOT_HEIGHT, glove, gritted, hose, INK, inked, openMouth, pieEye, place, star, stroke, turned, wellie, type Grip, type Pin } from './toon'
+import { BOOT_HEIGHT, BOOT_SHAFT, glove, gritted, hose, INK, inked, limb, openMouth, pieEye, place, star, stroke, turned, wellie, type Grip, type Pin } from './toon'
 
 // Where the path is in his own coordinates
 const GROUND = 91
@@ -37,7 +37,7 @@ const R = 21.5
 /** From his middle to his tip. */
 const TIP = 41
 // Limbs keep their length, so they bend when their ends come together
-const LEG = 25
+const LEG = 26
 
 /** Where a boot is: its distance from his middle, its height above the path, and how far its toe points down. */
 interface Foot { x: number; h: number; turn: number }
@@ -78,8 +78,8 @@ const foot = (x: number, h = 0, turn = 0): Foot => ({ x, h, turn })
 const hand = (x: number, y: number, turn: number, grip: Grip, elbowX: number, elbowY: number): Hand => ({ x, y, turn, grip, elbowX, elbowY })
 
 const STANDING: Drawing = {
-  x: CX, y: 46, stretch: 1, lean: 1.5, tilt: 0,
-  near: foot(-9), far: foot(7),
+  x: CX, y: 43, stretch: 1, lean: 1.5, tilt: 0,
+  near: foot(-11), far: foot(9),
   nearHand: hand(-25, 13, 2.7, 'open', -5, 3), farHand: hand(25, 12, 0.35, 'open', 5, 4),
   eyes: 'pie', lookX: 1.4, lookY: 0.4, lid: 0, pop: 1, mouth: 'grin', open: 4.5, blown: 0, hasBand: true,
 }
@@ -103,8 +103,8 @@ function running(phase: number): Drawing {
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
     const lift = Math.max(0, -sin)
     return foot(
-      16 * cos - 1,
-      13 * lift + Math.max(0, -weight) * 2.5,
+      17 * cos - 1 - 6 * lift * (0.5 - cos / 2),
+      8 * lift + Math.max(0, -weight) * 2,
       0.5 * Math.max(0, -cos) ** 3 + 0.95 * lift * (0.5 - cos / 2) - 0.45 * Math.max(0, cos) ** 3,
     )
   }
@@ -114,7 +114,7 @@ function running(phase: number): Drawing {
   const [back, front] = [(1 - swing) / 2, (1 + swing) / 2]
   return {
     ...STANDING,
-    x: CX + 1, y: 45.5 + 2.8 * weight, stretch: 1 - 0.075 * weight, tilt: 0.14, lean: -7 + 3.5 * Math.sin(2 * phase - 1.4),
+    x: CX + 1, y: 42.5 + 2.8 * weight, stretch: 1 - 0.075 * weight, tilt: 0.14, lean: -7 + 3.5 * Math.sin(2 * phase - 1.4),
     near: stride(phase), far: stride(phase + Math.PI),
     nearHand: hand(-27 + 38 * back, 18.5 - low(back), 2.5 - 2.7 * back, 'fist', -6, 7),
     farHand: hand(6 + 24 * front, 14 - pump(front), 1.4 - 2 * front, 'fist', 2, 8),
@@ -123,26 +123,26 @@ function running(phase: number): Drawing {
 }
 
 const LAUNCH: Drawing = {
-  ...STANDING, y: 45, stretch: 1.2, tilt: 0.14, lean: -5,
-  near: foot(-15, 1, 1.05), far: foot(-3, 5, 0.9),
+  ...STANDING, y: 42.5, stretch: 1.18, tilt: 0.14, lean: -5,
+  near: foot(-18, 0, 0.95), far: foot(-5, 2, 0.8),
   nearHand: hand(-25, 13, 2.2, 'fist', -6, -2), farHand: hand(22, -24, -1.25, 'fist', 7, 5),
   lookX: 1.5, lookY: -3, open: 6.5, blown: 11,
 }
 const FLOATING: Drawing = {
-  ...STANDING, y: 47, stretch: 0.93, lean: -1,
-  near: foot(-13, 9, 0.75), far: foot(13, 13, -0.35),
+  ...STANDING, y: 43, stretch: 0.95, lean: -1,
+  near: foot(-20, 3, 0.75), far: foot(18, 7, -0.4),
   nearHand: hand(-27, -7, -2.75, 'open', -3, 7), farHand: hand(28, -9, -0.45, 'open', 3, 7),
   lookX: 1.4, lookY: -0.5, open: 6, blown: 1,
 }
 const FALLING: Drawing = {
-  ...STANDING, y: 44, stretch: 1.14, tilt: -0.04, lean: 4,
-  near: foot(-9, 1, 0.45), far: foot(8, 5, 0.3),
+  ...STANDING, y: 41.5, stretch: 1.14, tilt: -0.04, lean: 4,
+  near: foot(-12, 0, 0.4), far: foot(10, 3, 0.2),
   nearHand: hand(-23, -21, -2.1, 'open', -7, 5), farHand: hand(25, -23, -1.05, 'open', 7, 5),
   lookX: 1.3, lookY: 3, pop: 1.1, mouth: 'oh', open: 4, blown: -15,
 }
 const SQUASHED: Drawing = {
-  ...STANDING, y: 55, stretch: 0.68, lean: -3,
-  near: foot(-17, 0, -0.1), far: foot(15, 0, -0.1),
+  ...STANDING, y: 53, stretch: 0.7, lean: -3,
+  near: foot(-20, 0, -0.1), far: foot(17, 0, -0.1),
   nearHand: hand(-31, -6, -2.7, 'open', -2, 8), farHand: hand(33, -8, -0.4, 'open', 2, 8),
   lookX: 1.6, lookY: 0.5, lid: 0.35, mouth: 'gritted', open: 3, blown: -7,
 }
@@ -158,7 +158,7 @@ function dizzy(phase: number): Drawing {
   const [cos, sin] = [Math.cos(phase), Math.sin(phase)]
   return {
     ...STANDING,
-    x: CX - 1 + 3 * cos, y: 47.5 + sin, stretch: 0.95 + 0.03 * sin, tilt: -0.08 + 0.13 * cos, lean: 7 * Math.sin(phase - 0.9),
+    x: CX - 1 + 3 * cos, y: 44.5 + sin, stretch: 0.95 + 0.03 * sin, tilt: -0.08 + 0.13 * cos, lean: 7 * Math.sin(phase - 0.9),
     near: foot(-12, 0, 0), far: foot(9, Math.max(0, 3 * sin), -0.25 * Math.max(0, sin)),
     nearHand: hand(-24 + 2 * sin, 15, 2.05 + 0.2 * cos, 'open', -5, 0), farHand: hand(24 + 2 * sin, 16, 1.05 + 0.2 * cos, 'open', 5, 0),
     eyes: 'crossed', mouth: 'wobbly', open: phase, blown: 6,
@@ -171,8 +171,8 @@ const drawings: Record<Pose, (phase: number) => Drawing> = {
     const [bounce, sway] = [Math.cos(2 * phase), Math.sin(phase)]
     return {
       ...STANDING,
-      x: CX + 1.6 * sway, y: 46 + 2.2 * bounce, stretch: 1 - 0.06 * bounce, tilt: 0.06 * sway, lean: 1 + 4 * Math.sin(phase - 1),
-      far: foot(8, 0, -0.42 * Math.max(0, -bounce)),
+      x: CX + 1.6 * sway, y: 43 + 2.2 * bounce, stretch: 1 - 0.06 * bounce, tilt: 0.06 * sway, lean: 1 + 4 * Math.sin(phase - 1),
+      far: foot(10, 0, -0.42 * Math.max(0, -bounce)),
       nearHand: hand(-25 + sway, 12 - 2.5 * Math.cos(2 * phase - 0.8), 2.75 + 0.2 * bounce, 'open', -6, 3),
       farHand: hand(25 + sway, 11 - 2.5 * Math.cos(2 * phase - 0.8), 0.4 - 0.2 * bounce, 'open', 6, 3),
       lid: phase > 4.6 && phase < 5.4 ? (phase < 5 ? 1 : 0.5) : 0,
@@ -210,7 +210,7 @@ const drawings: Record<Pose, (phase: number) => Drawing> = {
     const [left, right] = [(1 + side) / 2, (1 - side) / 2]
     return {
       ...STANDING,
-      x: CX - 3.5 * side, y: 46.5 + 2.4 * bounce, stretch: 0.99 - 0.07 * bounce, tilt: 0.1 * side, lean: 5 * Math.sin(phase - 2.4),
+      x: CX - 3.5 * side, y: 43.5 + 2.4 * bounce, stretch: 0.99 - 0.07 * bounce, tilt: 0.1 * side, lean: 5 * Math.sin(phase - 2.4),
       near: foot(-10, 4 * right * Math.max(0, -bounce), 0.4 * right * Math.max(0, -bounce)),
       far: foot(10, 4 * left * Math.max(0, -bounce), -0.5 * left * Math.max(0, -bounce)),
       nearHand: tween(hand(-22, 15, 2.6, 'point', -8, 0), hand(-23, -23, -1.95, 'point', -8, 4), left),
@@ -222,7 +222,7 @@ const drawings: Record<Pose, (phase: number) => Drawing> = {
     const [nod, wag] = [Math.cos(phase), Math.sin(2 * phase)]
     return {
       ...STANDING,
-      y: 46.3 + 0.9 * nod, stretch: 1 - 0.025 * nod, tilt: 0.05 * Math.sin(phase), lean: 1.5 + 2.5 * Math.sin(phase - 1),
+      y: 43.3 + 0.9 * nod, stretch: 1 - 0.025 * nod, tilt: 0.05 * Math.sin(phase), lean: 1.5 + 2.5 * Math.sin(phase - 1),
       nearHand: hand(-18, 15, 0.5, 'fist', -13, -3), farHand: hand(26 + 1.2 * wag, -5, -1.4 + 0.26 * wag, 'point', 6, 9),
       eyes: 'glasses', lookX: 1, lookY: 0, lid: phase > 4.5 && phase < 5 ? 1 : 0, open: 3 + 2.4 * Math.abs(Math.sin(1.5 * phase + 0.6)), hasBand: false,
     }
@@ -231,7 +231,7 @@ const drawings: Record<Pose, (phase: number) => Drawing> = {
     const heave = Math.sin(phase)
     return {
       ...STANDING,
-      y: 50 + 0.9 * heave, stretch: 0.88 + 0.03 * heave, tilt: -0.05, lean: -4 + 2 * Math.sin(phase - 1),
+      y: 47 + 0.9 * heave, stretch: 0.88 + 0.03 * heave, tilt: -0.05, lean: -4 + 2 * Math.sin(phase - 1),
       near: foot(-12, 0, -0.15), far: foot(11, 0, -0.15),
       nearHand: hand(-22, 14 + 2.5 * heave, 1.9, 'fist', -5, -1), farHand: hand(23, 14 - 2.5 * heave, 1.2, 'fist', 5, -1),
       eyes: 'shut', mouth: 'wail', open: 8.5 + heave, hasBand: false,
@@ -281,19 +281,21 @@ function body(p: Painter, { x, y, r, shape, water }: Body) {
 function leg(p: Painter, { x, h, turn }: Foot, hip: Point, isFar: boolean) {
   // Tilted boots stand on their toe or their heel, so the ankle comes up
   const ankle: Point = [CX + x, GROUND - BOOT_HEIGHT - h - Math.max(0, 9 * Math.sin(turn), -4 * Math.sin(turn))]
-  const [dx, dy] = [ankle[0] - hip[0], ankle[1] - hip[1]]
+  // Whichever way the boot points, the leg comes straight down into the top of it
+  const shaft: Point = [BOOT_SHAFT * Math.sin(turn), -BOOT_SHAFT * Math.cos(turn)]
+  const [dx, dy] = [ankle[0] + shaft[0] - hip[0], ankle[1] + shaft[1] - hip[1]]
   const reach = Math.hypot(dx, dy) || 1
-  const knee = Math.sqrt(Math.max(0, LEG ** 2 - reach ** 2)) * 0.8
+  const knee = Math.sqrt(Math.max(0, (LEG - BOOT_SHAFT) ** 2 - reach ** 2)) * 0.6
   // However low he crouches, his knees stay above the path
-  const pull: Point = [(hip[0] + ankle[0]) / 2 + (dy / reach) * knee, Math.min((hip[1] + ankle[1]) / 2 - (dx / reach) * knee, ankle[1] - 3)]
-  inked(p, hose(hip, pull, ankle, 2.1), isFar ? LIMB_FAR : LIMB)
+  const pull: Point = [hip[0] + dx * 0.3 + (dy / reach) * knee, Math.min(hip[1] + dy * 0.45 - (dx / reach) * knee, ankle[1] - 3)]
+  inked(p, limb(hip, pull, ankle, shaft, 2.3), isFar ? LIMB_FAR : LIMB)
   wellie(p, ankle[0], ankle[1], turn, isFar)
 }
 
 function arm(p: Painter, { x, y, turn, elbowX, elbowY, grip }: Hand, shoulder: Point, { x: cx, y: cy }: Body, isFar: boolean) {
   const wrist: Point = [cx + x, cy + y]
   const pull: Point = [(shoulder[0] + wrist[0]) / 2 + elbowX * 1.6, (shoulder[1] + wrist[1]) / 2 + elbowY * 1.6]
-  inked(p, hose(shoulder, pull, wrist, 1.9), isFar ? LIMB_FAR : LIMB)
+  inked(p, limb(shoulder, pull, wrist, [-4 * Math.cos(turn), -4 * Math.sin(turn)], 2), isFar ? LIMB_FAR : LIMB)
   glove(p, wrist[0], wrist[1], turn, grip, isFar)
 }
 

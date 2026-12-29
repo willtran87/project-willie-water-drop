@@ -37,27 +37,43 @@ export const turned = ([px, py]: Point, x: number, y: number, angle: number): Po
 const HOSE_PARTS = 7
 
 /** A limb without joints, curving from one end to the other. `pull` is the point it is drawn towards. */
-export function hose(from: Point, pull: Point, to: Point, r: number, r2 = r): Shape {
-  const xs: number[] = []
-  const ys: number[] = []
-  for (let i = 0; i <= HOSE_PARTS; i++) {
+export const hose = (from: Point, pull: Point, to: Point, r: number, r2 = r): Shape =>
+  tube(Array.from({ length: HOSE_PARTS + 1 }, (_, i): Point => {
     const t = i / HOSE_PARTS
     const [a, b, c] = [(1 - t) ** 2, 2 * t * (1 - t), t * t]
-    xs.push(a * from[0] + b * pull[0] + c * to[0])
-    ys.push(a * from[1] + b * pull[1] + c * to[1])
-  }
+    return [a * from[0] + b * pull[0] + c * to[0], a * from[1] + b * pull[1] + c * to[1]]
+  }), r, r2)
+
+/** A limb that runs straight into a boot or a glove. `entry` is how far, and which way, it is straight before its end. */
+export function limb(from: Point, pull: Point, to: Point, entry: Point, r: number): Shape {
+  const [ex, ey] = [to[0] + entry[0], to[1] + entry[1]]
+  const [qx, qy] = [ex + entry[0] * 0.9, ey + entry[1] * 0.9]
+  const curve = Array.from({ length: HOSE_PARTS + 1 }, (_, i): Point => {
+    const t = i / HOSE_PARTS
+    const u = 1 - t
+    const [a, b, c, d] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]
+    return [a * from[0] + b * pull[0] + c * qx + d * ex, a * from[1] + b * pull[1] + c * qy + d * ey]
+  })
+  return tube([...curve, to], r)
+}
+
+/** A round tube through a list of points, `r` thick at the start and `r2` at the end. */
+function tube(points: readonly Point[], r: number, r2 = r): Shape {
+  const parts = points.length - 1
+  const xs = points.map(([x]) => x)
+  const ys = points.map(([, y]) => y)
   const most = Math.max(r, r2)
   return {
     d: (x, y) => {
       let best = Infinity
-      for (let i = 0; i < HOSE_PARTS; i++) {
+      for (let i = 0; i < parts; i++) {
         const ex = xs[i + 1] - xs[i]
         const ey = ys[i + 1] - ys[i]
         const dx = x - xs[i]
         const dy = y - ys[i]
         const along = (dx * ex + dy * ey) / (ex * ex + ey * ey || 1)
         const t = along < 0 ? 0 : along > 1 ? 1 : along
-        const away = length(dx - ex * t, dy - ey * t) - (r + ((r2 - r) * (i + t)) / HOSE_PARTS)
+        const away = length(dx - ex * t, dy - ey * t) - (r + ((r2 - r) * (i + t)) / parts)
         if (away < best) best = away
       }
       return best
@@ -101,14 +117,16 @@ export function glove(p: Painter, x: number, y: number, angle: number, grip: Gri
 
 const SOLE = 5
 const boot = union(
-  rect(-3.5, -5, 3.5, 2, 1),
-  intersect(union(ellipse(4, 2, 8, 5), rect(-4.4, -1.5, 5, 8, 2.4)), rect(-6, -6, 14, SOLE)),
+  rect(-3.1, -5, 3.1, 2, 1),
+  intersect(union(ellipse(4, 2, 8, 5), rect(-4.2, -1.5, 5, 8, 2.4)), rect(-6, -6, 14, SOLE)),
 )
-const BOOT_CUFF = rect(-4.3, -6.6, 4.3, -3.9, 1.2)
+const BOOT_CUFF = rect(-3.8, -6.6, 3.8, -4, 1.3)
 const BOOT_SOLE = rect(-6, 3.2, 14, SOLE + 1)
 const BOOT_SHINE = line(4.6, -0.6, 7.4, 0.4, 0.75)
 /** From the ankle down to the bottom of the sole, ink included. */
 export const BOOT_HEIGHT = SOLE + 1.6
+/** From the ankle up to just past the cuff, where the leg comes in. */
+export const BOOT_SHAFT = 7.4
 
 /** A rubber boot, drawn around its ankle. */
 export function wellie(p: Painter, x: number, y: number, angle: number, isFar = false) {

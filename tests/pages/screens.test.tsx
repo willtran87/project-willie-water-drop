@@ -43,7 +43,7 @@ describe('title screen and level map', () => {
     localStorage.setItem('willie-water-drop', JSON.stringify({ progress: { 41: { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 } } }))
     open()
     expect(screen.getByRole('link', { name: 'Continue Day 4, Puddle Jump' })).toHaveAttribute('href', '/game/42')
-    expect(screen.getByRole('link', { name: 'Level map' })).toHaveAttribute('href', '/levels?day=4')
+    expect(screen.getByRole('link', { name: 'Level map' })).toHaveAttribute('href', '/levels')
   })
 
   it('credits Drinking Water Week and Bloomington Public Works', () => {

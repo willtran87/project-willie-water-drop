@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { HYDRANT_FRAMES, HYDRANTS, METER_FRAMES, renderRootBall, renderWaterMeter, ROOT_FRAMES } from '../../src/art/obstacles'
+import { HYDRANT_FRAMES, HYDRANTS, LAUGH_FRAMES, LAUGHING, METER_FRAMES, renderRootBall, renderWaterMeter, ROOT_FRAMES, whoLaughs } from '../../src/art/obstacles'
 import { atDensity, type Raster } from '../../src/art/raster'
-import { DRIVE_FRAMES, renderJetWillie } from '../../src/art/vehicles'
+import { DRIVE_FRAMES, renderJetBig, renderJetSmall, renderJetWillie, renderMeterVan, renderStepVanBig, renderStepVanSmall, renderUtilityTruck } from '../../src/art/vehicles'
 
 /** Which sides of its frame a picture is solid along, where something may have been cut off. */
 function cutOff({ data, width, height }: Raster): string[] {
@@ -40,6 +40,20 @@ describe('what Willie dodges and drives', () => {
       const picture = draw()
       expect([picture.width, picture.height]).toEqual([width, height])
       expect(cutOff(picture)).toEqual([])
+    }
+  })
+
+  it.each([
+    ['small van', DRIVE_FRAMES, renderStepVanSmall], ['large van', 2, renderStepVanBig], ['small jet truck', DRIVE_FRAMES, renderJetSmall],
+    ['large jet truck', 2, renderJetBig], ['meter van', DRIVE_FRAMES, renderMeterVan], ['pickup', DRIVE_FRAMES, renderUtilityTruck],
+  ])('keeps all of the %s in its picture as it bounces along', (_, count, render) => {
+    for (const draw of frames(count, render)) expect(cutOff(draw())).toEqual([])
+  })
+
+  it('has someone to laugh about every kind of bump, all in one piece', () => {
+    expect(['obsticle-2', 'water-meter', 'root-ball', undefined].map(whoLaughs)).toEqual(['laughing-hydrant', 'laughing-meter', 'laughing-roots', 'laughing-hydrant'])
+    for (const render of Object.values(LAUGHING)) {
+      for (const draw of frames(LAUGH_FRAMES, render)) expect(cutOff(draw()).filter(side => side !== 'bottom')).toEqual([])
     }
   })
 })

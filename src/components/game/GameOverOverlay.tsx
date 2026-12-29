@@ -1,3 +1,4 @@
+import { whoLaughs } from '../../art/obstacles'
 import { getCheckpoint, getCheckpoints } from '../../data/levels'
 import { gameEventEmitter, GameEvents } from '../../game/events'
 import type { LevelConfig } from '../../types'
@@ -9,11 +10,13 @@ interface GameOverOverlayProps {
   score: number
   /** The best score before this run. */
   best: number
+  /** The obstacle he ran into. */
+  hitBy?: string
   onRestart: () => void
   onExit: () => void
 }
 
-export function GameOverOverlay({ level, score, best, onRestart, onExit }: GameOverOverlayProps) {
+export function GameOverOverlay({ level, score, best, hitBy, onRestart, onExit }: GameOverOverlayProps) {
   const target = level.objective
   const checkpoint = getCheckpoint(level, score)
   const handleRestart = () => {
@@ -24,7 +27,7 @@ export function GameOverOverlay({ level, score, best, onRestart, onExit }: GameO
   const isRecord = !target && best > 0 && score > best
 
   return (
-    <Sign title={isRecord ? 'New best!' : 'Bump!'} delayMs={550}>
+    <Sign title={isRecord ? 'New best!' : 'Bump!'} perch={isRecord ? 'willie-cool' : whoLaughs(hitBy)} delayMs={550}>
       <p className="mt-2 text-lg">
         You scored <strong>{score}</strong>
         {target ? ` of the ${target} you need.` : best === 0 ? '.' : isRecord ? `. Your best was ${best}.` : `. Your best is ${best}.`}

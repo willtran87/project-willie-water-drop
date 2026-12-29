@@ -5,7 +5,7 @@ import { Character } from './Scene'
 
 interface SignProps {
   title: string
-  /** A sprite that stands on top of the sign, when there is room. */
+  /** Someone who stands on top of the sign, when there is room. */
   perch?: string
   /** A picture across the top. */
   picture?: ReactNode
@@ -44,13 +44,14 @@ export function Sign({ title, perch, picture, delayMs = 0, aside, wide = false, 
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
-        className={`sign relative m-auto w-full ${wide ? 'max-w-2xl' : 'max-w-md'} ${perch ? 'sm:mt-auto sm:[@media(height>=640px)]:translate-y-10' : ''}`}
+        className={`sign relative m-auto w-full ${wide ? 'max-w-2xl' : 'max-w-md'} ${perch ? wide ? 'sm:[@media(height>=640px)]:translate-y-10' : '[@media(height>=640px)]:translate-y-10' : ''}`}
         style={{ animationDelay: `${delayMs}ms` }}
       >
         {perch && (
           <div
-            className="running absolute bottom-full left-10 hidden [--u:0.0625rem] sm:[@media(height>=640px)]:block"
-            style={{ margin: `0 0 calc(var(--u) * ${-WILLIE_BODY.below * 1.15 - 2}) calc(var(--u) * ${-WILLIE_BODY.left * 1.15})` }}
+            // A question takes up most of an upright phone, but the other signs leave room
+            className={`running absolute bottom-full left-10 hidden [--u:0.0625rem] ${wide ? 'sm:[@media(height>=640px)]:block' : '[@media(height>=640px)]:block'}`}
+            style={{ margin: perch.startsWith('willie') ? `0 0 calc(var(--u) * ${-WILLIE_BODY.below * 1.15 - 2}) calc(var(--u) * ${-WILLIE_BODY.left * 1.15})` : '0 0 calc(var(--u) * -4)' }}
           >
             <Character name={perch} scale={1.15} />
           </div>

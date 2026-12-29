@@ -1,6 +1,5 @@
 import { useSearchParams } from 'react-router'
 import { DAY_INKS } from '../art/palette'
-import { mix, rgb } from '../art/raster'
 import { hasDarkSky } from '../art/weather'
 import { useSong } from '../audio/music'
 import { MENU_SONG } from '../audio/songs'
@@ -42,7 +41,7 @@ export function FactsPage() {
         tabIndex={0}
         aria-label={`Facts from Day ${day}`}
         className="map-ground facts-ground"
-        style={{ backgroundColor: css(mix(verge[0], rgb('#142030'), 0.35)), borderColor: css(verge[0]) }}
+        style={{ borderColor: css(verge[0]) }}
       >
         <p className="facts-count">
           <strong>{facts.length} of {QUESTION_COUNT} found.</strong>{facts.length < QUESTION_COUNT && ' Every level has three, so play it again for another.'}
@@ -65,11 +64,13 @@ export function FactsPage() {
                 <div className="facts-of-level">
                   {found.map(({ id, question, options, correctIndex, fact }) => (
                     <div key={id} className="fact">
-                      <p className="opacity-90">{question}</p>
-                      <p className="my-1 text-lg font-bold leading-tight text-brass">{options[correctIndex]}</p>
+                      <p>{question}</p>
+                      <p className="fact-answer">{options[correctIndex]}</p>
                       <p>{fact}</p>
                     </div>
                   ))}
+                  {/* Room for the rest, which the note under the valve counts */}
+                  {questions.slice(found.length).map(({ id }) => <div key={id} aria-hidden="true" className="fact-missing">?</div>)}
                 </div>
               </LevelStop>
             )
