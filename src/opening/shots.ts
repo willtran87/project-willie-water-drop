@@ -1,45 +1,15 @@
 import { TAP } from '../art/film'
-import { mapRoute, mapStops } from '../art/maps'
 import type { Point } from '../art/shapes'
-import { PLACES } from '../art/places'
+import { landscape, showing, sized, type Cast, type Shot } from './reel'
 import { CUES, LIGHTNING } from './script'
-import { bolt, eyes, floorValve, foe, fringe, gate, geyser, housing, IN_THE_DARK, lamp, lightning, main, rain, running, rush, sky, sun, swimmers, town, willie, type Hop } from './set'
+import { bolt, dripInTheDark, eyes, fireflies, floorValve, foe, fringe, gate, geyser, housing, IN_THE_DARK, lamp, lightning, main, puffs, rain, rays, ROUTE, running, rush, SHUT, sky, STOPS, sun, swimmers, town, townMap, willie, type Hop } from './set'
 import { after, between, chance, clamp, during, ease, easeIn, easeOut, type Stage } from './stage'
 
 // The opening, one shot after another. Each shot draws whatever there is to see at a time.
 
-interface Shot {
-  from: number
-  film: (stage: Stage, t: number) => void
-}
-
 const NIGHT = 5
-/** What a wheel looks like once its valve is shut. */
-const SHUT = '#232b45'
-const TAU = Math.PI * 2
 
 /* ---- 1. The town asleep ---- */
-
-/** A drop falling into the dark, which lands at a moment. */
-function dripInTheDark(stage: Stage, t: number, lands: number) {
-  const { brush } = stage
-  const fall = t - (lands - 0.62)
-  const floor = 70
-  if (fall > 0 && t < lands) {
-    const y = between(-260, floor, (fall / 0.62) ** 2)
-    stage.glow(0, y, 60, '#4b86e1', 0.5)
-    stage.put('logo', 0, y, { middle: true, scale: 0.5, scaleY: 1.15 })
-  }
-  const age = t - lands
-  if (age < 0) return
-  const sheen = clamp(1 - age / 2.3)
-  stage.glow(0, floor, 260, '#2b66bd', 0.4 * sheen)
-  brush.save()
-  brush.globalAlpha = sheen
-  stage.ripples(0, floor, age, { reach: 270, count: 5, flat: 0.13 })
-  brush.restore()
-  stage.splash(0, floor, age, { count: 9, reach: 60, height: 230, size: 3 })
-}
 
 const listen = (stage: Stage, t: number) => stage.shoot({}, t, () => {
   dripInTheDark(stage, t, CUES.drip)
@@ -81,13 +51,6 @@ function underTheStreet(stage: Stage, t: number) {
   const flow = t * FLOW
   stage.glow(stage.left / 2 + stage.right / 2, DEPTH, 430, '#2b66bd', 0.55)
   main(stage, t, DEPTH, 1.3, 0, [{ level: 1, flow }], () => swimmers(stage, t, DEPTH, 1.3, { count: 15, flow, size: 0.8 }))
-}
-
-function fireflies(stage: Stage, t: number) {
-  for (let i = 0; i < 12; i++) {
-    const light = Math.max(0, Math.sin(t * (0.9 + chance(i, 20)) + i * 2.1)) ** 2
-    stage.put('firefly', (chance(i, 21) - 0.5) * 950 + 26 * Math.sin(t * 0.7 + i), -14 - 70 * chance(i, 22) + 12 * Math.sin(t * 1.1 + i * 3), { middle: true, alpha: light, scale: 1.3 })
-  }
 }
 
 /* ---- 2. The valves ---- */
@@ -145,25 +108,8 @@ function gateFalls(stage: Stage, t: number) {
   })
 }
 
-const MIDDLE_OF_MAP: Point = [500, 300]
-const ROUTE = mapRoute(0, 'wide').map(leg => leg.map(([x, y]): Point => [x - MIDDLE_OF_MAP[0], y - MIDDLE_OF_MAP[1]]))
-const STOPS = mapStops(0, 'wide').map(([x, y]): Point => [x - MIDDLE_OF_MAP[0], y - MIDDLE_OF_MAP[1]])
 /** When each stop's valve shuts, starting at the near end of town. */
 const SHUT_AT = STOPS.map((_, i) => CUES.slams[CUES.slams.length - 1 - i])
-
-/** Draws along a line, as far as a part of its length. */
-function trace(brush: CanvasRenderingContext2D, points: readonly Point[], part = 1) {
-  const lengths = points.map((point, i) => i ? Math.hypot(point[0] - points[i - 1][0], point[1] - points[i - 1][1]) : 0)
-  let left = part * lengths.reduce((sum, length) => sum + length, 0)
-  brush.beginPath()
-  brush.moveTo(...(points[0] as [number, number]))
-  for (let i = 1; i < points.length && left > 0; i++) {
-    const k = Math.min(1, left / lengths[i])
-    brush.lineTo(between(points[i - 1][0], points[i][0], k), between(points[i - 1][1], points[i][1], k))
-    left -= lengths[i]
-  }
-  brush.stroke()
-}
 
 /** The map from the menus, with the water in its main cut off from the far end to the near one. */
 function valvesShut(stage: Stage, t: number) {
@@ -184,47 +130,9 @@ function valvesShut(stage: Stage, t: number) {
     x: x * (1 - back), y: y * (1 - back), zoom: between(0.68, 1.5, near) * (1 + 0.1 * punch),
     turn: 0.05 * near * Math.sin(t * 1.3), shake: 20 * punch, needs: 820 * (1 - near),
   }, t, () => {
-    const { brush } = stage
-    stage.wash('#24140f')
-    stage.cover('paper', { scale: 1.5 })
-    stage.put('town-wide', 0, 0, { middle: true })
-    brush.save()
-    brush.lineJoin = 'round'
-    const pen = (color: string, width: number) => { brush.strokeStyle = color; brush.lineWidth = width }
-    pen('#151a2e', 18)
-    for (const leg of ROUTE) trace(brush, leg)
-    pen('#8b8676', 12)
-    for (const leg of ROUTE) trace(brush, leg)
     // The water drains away from beyond each valve
     const full = ROUTE.map((_, i) => i === 0 ? 1 : 1 - ease(t, SHUT_AT[i - 1], SHUT_AT[i - 1] + 0.55))
-    pen('#3f80e0', 12.4)
-    ROUTE.forEach((leg, i) => { if (full[i] > 0.01) trace(brush, leg, full[i]) })
-    pen('#d8ebff', 2.6)
-    brush.lineCap = 'round'
-    brush.setLineDash([9, 25])
-    brush.lineDashOffset = -t * 90
-    ROUTE.forEach((leg, i) => { if (full[i] > 0.01) trace(brush, leg, full[i]) })
-    brush.restore()
-
-    STOPS.forEach(([sx, sy], i) => {
-      const at = SHUT_AT[i]
-      const isShut = t >= at
-      const size = 1 + 0.5 * after(t, at, 0.3)
-      stage.ripples(sx, sy, t - at, { reach: 120, count: 2, flat: 0.8, color: '#fff3d2' })
-      brush.save()
-      brush.translate(sx, sy)
-      brush.scale(size, size)
-      for (const [r, color] of [[38, '#151a2e'], [34, isShut ? '#a39a84' : '#e6dcc0'], [28, '#151a2e'], [26, isShut ? '#4a565c' : '#2b66bd']] as const) {
-        brush.fillStyle = color
-        brush.beginPath()
-        brush.arc(0, 0, r, 0, TAU)
-        brush.fill()
-      }
-      brush.restore()
-      const k = clamp((t - (at - 0.6)) / 0.6)
-      stage.put('wheel', sx, sy, { middle: true, scale: 0.27 * size, turn: k * k * 9, ...(isShut && { shade: SHUT, shadeAlpha: 0.55 }) })
-      stage.splash(sx, sy, t - at, { count: 22, reach: 260, height: 260, size: 3.4, seed: i + 9, floor: false })
-    })
+    townMap(stage, t, full, SHUT_AT.map(at => ({ isShut: t >= at, age: t - at, turn: clamp((t - (at - 0.6)) / 0.6) ** 2 * 9 })))
     // One light over the table, which goes down with the water
     const left = full.reduce((sum, part) => sum + part, 0) / ROUTE.length
     stage.wash('#101a3c', 0.5 * (1 - left), 'multiply')
@@ -491,15 +399,6 @@ function setsOff(stage: Stage, t: number) {
   stage.shoot({ x: 10, y: -98, needs: 400 }, t, () => geyser(stage, t, x, t - CUES.valves[0]))
 }
 
-/** Dust behind his boots. */
-function puffs(stage: Stage, run: number, x: number, up: number) {
-  if (up > 0) return
-  for (let i = 0; i < 5; i++) {
-    const k = (run * 3.4 + i / 5) % 1
-    stage.put('puff', x - 26 - k * 105, 6 - 13 * k, { middle: true, scale: 0.35 + 0.7 * k, alpha: 0.55 * (1 - k) })
-  }
-}
-
 /** What is in the way in each part of town, and how he gets over it. Times are from when its valve opened. */
 const RUNS: readonly { foes: readonly (readonly [name: string, at: number, up: number, scale: number])[]; hops: readonly Hop[] }[] = [
   { foes: [['obsticle-1', 1.36, 0, 1.3], ['obsticle-1', 1.46, 0, 1.1]], hops: [{ from: 1.02, to: 1.78, height: 150 }] },
@@ -705,18 +604,7 @@ function title(stage: Stage, t: number) {
     deep.addColorStop(1, '#0b1a38')
     brush.fillStyle = deep
     brush.fillRect(left, top, right - left, bottom - top)
-    brush.save()
-    brush.translate(0, -20)
-    brush.rotate(stage.isSteady ? 0 : age * 0.09)
-    brush.fillStyle = '#aad6ff'
-    brush.globalAlpha = 0.15
-    for (let i = 0; i < 20; i++) {
-      brush.beginPath()
-      brush.moveTo(0, 0)
-      brush.arc(0, 0, 1200, (i / 20) * TAU, ((i + 0.5) / 20) * TAU)
-      brush.fill()
-    }
-    brush.restore()
+    rays(stage, 0, -20, age, '#aad6ff', 0.15)
     stage.cover('paper', { scale: 1.4 })
     // Water thrown up from below, and what is still coming down
     for (const [x, seed] of [[-300, 41], [0, 42], [300, 43]] as const) stage.splash(x, bottom, age, { count: 60, reach: 330, height: 1050, size: 8, seed })
@@ -750,24 +638,9 @@ export const SHOTS: readonly Shot[] = [
 ]
 
 /** Draws the film as it is at a time. */
-export function film(stage: Stage, t: number) {
-  stage.black()
-  const shown = SHOTS.filter(({ from }) => t >= from)
-  shown[shown.length - 1]?.film(stage, t)
-}
+export const film = (stage: Stage, t: number) => showing(SHOTS, stage, t)
 
 /* ---- Who and what is in it ---- */
-
-const LAYERS = ['hills', 'town', 'road', 'lawn', 'ground', 'fringe', 'landmark', 'cloud-a', 'cloud-b', 'cloud-c', 'tower-face']
-
-const landscape = (day: number, density: number) => ({
-  ...Object.fromEntries(LAYERS.map(name => [`${name}-${day}`, density])),
-  ...Object.fromEntries(PLACES[day].trees.slice(0, 2).map(kind => [`tree-${kind}-${day}`, density])),
-  [`water-tower-${day % 2 === 0 ? 1 : 2}-${day}`]: density,
-  [`earth-${day}`]: 1,
-})
-
-type Cast = Record<string, number>
 
 /** Every picture, and how many pixels per unit it needs on a screen where the picture is 880 pixels high. */
 const FIRST_CAST: Cast = {
@@ -792,9 +665,6 @@ const LATER_CAST: Cast = {
 
 /** From here on, the film needs the second half of the cast. */
 export const SECOND_HALF = CUES.lastDrop
-
-const sized = (cast: Cast, pixels: number) =>
-  Object.entries(cast).map(([name, density]) => [name, Math.max(1, Math.round(density * clamp(pixels / 880, 0.45, 1.3) * 2) / 2)] as const)
 
 /** The two halves of the cast, with how large each has to be drawn for a screen where the picture is `pixels` high. */
 export const castFor = (pixels: number) => ({ first: sized(FIRST_CAST, pixels), later: sized(LATER_CAST, pixels) })

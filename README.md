@@ -74,7 +74,7 @@ src/
     al.ts                  # Al G. Bloom, his pond, and leaves in the wind and in the bag
     flusher.ts             # The Phantom Flusher, dyed water, and heaps of meters
     greasy.ts              # Big Greasy, lumps, wipes, and the jet of water
-    film.ts                # What only the opening needs: the main from the inside, valves, a tap and the other drops
+    film.ts                # What only the films need: the main from the inside, valves, a tap and the other drops
     sprites.ts             # List of sprites by name
     sheet.ts               # Draws one sprite, with all its frames, as plain pixels
     canvas.ts              # Turns sprites into images for Phaser and React
@@ -87,15 +87,19 @@ src/
     effects.ts             # Jumps, splashes, fanfares, buttons and water
     music.ts               # Plays the songs, and builds them up during a level
     mixer.ts               # Loudness, echo and the underwater muffle
-  opening/                 # The film that opens the game
+  opening/                 # The film that opens the game, and everything it shares with the ending
     script.ts              # When everything happens, and the captions
     shots.ts               # The shots, from first to last, and every sprite they need
-    set.ts                 # The town, the main, the storm and those who play in them
+    set.ts                 # The town, the map, the main, the storm and those who play in them
+    reel.ts                # What makes a film: its shots, cast, music and sounds
+    film.ts                # All of the opening in one download
     stage.ts               # The camera, light, splashes, and sprites kept ready for it
     score.ts               # The music, written down like the songs
     sounds.ts              # Drips, slamming valves, thunder, the truck...
-    orchestra.ts           # Plays both in step with the film
-    projector.ts           # Shows the film as sharply as the device can manage
+    orchestra.ts           # Plays both in step with a film
+    projector.ts           # Shows a film as sharply as the device can manage
+  ending/                  # The film for those who have cleared every level
+    script.ts, shots.ts, score.ts, sounds.ts, film.ts # The same parts as the opening has
   game/
     textures.ts            # Registers a level's sprites and animations with Phaser
     layout.ts              # Picture size and shape, and sharper drawing on high-resolution screens
@@ -130,9 +134,10 @@ src/
       Logo.tsx             # The name of the game
       Water.tsx            # Water that rises and drains between screens
       Sign.tsx             # Paper card for menus, questions and results, often with a character on top
+      Showing.tsx          # Plays a film, with its captions, its music and a way out
       Film.tsx             # Grain of old film over every screen, and the paper the menus are painted on
       Gauge.tsx            # Pipe that fills with water, with a valve at each checkpoint
-      HydrantSpray.tsx     # Water arching over Willie after a stop, and in the ending
+      HydrantSpray.tsx     # Water arching over Willie after a stop, and at the end of the trip
       MapSheet.tsx         # A map on the table, with the water main and Willie running along it
       LevelStop.tsx        # One level's valve on the stop's water main
       icons.tsx            # Button icons
@@ -147,14 +152,15 @@ src/
       whenDrawn.ts         # Waits until the screen's pictures are complete
   pages/
     Guard.tsx              # Asks whether to play the opening or skip it, every time the game is loaded
-    OpeningPage.tsx        # The opening, with that question, its captions and a way out
+    OpeningPage.tsx        # The opening, with that question
+    FinalePage.tsx         # The ending, once every level has been cleared
     TitlePage.tsx          # Title screen, main menu and settings
     LevelSelectPage.tsx    # Map of the town, and one for each stop
     FactsPage.tsx          # Every water fact the player has found, on slips of paper taped to the table
     CastPage.tsx           # Everybody the player has met, with their picture and what they have to do with water
     GamePage.tsx           # Game + HUD + modals
     lazyGame.ts            # Fetches the game and its engine after the menus
-    EndingPage.tsx         # After every level has been cleared
+    EndingPage.tsx         # What the player's trip came to, with the ducks they caught
     NotFoundPage.tsx       # Unknown addresses and level numbers
   data/
     days.ts                # Name, story and tips for each stop
@@ -195,6 +201,10 @@ public/
 ### The Opening
 
 Every time the game is loaded, it first asks whether to play a 90-second film or skip it: the night the water stopped, and how the last drop in town set out to open the valves again. Either way, the title screen comes next, even if a level was loaded. The film can also be skipped at any time while it plays, with **Skip** or Escape, and seen again with **Replay opening** on the title screen. Players who have asked their device for less movement see a steadier version.
+
+### The Ending
+
+Clearing the last level leads to a film of 76 seconds: the water comes back, the bosses are all doing fine, and Willie goes once around the water cycle, from steam to rain to somebody's tap. It counts the player's own questions, jumps and bumps, and every rubber duck they have caught walks by. It can be skipped like the opening, and it leads to the title screen, too. From then on, the title screen has **Replay ending**, and **Your trip**, which adds everything up.
 
 ### Controls
 
@@ -266,7 +276,7 @@ Before the first round, the player is shown how it is done, usually by a helpful
 
 ### Runaway Rubber Ducks
 
-Every level with a target hides one rubber duck in a soap bubble, 25 in all. Willie catches it by jumping at it, or by driving into it in the right lane at Jet-Willie. It is saved at once, whatever becomes of the run, and never comes back to that level. A duck he misses tries again 100 points later. A caught duck sits beside its level's valve on the map, and the town map shows one at every stop whose five have all been caught. They line up at the ending.
+Every level with a target hides one rubber duck in a soap bubble, 25 in all. Willie catches it by jumping at it, or by driving into it in the right lane at Jet-Willie. It is saved at once, whatever becomes of the run, and never comes back to that level. A duck he misses tries again 100 points later. A caught duck sits beside its level's valve on the map, and the town map shows one at every stop whose five have all been caught. They line up in the ending and in **Your trip**.
 
 Caught ducks follow Willie through every level, and copy each jump a moment later. There isn't much room behind him, so they climb on top of each other: all 25 make a wobbly stack taller than he is. A bump knocks them over. At Jet-Willie they run after the truck, and change lanes with it. They are only for show and never touch anything.
 
@@ -276,7 +286,7 @@ A duck always takes the place of an obstacle, so jumping at one never lands Will
 
 From the second level of a stop, a tap beside the path sometimes drips in time with the music. Landing on its handle shuts it off, and Willie springs up again. Running past it does no harm. Like a duck, a tap takes the place of an obstacle, and none turn up once a bonus run gets too fast to land on one safely. Jet-Willie has none, because a truck can't land on a handle.
 
-The ending adds up what they would have wasted in a year. It uses the figure from one of the trivia facts, that a faucet dripping once a second wastes more than 3,000 gallons a year. `src/data/taps.ts` says which one.
+**Your trip** adds up what they would have wasted in a year. It uses the figure from one of the trivia facts, that a faucet dripping once a second wastes more than 3,000 gallons a year. `src/data/taps.ts` says which one.
 
 ### Names and Grudges
 
@@ -345,12 +355,12 @@ There are no sound files. Songs are written as text in `src/audio/songs.ts` and 
 - Fanfares, and the sad trombone after a bump, are tuned to the key of the song that is playing.
 - Browsers only allow sound once the player has pressed something, which the choice before the opening takes care of.
 
-### The Opening Film
+### The Films
 
-The opening isn't a video. It is drawn live from the game's own sprites, and every frame depends on nothing but the time, so `film(stage, t)` in `src/opening/shots.ts` can show any moment of it.
+The opening and the ending aren't videos. They are drawn live from the game's own sprites, and every frame depends on nothing but the time, so `film(stage, t)` in `src/opening/shots.ts` can show any moment of the opening. In `src/ending/shots.ts`, `filmFor(ducks)` does the same for the ending.
 
-- The music has 96 beats a minute, or 192 once Willie starts running, and every cut falls on a beat. Change times in `src/opening/script.ts`, which the pictures, the music and the sounds all share.
-- The film follows the clock of the music, so the two can't drift apart.
+- The music has 96 beats a minute, or 192 once Willie starts running, and every cut falls on a beat. Change times in the film's `script.ts`, which the pictures, the music and the sounds all share.
+- A film follows the clock of the music, so the two can't drift apart.
 - It starts once the sprites for its first half are ready. The rest are drawn while it plays.
 - Sprites are kept on the graphics card. A device that still can't keep up gets a picture with fewer pixels.
 

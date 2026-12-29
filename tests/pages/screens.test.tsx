@@ -98,10 +98,11 @@ describe('title screen and maps', () => {
       localStorage.setItem('willie-water-drop', JSON.stringify({ progress, totalJumps: 1204, totalDeaths: 1 }))
     })
 
-    it('offers the ending on the title screen', () => {
+    it('offers the ending and the trip on the title screen', () => {
       open()
       expect(screen.getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/levels')
-      expect(screen.getByRole('link', { name: 'The ending' })).toHaveAttribute('href', '/ending')
+      expect(screen.getByRole('link', { name: 'Replay ending' })).toHaveAttribute('href', '/finale')
+      expect(screen.getByRole('link', { name: 'Your trip' })).toHaveAttribute('href', '/ending')
     })
 
     it('sums up the trip', () => {
@@ -290,7 +291,8 @@ describe('title screen and maps', () => {
   it('keeps the ending for those who have earned it', () => {
     open('/ending')
     expect(screen.getByRole('link', { name: 'Play' })).toBeInTheDocument()
-    expect(screen.queryByText('The ending')).not.toBeInTheDocument()
+    expect(screen.queryByText('Your trip')).not.toBeInTheDocument()
+    expect(screen.queryByText('Replay ending')).not.toBeInTheDocument()
   })
 
   it('never mentions a day of the week to the player', () => {

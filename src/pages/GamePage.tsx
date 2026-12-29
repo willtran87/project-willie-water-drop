@@ -244,7 +244,7 @@ function LevelView({ level }: { level: LevelConfig }) {
           isLast={!wasComplete.game && isComplete(state.progress)}
           // Another stop opens on its map, to see where Willie has got to
           onNext={next => go(next.day === level.day || next.isBonus ? `/game/${next.id}` : mapOf(next.day))}
-          onEnding={() => go('/ending')}
+          onEnding={() => go('/finale')}
           onExit={() => go(isStopDone ? '/levels' : levelMap)}
         />
       )}

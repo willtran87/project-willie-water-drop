@@ -11,6 +11,7 @@ import { OpeningPage } from './pages/OpeningPage'
 import { LevelSelectPage } from './pages/LevelSelectPage'
 import { fetchGameSoon, GamePage } from './pages/lazyGame'
 import { EndingPage } from './pages/EndingPage'
+import { FinalePage } from './pages/FinalePage'
 import { FactsPage } from './pages/FactsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 
@@ -33,6 +34,7 @@ function App() {
             />
             <Route path="/facts" element={<FactsPage />} />
             <Route path="/cast" element={<CastPage />} />
+            <Route path="/finale" element={<FinalePage />} />
             <Route path="/ending" element={<EndingPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

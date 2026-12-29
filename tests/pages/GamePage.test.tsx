@@ -86,7 +86,7 @@ const gameAt = (levelId: number) => (
     <Routes>
       <Route path="/game/:levelId" element={<GamePage />} />
       <Route path="/levels" element={<LocationView />} />
-      <Route path="/ending" element={<LocationView />} />
+      <Route path="/finale" element={<LocationView />} />
     </Routes>
   </MemoryRouter>
 )
@@ -492,6 +492,6 @@ describe('GamePage', () => {
     fireEvent.click(screen.getByText('Answer Correct'))
     fireEvent.click(screen.getByText('Go on'))
     fireEvent.click(screen.getByText('See the ending'))
-    expect(screen.getByTestId('location')).toHaveTextContent('/ending')
+    expect(screen.getByTestId('location')).toHaveTextContent('/finale')
   })
 })

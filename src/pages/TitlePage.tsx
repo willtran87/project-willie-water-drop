@@ -231,6 +231,7 @@ export function TitlePage() {
   const hasDucks = state.ducks.length > 0
   const hasStarted = Object.keys(state.progress).length > 0 || state.met.length > 0
   const hasFacts = state.facts.length > 0
+  const hasFinished = isComplete(state.progress)
   const close = () => setSign(null)
 
   const first = useRef<HTMLAnchorElement>(null)
@@ -244,9 +245,10 @@ export function TitlePage() {
         <Logo />
         <div className="title-menu">
           <GoLink to="/levels" ref={first} className="button button-primary button-large">Play</GoLink>
-          <div className="title-row">
+          <div className={`title-row ${hasFinished ? 'title-row-full' : ''}`}>
             <button onClick={() => setSign('how')} className="button">How to play</button>
             <GoLink to="/opening" className="button">Replay opening</GoLink>
+            {hasFinished && <GoLink to="/finale" className="button">Replay ending</GoLink>}
           </div>
           <div className="title-row">
             <GoLink to="/cast" className="button">The cast</GoLink>
@@ -258,7 +260,7 @@ export function TitlePage() {
           Made for Drinking Water Week in Bloomington, Minnesota
         </button>
       </div>
-      {isComplete(state.progress) && <div className="corner absolute left-0 top-0"><GoLink to="/ending" className="button">The ending</GoLink></div>}
+      {hasFinished && <div className="corner absolute left-0 top-0"><GoLink to="/ending" className="button">Your trip</GoLink></div>}
       <CornerButtons onAddToHomeScreen={() => setSign('home-screen')} />
       {sign === 'how' && <HowToPlay onClose={close} />}
       {sign === 'settings' && <Settings onClose={close} onReset={eraseProgress} hasStarted={hasStarted} hasDucks={hasDucks} />}

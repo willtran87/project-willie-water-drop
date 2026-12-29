@@ -5,6 +5,7 @@ import { BOSS_INFO } from '../src/data/bosses'
 import { CAST } from '../src/data/cast'
 import { DAY_INFO } from '../src/data/days'
 import { LEVEL_NAMES } from '../src/data/levels'
+import { captionsFor } from '../src/ending/script'
 import { CAPTIONS } from '../src/opening/script'
 
 /** Every character the game's alphabet has a letter for, from the font's own table. */
@@ -27,8 +28,9 @@ describe('lettering', () => {
   it('has every character of the names, numbers and buttons set in it', () => {
     const letters = charactersIn('src/assets/lettering.woff')
     const names = [...CAST.map(({ name }) => name), ...Object.values(LEVEL_NAMES), ...Object.values(DAY_INFO).map(({ title }) => title), ...Object.values(BOSS_INFO).map(({ name }) => name)]
-    const signs = ['Bump!', 'New best!', 'The cast', 'Settings', 'Hold to reset progress', 'The night the water stopped', 'W\u0131ll\u0131e', '0123456789', "Willie's: 100%, 3-2-1.", 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz']
-    const captions = CAPTIONS.map(({ text }) => text)
+    const signs = ['Bump!', 'New best!', 'The cast', 'Settings', 'Hold to reset progress', 'The night the water stopped', 'The end', 'One to try today: turn off the tap while you brush your teeth.', 'W\u0131ll\u0131e', '0123456789', "Willie's: 100%, 3-2-1.", 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz']
+    const trips = [0, 1204].map(count => ({ questions: count, jumps: count, bumps: count, ducks: 0 }))
+    const captions = [...CAPTIONS, ...trips.flatMap(captionsFor)].map(({ text }) => text)
     const missing = [...names, ...signs, ...captions].flatMap(text => [...text]).filter(character => !letters.has(character))
     expect(missing).toEqual([])
   })

@@ -12,19 +12,19 @@ export interface Passage {
   swell: readonly [number, number]
 }
 
-const SLOW = 96
+export const SLOW = 96
 /** Twice as fast, so that both fit the same beat. */
-const FAST = 192
+export const FAST = 192
 
-const passage = (at: number, bpm: number, chords: string[], parts: Part[], swell: Passage['swell'] = [1, 1], swing = 0.5): Passage =>
+export const passage = (at: number, bpm: number, chords: string[], parts: Part[], swell: Passage['swell'] = [1, 1], swing = 0.5): Passage =>
   ({ at, swell, song: { key: 'c4', bpm, swing, chords, parts } })
 
 /** The same note over and over, as often as it says. */
-const dig = (...notes: [note: string, times: number][]) => notes.flatMap(([note, times]) => Array<string>(times).fill(note)).join(' ')
+export const dig = (...notes: [note: string, times: number][]) => notes.flatMap(([note, times]) => Array<string>(times).fill(note)).join(' ')
 
-const ROLL = dig(['x', 16])
+export const ROLL = dig(['x', 16])
 // As drummers played it in 1937, for dancers who wouldn't stop
-const TOMS = 'c3 . c3 c3 g3 . c3 c3'
+export const TOMS = 'c3 . c3 c3 g3 . c3 c3'
 
 const theTownSleeps = passage(5, SLOW, ['C6', 'C6', 'A7', 'D7', 'G7'], [
   { instrument: 'celesta', volume: 0.19, pan: 0.1, bars: [
