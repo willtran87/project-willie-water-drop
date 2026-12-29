@@ -156,34 +156,34 @@ describe('title screen and maps', () => {
   describe('the cast', () => {
     const members = () => screen.getAllByRole('listitem').map(member => within(member).getByRole('heading').textContent)
 
-    it('keeps everybody but Willie secret until they have been met', () => {
+    const silhouettes = () => screen.getAllByRole('listitem').filter(member => member.querySelector('.portrait-silhouette')).map(member => within(member).getByRole('heading').textContent)
+
+    it('can be read about from the start, but only Willie shows his face', () => {
       open()
       expect(screen.getByRole('link', { name: 'The cast' })).toHaveAttribute('href', '/cast')
       cleanup()
 
-      const { container } = open('/cast')
-      expect(members()).toEqual(['Willie'])
+      open('/cast')
+      expect(members()).toEqual(CAST.map(({ name }) => name))
+      for (const { fact } of CAST) expect(screen.getByText(fact)).toBeInTheDocument()
       expect(screen.getByText(`1 of ${CAST.length} met.`)).toBeInTheDocument()
-      // Not even their pictures or a screen reader give them away
-      for (const { name, fact } of CAST.slice(1)) {
-        expect(container.innerHTML).not.toContain(name)
-        expect(container.innerHTML).not.toContain(fact)
-      }
-      expect(container.querySelectorAll('[aria-hidden] .fact-missing')).toHaveLength(CAST.length - 1)
+      expect(silhouettes()).toEqual(CAST.slice(1).map(({ name }) => name))
+      // Whoever can't see the silhouettes is told
+      expect(screen.getAllByText('Not met yet.')).toHaveLength(CAST.length - 1)
     })
 
-    it('shows who has been met, with what they have to do with water', () => {
+    it('shows what somebody looks like once they have been met', () => {
       localStorage.setItem('willie-water-drop', JSON.stringify({ met: ['goose', 'moon'] }))
       open('/cast')
-      expect(members()).toEqual(['Willie', 'Goose', 'The moon'])
-      expect(screen.getByText(/makes the tides/)).toBeInTheDocument()
+      expect(screen.getByText(`3 of ${CAST.length} met.`)).toBeInTheDocument()
+      expect(silhouettes()).toEqual(CAST.map(({ name }) => name).filter(name => !['Willie', 'Goose', 'The moon'].includes(name)))
       cleanup()
 
       localStorage.setItem('willie-water-drop', JSON.stringify({ met: CAST.map(({ id }) => id) }))
-      const { container } = open('/cast')
+      open('/cast')
       expect(members()).toEqual(CAST.map(({ name }) => name))
       expect(screen.getByText(/That's everybody/)).toBeInTheDocument()
-      expect(container.querySelector('.fact-missing')).not.toBeInTheDocument()
+      expect(silhouettes()).toEqual([])
     })
 
     it('expects nobody who stays away because the player has asked for less motion', () => {
@@ -191,6 +191,7 @@ describe('title screen and maps', () => {
       const still = CAST.filter(({ isRestless }) => !isRestless).length
       open('/cast')
       expect(screen.getByText(`1 of ${still} met.`)).toBeInTheDocument()
+      expect(members()).not.toContain('Goose')
       cleanup()
       // Whoever was met before that is still there
       localStorage.setItem('willie-water-drop', JSON.stringify({ met: ['goose'] }))
@@ -228,7 +229,7 @@ describe('title screen and maps', () => {
     it('says what a reset erases', () => {
       localStorage.setItem('willie-water-drop', JSON.stringify(saved))
       openSettings()
-      expect(resetButton()).toHaveAccessibleDescription(/best score and water fact on this device, and hides the cast again\. This can't be undone\.$/)
+      expect(resetButton()).toHaveAccessibleDescription(/best score and water fact on this device, and turns the cast back into silhouettes\. This can't be undone\.$/)
       cleanup()
 
       // Nobody has to give up a duck without being told

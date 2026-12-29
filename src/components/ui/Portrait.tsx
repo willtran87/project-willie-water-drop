@@ -14,11 +14,11 @@ function Still({ name, scale, frame, whole, className = '', style }: { name: str
   return image && <img src={image.url} alt="" className={`max-w-none shrink-0 ${className}`} style={{ width: size(image.width * scale), height: size(image.height * scale), ...style }} />
 }
 
-/** A character's picture for the cast, standing, floating or flying where it belongs. */
-export function Portrait({ picture: { sprite, scale, backdrop, frame, face } }: Pick<CastMember, 'picture'>) {
+/** A character's picture for the cast, standing, floating or flying where it belongs. As a silhouette, it only shows the outline. */
+export function Portrait({ picture: { sprite, scale, backdrop, frame, face }, isSilhouette }: Pick<CastMember, 'picture'> & { isSilhouette?: boolean }) {
   const tower = sprite.replace(/-\d$/, '')
   return (
-    <div className={`portrait portrait-${backdrop}`}>
+    <div className={`portrait portrait-${backdrop} ${isSilhouette ? 'portrait-silhouette' : ''}`}>
       {face ? (
         <span className="portrait-tower">
           <Still name={sprite} scale={scale} />
