@@ -194,8 +194,13 @@ export function Prop({ name, left, right, above = 0, scale = 1, shadow = false, 
   )
 }
 
-/** How far up the sun is. A screen with something in the way can lower it. */
-const sunHeight = (day: number) => `calc(var(--u) * (${400 - DAY_INKS[day].sun.y} - var(--sun-drop, 0)))`
+function Stars() {
+  const image = useSceneImage('stars')
+  return image && <div className="absolute inset-x-0 top-0" style={{ height: units(image.height), background: `url(${image.url}) 0 0 / ${units(image.width)} 100% repeat-x` }} />
+}
+
+/** How far up the sun is, which is different every day. A screen with something in the way can lower it, or say where it goes. */
+const sunHeight = (day: number) => `calc(var(--u) * (var(--sun-up, ${400 - DAY_INKS[day].sun.y}) - var(--sun-drop, 0)))`
 
 /** The sun, or the moon on Day 5, with its face. */
 function Sun({ left, light, isCheering }: { left: string; light: number; isCheering: boolean }) {
@@ -324,6 +329,7 @@ export function Scene({ day, weather = 'clear', sunLeft = '24%', density = SHARP
       <div aria-hidden="true" className={`absolute inset-0 isolate overflow-hidden ${className}`}>
         <Sky day={day} sunLeft={sunLeft} sunlight={sun} />
         <div className={layer}>
+          {DAY_INKS[day].stars && <Stars />}
           <Sun left={sunLeft} light={sun} isCheering={cheering} />
           {clouds && <Clouds kind="fair" moving={moving} />}
           {clouds && moving && day < 5 && weather !== 'rain' && <div className="bird running"><Character name="bird" /></div>}

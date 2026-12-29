@@ -70,7 +70,7 @@ export function LevelClearedOverlay({ level, score, jumps, progress, isStopDone,
       </Scene>
     </div>
   ) : (
-    <div className="framed relative m-3 mb-0 h-52 overflow-hidden [--u:0.035rem] sm:h-56 sm:[--u:0.0375rem] [@media(height<520px)]:h-28">
+    <div className="stop-picture level-picture framed">
       <Scene day={day} weather={level.weather} density={1} sunLeft="74%" landmark="40%" cheering>
         {inTruck
           ? <Prop name="jet-willie-cool" left="8%" scale={0.72} shadow />

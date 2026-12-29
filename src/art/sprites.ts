@@ -1,5 +1,5 @@
 import type { Raster } from './raster'
-import { renderFringe, renderGround, renderHills, renderGrain, renderLawn, renderMeadow, renderPaper, renderPuddle, renderRain, renderRiver, renderRoad, renderSky, renderTown } from './backdrop'
+import { renderFringe, renderGround, renderHills, renderGrain, renderLawn, renderMeadow, renderPaper, renderPuddle, renderRain, renderRiver, renderRoad, renderSky, renderStars, renderTown } from './backdrop'
 import { BIRD_FRAMES, DUCK_FRAMES, renderBird, renderDucks, renderFirefly, renderPuff } from './critters'
 import { renderHeadlights, renderLandmark, renderStreetLamp } from './landmarks'
 import { renderFlag, renderMap } from './maps'
@@ -96,6 +96,7 @@ export const SPRITES: Record<string, Sprite> = {
   'flag': still(renderFlag),
   'paper': still(renderPaper),
   'grain': still(renderGrain),
+  'stars': still(renderStars),
 
   ...Object.fromEntries(Object.entries(HYDRANTS).map(([name, render]) => [name, animated(HYDRANT_FRAMES, 12, render)])),
   // Opened for Willie once the work is done, so it is pleased to see him

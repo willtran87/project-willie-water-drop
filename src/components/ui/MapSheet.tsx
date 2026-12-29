@@ -61,7 +61,7 @@ function Landmark({ day, at, scale, className = '' }: { day: number; at: Point; 
   const context = useMemo(() => ({ day, density, waiting }), [day, density, waiting])
   return (
     <SceneContext value={context}>
-      <Standing at={at} className={`dances-slowly ${className}`}><Character name="landmark" scale={scale} /></Standing>
+      <Standing at={at} className={`map-grounded dances-slowly ${className}`}><Character name="landmark" scale={scale} /></Standing>
     </SceneContext>
   )
 }
@@ -214,7 +214,7 @@ export function MapSheet({ map, day, weather = 'clear', supplied, stop, current,
               ? stops.map(([x, y], i) => <Landmark key={DAYS[i]} day={DAYS[i]} at={[x, y]} scale={0.48} className="map-behind" />)
               : <Landmark day={day} at={[landmark[0], landmark[1]]} scale={landmark[2]} />}
             {tower && (
-              <Standing at={[tower[0], tower[1]]} className="dances-slowly">
+              <Standing at={[tower[0], tower[1]]} className="map-grounded dances-slowly">
                 <Character name={towerName} scale={tower[2]} />
                 <div className="running absolute left-1/2 -translate-x-1/2 -translate-y-1/2" style={{ top: units(TOWER_FACE_AT[towerName] * tower[2]) }}>
                   <Character name="tower-face" scale={tower[2]} />

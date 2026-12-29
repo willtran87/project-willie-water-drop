@@ -4,7 +4,7 @@ import { ROAD_LIFT } from '../../src/game/objects/Player'
 import { PlayScene } from '../../src/game/scenes/PlayScene'
 import { PreloadScene } from '../../src/game/scenes/PreloadScene'
 import { play } from '../../src/audio/effects'
-import { gameEventEmitter, GameEvents } from '../../src/game/events'
+import { gameEventEmitter, GameEvents, pendingScore, setPendingLevel } from '../../src/game/events'
 import { addSpriteTexture } from '../../src/game/textures'
 import { DAY_INKS } from '../../src/art/palette'
 import { WEATHER } from '../../src/art/weather'
@@ -504,6 +504,37 @@ describe('PlayScene', () => {
     expect(start).toBeLessThan((scene.ground.tilePositionX - travelled) / 2)
     expect(scene.score).toBeGreaterThan(from + 8)
     expect(scene.score).toBeLessThan(from + 13)
+  })
+
+  it.each([[15, false], [15, true]])('stands still while the water drains, even after a jump in level %i (from the start: %s)', (levelId, fromStart) => {
+    startLevel(levelId)
+    step(60, 30)
+    sendSpace('keydown')
+    sendSpace('keyup')
+    step(60, 4)
+    expect(scene.player.body.velocity.y).toBeLessThan(0)
+    if (fromStart) scene.onPause()
+    else scene.onPlayerHit()
+    gameEventEmitter.emit(GameEvents.RESTART, fromStart)
+    const ground = scene.player.y
+    for (let i = 0; i < 30; i++) {
+      step(60, 1)
+      expect(Math.abs(scene.player.y - ground)).toBeLessThan(2)
+    }
+  })
+
+  it('has a clear run up to a question that is still to be answered', async () => {
+    game?.destroy(true)
+    step(60, 1)
+    const reached = vi.fn()
+    gameEventEmitter.once(GameEvents.OBJECTIVE_REACHED, reached)
+    setPendingLevel(55, 480)
+    await boot([PlayScene])
+    const spawn = vi.spyOn(scene.obstacleSpawner, 'spawnSingle')
+    step(60, 60 * 5)
+    expect(spawn).not.toHaveBeenCalled()
+    expect(reached).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ score: 500, levelId: 55 }))
+    expect(pendingScore).toBe(0)
   })
 
   it('sets off at once when a level opens, since it is already full of water', () => {

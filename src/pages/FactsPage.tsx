@@ -11,12 +11,14 @@ import { DAY_INFO, DAYS } from '../data/days'
 import { getLevelsByDay, isCleared } from '../data/levels'
 import { getQuestions, QUESTION_COUNT } from '../data/trivia'
 import { useGameProgress } from '../hooks/useGameProgress'
+import { useScreenName } from '../hooks/useScreenName'
 
 /** Everything the player has learned, stop by stop, along the same water main as the maps. */
 export function FactsPage() {
   const { state: { facts }, isLevelUnlocked, getProgress } = useGameProgress()
   const [searchParams, setSearchParams] = useSearchParams()
   useSong(MENU_SONG)
+  useScreenName('Water facts')
   // Unless asked for a stop, open at the latest fact
   const [requested, latest] = [Number(searchParams.get('stop')), Number(facts.at(-1)?.[0])]
   const day = [requested, latest].find(day => DAYS.includes(day)) ?? 1

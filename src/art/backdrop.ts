@@ -58,14 +58,20 @@ export function renderSky(day: number): Raster {
       const streak = ellipse(x, y, long, random.between(5, 15))
       p.paint(streak, [sky[y > top + 130 ? 2 : 1]], flat(0), { alpha: (_x, _y, d) => 0.3 * clamp(-d / 6) })
     }
-    if (!stars) return
-    for (let i = 0; i < 60; i++) {
-      const y = random.between(0, 230)
-      p.paint(circle(random.between(0, 1200), y, random.between(0.6, 1.2)), [sun.color], flat(0), { alpha: random.between(0.35, 0.95) * (1 - y / 280), dry: true })
-    }
-    for (let i = 0; i < 7; i++) p.paint(star(random.between(20, 1180), random.between(20, 190), random.between(3, 5.5), 4, 0.24), [sun.color], flat(0), { alpha: 0.85, dry: true })
+    if (stars) paintStars(p, sun.color, random)
   }, { wash: 0.5 })
 }
+
+function paintStars(p: Painter, color: RGB, random: ReturnType<typeof createRandom>) {
+  for (let i = 0; i < 60; i++) {
+    const y = random.between(0, 230)
+    p.paint(circle(random.between(0, 1200), y, random.between(0.6, 1.2)), [color], flat(0), { alpha: random.between(0.35, 0.95) * (1 - y / 280), dry: true })
+  }
+  for (let i = 0; i < 7; i++) p.paint(star(random.between(20, 1180), random.between(20, 190), random.between(3, 5.5), 4, 0.24), [color], flat(0), { alpha: 0.85, dry: true })
+}
+
+/** The stars of the last stop on their own, for the menus, where the sky is a gradient. */
+export const renderStars = (): Raster => paintSprite(1200, 236, p => paintStars(p, DAY_INKS[5].sun.color, createRandom(11)))
 
 /** The marks of watercolour on their own, to lay over a flat colour. Repeats in both directions. */
 export function renderPaper(): Raster {

@@ -11,6 +11,7 @@ import { DAY_INFO, DAYS } from '../data/days'
 import { getContinueLevel, getLevelsByDay, howToUnlock, isCleared, isComplete, isUnlocked } from '../data/levels'
 import { useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices } from '../hooks/useMenuKeys'
+import { useScreenName } from '../hooks/useScreenName'
 import { useDrawAhead } from '../hooks/useSpriteImage'
 
 /** Starts a menu at the next thing to do, for anyone with a mouse or keyboard. */
@@ -23,6 +24,7 @@ function useStartAtCurrent() {
 }
 
 function MapHeader({ title, back, backTo }: { title: string; back: string; backTo: string }) {
+  useScreenName(title)
   return (
     <header className="map-head">
       <BackLink to={backTo}>{back}</BackLink>

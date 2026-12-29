@@ -1,13 +1,42 @@
-import { createElement, lazy } from 'react'
+import { createElement, lazy, useState, type ComponentType } from 'react'
 import { whenDrawn } from '../components/ui/whenDrawn'
 import { NotFoundPage } from './NotFoundPage'
 
-const load = () => import('./GamePage')
+let game: ComponentType | undefined
+const load = () => import('./GamePage').then(({ GamePage }) => { game = GamePage })
 
-const GameMissing = () => createElement(NotFoundPage, { message: "The game didn't load. Check your connection, then reload the page." })
+const RETRIED = 'willie-water-drop-retried'
+
+/** Whether the page has just been fetched again. */
+function hasRetried() {
+  try {
+    const isRecent = Date.now() - Number(sessionStorage.getItem(RETRIED)) < 60_000
+    sessionStorage.setItem(RETRIED, String(Date.now()))
+    return isRecent
+  } catch {
+    return performance.getEntriesByType('navigation').some(entry => (entry as PerformanceNavigationTiming).type === 'reload')
+  }
+}
+
+/** Says so when the game can't be fetched, until it can. */
+function GameMissing() {
+  const [, setFound] = useState(false)
+  if (game) return createElement(game)
+  // Without a connection, reloading would only lose this page as well
+  const retry = () => load().then(() => setFound(true), () => { if (navigator.onLine) window.location.reload() })
+  return createElement(NotFoundPage, { message: "The game didn't load. Check your connection.", onRetry: retry })
+}
 
 /** The game engine is most of the download, and the menus can do without it. */
-export const GamePage = lazy(() => load().then(({ GamePage }) => ({ default: GamePage }), () => ({ default: GameMissing })))
+export const GamePage = lazy(async () => {
+  await load().catch(() => {
+    // A page left open while a new version came out asks for files that are gone, so fetch the new page. Only once, in case that isn't it.
+    if (!navigator.onLine || hasRetried()) return
+    window.location.reload()
+    return new Promise(() => {})
+  })
+  return { default: game ?? GameMissing }
+})
 
 /** Keeps a copy of everything for playing without a connection. */
 function saveForOffline() {
