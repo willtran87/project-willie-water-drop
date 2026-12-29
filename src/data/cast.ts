@@ -2,32 +2,39 @@ import { DAY_INKS } from '../art/palette'
 import { PLACES } from '../art/places'
 import { WEATHER } from '../art/weather'
 import type { GameState, LevelConfig } from '../types'
+import { BOSS_INFO } from './bosses'
 import { RIVALS } from './hydrants'
-import { getLevelById, isCleared } from './levels'
+import { getLevelById, isCleared, levels } from './levels'
 
 /** What a character's picture is taken against. */
 type Backdrop = 'path' | 'creek' | 'sky' | 'night'
+
+interface Picture {
+  sprite: string
+  scale: number
+  backdrop: Backdrop
+  /** Which of its frames to show, if the first one won't do. */
+  frame?: number
+  /** Somebody else's face, for a water tower. */
+  face?: string
+  /** Comes up out of the ground or the water. */
+  isRising?: boolean
+}
 
 export interface CastMember {
   id: string
   name: string
   fact: string
-  /** What it is called in a level, by the names of its sprites. */
+  /** What it is called in a level, by the names of its sprites. A boss has many, and goes by his own name. */
   sprites: readonly string[]
-  picture: {
-    sprite: string
-    scale: number
-    backdrop: Backdrop
-    /** Which of its frames to show, if the first one won't do. */
-    frame?: number
-    /** Somebody else's face, for a water tower. */
-    face?: string
-  }
+  picture: Picture
+  /** What a boss looks like once Willie has helped him. His id is what his level calls him. */
+  helped?: Picture
   /** Stays away from players who have asked their device for less motion. */
   isRestless?: boolean
 }
 
-// Everybody with a face, roughly in the order that players meet them. Somebody new needs a place in this list. Unless they
+// Everybody with a face, roughly in the order that players meet them, with the bosses together at the end. Somebody new needs a place in this list. Unless they
 // stand in the way or drive along the road, lookAround() in PlayScene.ts has to know about them too. The facts were checked
 // in December 2026, and have their source above them. Leave the ids alone: players' progress refers to them. Whatever Willie
 // runs into goes by the name that the card after a bump gives it.
@@ -84,7 +91,22 @@ export const CAST: readonly CastMember[] = [
   { id: 'moon', name: 'The moon', sprites: ['moon'], picture: { sprite: 'sun-face-5', scale: 1.75, backdrop: 'night' }, fact: "The moon's gravity pulls on the sea and makes the tides. Most coasts have two high tides in a little over a day." },
   // https://www.bloomingtonmn.gov/sites/default/files/media/uar2017.pdf
   { id: 'jet-willie', name: 'Jet-Willie', sprites: ['jet-willie'], picture: { sprite: 'jet-willie', scale: 0.42, backdrop: 'night' }, fact: 'Bloomington cleans its sewers with jet trucks. They wash out the pipes with water at high pressure.' },
+
+  // https://www.epa.gov/watersense/fix-leak-week
+  { id: 'drippy', name: BOSS_INFO.drippy.name, sprites: ['drippy'], picture: { sprite: 'portrait-drippy', scale: 0.46, backdrop: 'path', isRising: true }, helped: { sprite: 'portrait-drippy-fixed', scale: 0.48, backdrop: 'path', isRising: true }, fact: 'Fixing the easy leaks in a home, like his, can take about 10% off its water bill.' },
+  // https://www.epa.gov/ground-water-and-drinking-water/national-primary-drinking-water-regulations
+  { id: 'murk', name: BOSS_INFO.murk.name, sprites: ['murk'], picture: { sprite: 'portrait-murk', scale: 0.53, backdrop: 'path', isRising: true }, helped: { sprite: 'portrait-murk-fixed', scale: 0.54, backdrop: 'path' }, fact: 'Turbidity is a word for how cloudy water is. Water plants measure it to see how well their filters are working.' },
+  // https://www.health.state.mn.us/diseases/hab/prevention.html
+  { id: 'al', name: BOSS_INFO.al.name, sprites: ['al'], picture: { sprite: 'portrait-al', scale: 0.5, backdrop: 'creek', isRising: true }, helped: { sprite: 'portrait-al-fixed', scale: 0.8, backdrop: 'creek' }, fact: "Nobody can tell just by looking whether algae in a lake are harmful. Stay out, and keep pets out, until they're gone." },
+  // https://19january2017snapshot.epa.gov/www3/watersense/kids/fixleak.html
+  { id: 'flusher', name: BOSS_INFO.flusher.name, sprites: ['flusher'], picture: { sprite: 'portrait-flusher', scale: 0.44, backdrop: 'path' }, helped: { sprite: 'portrait-flusher-fixed', scale: 0.42, backdrop: 'path' }, fact: 'A leaky toilet can waste about 200 gallons of water a day. That is like flushing it more than 50 times.' },
+  // https://www.guinnessworldrecords.com/news/2025/2/royal-flush-worlds-largest-fatberg-clogged-london-sewage-pipe-and-cost-city-220000
+  { id: 'greasy', name: BOSS_INFO.greasy.name, sprites: ['greasy'], picture: { sprite: 'portrait-greasy', scale: 0.48, backdrop: 'path' }, helped: { sprite: 'portrait-greasy-fixed', scale: 0.66, backdrop: 'path' }, fact: 'In 2017, a lump of grease and wipes under London was 820 feet long, and as heavy as 11 double-decker buses.' },
 ]
+
+/** Somebody's picture as things are now. */
+export const pictureOf = ({ id, picture, helped }: CastMember, progress: GameState['progress']): Picture =>
+  helped && levels.some(level => level.boss === id && isCleared(progress[level.id])) ? helped : picture
 
 const idsOf = (sprites: readonly string[]) => CAST.filter(member => member.sprites.some(name => sprites.includes(name))).map(({ id }) => id)
 
@@ -107,8 +129,10 @@ export function metSoFar({ progress, ducks, bumps, taps }: Pick<GameState, 'prog
   const seen = Object.entries(progress).flatMap(([id, played]) => {
     const level = getLevelById(Number(id))
     if (!level) return []
-    // Whoever has cleared a level has most likely seen everything in the way. That is only a guess.
-    return [...regularsOf(level), ...!hasCounted && isCleared(played) ? level.obstacleTypes : []]
+    if (!isCleared(played)) return regularsOf(level)
+    // Whoever has cleared a level has most likely seen everything in the way. That is only a guess. The maps already show
+    // them its boss.
+    return [...regularsOf(level), ...hasCounted ? [] : level.obstacleTypes, ...level.boss ? [level.boss] : []]
   })
   return idsOf([...seen, ...Object.keys(bumps), ...ducks.length > 0 ? ['rubber-duck'] : [], ...taps > 0 ? ['leaky-tap'] : []])
 }

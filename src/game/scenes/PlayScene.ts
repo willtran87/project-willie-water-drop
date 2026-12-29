@@ -1043,10 +1043,15 @@ export class PlayScene extends Phaser.Scene {
       if (!one?.visible) continue
       const name = one instanceof Obstacle ? one.kind : one.texture.key
       const { left, right } = one.getBounds()
-      if (this.seen.has(name) || left > this.view - GLIMPSE || right < GLIMPSE) continue
-      this.seen.add(name)
-      gameEventEmitter.emit(GameEvents.CHARACTER_SEEN, name)
+      if (left <= this.view - GLIMPSE && right >= GLIMPSE) this.notice(name)
     }
+    if (this.fight?.hasMet) this.notice(this.config.boss!)
+  }
+
+  private notice(name: string) {
+    if (this.seen.has(name)) return
+    this.seen.add(name)
+    gameEventEmitter.emit(GameEvents.CHARACTER_SEEN, name)
   }
 
   /** What goes on whether or not Willie is running. `speed` is how fast the path goes by. */

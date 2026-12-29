@@ -112,7 +112,8 @@ export abstract class BossFight<A extends Act = Act> {
   /** Which act is next, and how many seconds there are until then. */
   protected next = 0
   protected wait = 0
-  private hasMet = false
+  /** Whether he has come up through the path, for all to see. */
+  hasMet = false
   /** Whether he is already out of breath when he comes up again. */
   private isSpent = false
   private lobs: Lob[] = []

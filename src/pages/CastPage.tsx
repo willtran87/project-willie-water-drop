@@ -6,7 +6,7 @@ import { BackLink } from '../components/ui/BackLink'
 import { Portrait } from '../components/ui/Portrait'
 import { css, Prop, Scene } from '../components/ui/Scene'
 import { prefersStillness } from '../components/ui/Water'
-import { CAST } from '../data/cast'
+import { CAST, pictureOf } from '../data/cast'
 import { getContinueLevel } from '../data/levels'
 import { useGameProgress } from '../hooks/useGameProgress'
 import { useScreenName } from '../hooks/useScreenName'
@@ -37,12 +37,12 @@ export function CastPage() {
           <strong>{known} of {cast.length} met.</strong> {known < cast.length ? 'The rest turn up as you play.' : "That's everybody."}
         </p>
         <ul className="cast">
-          {cast.map(({ id, name, fact, picture }) => (
-            <li key={id} className="fact cast-member">
-              <Portrait picture={picture} isSilhouette={!isKnown(id)} />
-              <h2 className="cast-name">{name}</h2>
-              {!isKnown(id) && <p className="sr-only">Not met yet.</p>}
-              <p className="cast-fact">{fact}</p>
+          {cast.map(member => (
+            <li key={member.id} className="fact cast-member">
+              <Portrait picture={pictureOf(member, progress)} isSilhouette={!isKnown(member.id)} />
+              <h2 className="cast-name">{member.name}</h2>
+              {!isKnown(member.id) && <p className="sr-only">Not met yet.</p>}
+              <p className="cast-fact">{member.fact}</p>
             </li>
           ))}
         </ul>
