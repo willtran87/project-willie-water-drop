@@ -6,6 +6,7 @@ import { HydrantSpray } from '../components/ui/HydrantSpray'
 import { Prop, Scene, units } from '../components/ui/Scene'
 import { GoLink } from '../components/ui/Water'
 import { getContinueLevel, isComplete } from '../data/levels'
+import { GALLONS_A_YEAR } from '../data/taps'
 import { DUCK_COUNT, useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices } from '../hooks/useMenuKeys'
 import { useScreenName } from '../hooks/useScreenName'
@@ -18,7 +19,7 @@ const fromMiddle = (distance: number) => `calc(50% + ${units(distance)})`
 
 /** The morning after: the hydrants Willie has been dodging all week are opened for him. */
 export function EndingPage() {
-  const { state: { progress, totalJumps, totalDeaths, facts, ducks } } = useGameProgress()
+  const { state: { progress, totalJumps, totalDeaths, facts, ducks, taps } } = useGameProgress()
   useSong(MENU_SONG)
   useScreenName('The ending')
   const first = useRef<HTMLAnchorElement>(null)
@@ -53,6 +54,7 @@ export function EndingPage() {
           You got Willie all the way across Bloomington,
           with {count(facts.length, 'question')} answered, {count(totalJumps, 'jump')} and {count(totalDeaths, 'bump')}.
           {' '}{ducks.length === DUCK_COUNT ? `All ${DUCK_COUNT} runaway rubber ducks came along.` : `${ducks.length || 'None'} of the ${DUCK_COUNT} runaway rubber ducks came along.`}
+          {taps > 0 && ` He also shut off ${count(taps, 'leaky tap')}. Left to drip, ${taps === 1 ? 'it' : 'they'} would waste more than ${count(taps * GALLONS_A_YEAR, 'gallon')} a year.`}
         </p>
         <p className="ending-tip">Here is one to try today: turn off the tap while you brush your teeth. It saves up to 8 gallons a day.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-4 [@media(height<520px)]:mt-3">

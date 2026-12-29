@@ -184,7 +184,7 @@ interface MapSheetProps {
   /** The day whose sun is up. */
   day: number
   weather?: Weather
-  /** Whether the water has reached each stop. */
+  /** Whether the water has reached each stop, and then the next map. */
   supplied: readonly boolean[]
   /** The stop where Willie is. */
   stop: number

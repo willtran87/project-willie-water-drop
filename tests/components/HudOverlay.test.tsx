@@ -52,6 +52,26 @@ describe('HudOverlay', () => {
     expect(name.replace(middle, '').length).toBeLessThanOrEqual(11)
   })
 
+  it('clears whatever it was saying once a boss is there, as the score waits for him', () => {
+    const at = (boss?: { turns: number; of: number }) => <HudOverlay level={getLevelById(25)!} score={400} best={0} tapAheadAt={398} tapAt={399} duckAt={399} boss={boss} />
+    const { rerender } = render(at())
+    expect(document.querySelector('.checkpoint')).toBeInTheDocument()
+    rerender(at({ turns: 0, of: 3 }))
+    expect(document.querySelector('.checkpoint')).not.toBeInTheDocument()
+  })
+
+  it('says what to do about a leaky tap, and when it has been done', () => {
+    const at = (score: number, tapAheadAt?: number, tapAt?: number) =>
+      <HudOverlay level={getLevelById(12)!} score={score} best={0} tapAheadAt={tapAheadAt} tapAt={tapAt} />
+    const { rerender } = render(at(40, 40))
+    expect(screen.getByText('Land on the tap')).toBeInTheDocument()
+    rerender(at(66, 40, 66))
+    expect(screen.queryByText('Land on the tap')).not.toBeInTheDocument()
+    expect(screen.getByText('Leaky tap shut off')).toBeInTheDocument()
+    rerender(at(95, 40, 66))
+    expect(document.querySelector('.checkpoint')).not.toBeInTheDocument()
+  })
+
   it.each([[16, STATE_INFO.ice.tip], [26, STATE_INFO.steam.tip]])('explains what is different on bonus run %i', (levelId, tip) => {
     render(hud(levelId, 0))
     expect(screen.getByText(tip)).toBeInTheDocument()

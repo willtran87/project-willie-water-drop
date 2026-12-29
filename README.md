@@ -56,7 +56,8 @@ src/
     willie.ts              # Willie's poses and run cycle
     states.ts              # Willie as a block of ice and as a cloud of steam
     vehicles.ts            # Jet truck, vans, pickup and snowplow, each with a face and a bounce
-    obstacles.ts           # Hydrants, brave and startled, water meters, root ball, traffic cone
+    obstacles.ts           # Hydrants, water meters and a root ball: cross, startled, laughing, smug and sulking. A traffic cone
+    taps.ts                # A leaky tap, and one that has been shut off
     alphabet.ts            # The game's own letters, for the font and for the road signs
     signs.ts               # Boards beside the road
     scenery.ts             # Trees, clouds, water towers, street furniture
@@ -113,6 +114,8 @@ src/
       BossFight.ts         # What all bosses have in common, from coming up through the path to being fixed
       Drippy.ts, Murk.ts, AlGBloom.ts, PhantomFlusher.ts, BigGreasy.ts # The three rounds of each boss
       bosses.ts            # Which of them is which
+      DuckParade.ts        # The ones already caught, following Willie around
+      LeakyTap.ts          # A tap that drips in time with the music
   components/
     game/
       PhaserGame.tsx       # Phaser lifecycle wrapper
@@ -134,18 +137,21 @@ src/
       LevelStop.tsx        # One level's valve on the stop's water main
       icons.tsx            # Button icons
       SettingButton.tsx    # Turns sound or music on and off
+      HoldButton.tsx       # Has to be held down, for what can't be undone
       StopTiles.tsx        # The five stops as small squares of sky
       BackLink.tsx         # The way back up, from a level's map to the town to the title screen
       Sprite.tsx           # Generated sprite as an image
+      Portrait.tsx         # A character's picture for the cast
       Scene.tsx            # A stop's landscape for the menus in any weather, still or moving
       Poke.tsx             # What the characters on the title screen do when they are poked
       whenDrawn.ts         # Waits until the screen's pictures are complete
   pages/
     Guard.tsx              # Asks whether to play the opening or skip it, every time the game is loaded
     OpeningPage.tsx        # The opening, with that question, its captions and a way out
-    TitlePage.tsx          # Title screen and main menu
+    TitlePage.tsx          # Title screen, main menu and settings
     LevelSelectPage.tsx    # Map of the town, and one for each stop
     FactsPage.tsx          # Every water fact the player has found, on slips of paper taped to the table
+    CastPage.tsx           # Everybody the player has met, with their picture and what they have to do with water
     GamePage.tsx           # Game + HUD + modals
     lazyGame.ts            # Fetches the game and its engine after the menus
     EndingPage.tsx         # After every level has been cleared
@@ -155,11 +161,13 @@ src/
     levels.ts              # 30 level configurations
     bosses.ts              # What the bosses are called, what to do about them, and how they are afterwards
     trivia.ts              # Three trivia questions per level, and one for each boss
+    cast.ts                # Every character, with a water fact and how to tell when players have met them
     rhymes.ts              # The rhymes on the road signs, each with the fact it goes by
     states.ts              # What the bonus runs say about ice and steam
   hooks/
     useGameProgress.ts     # localStorage persistence
     useScores.ts           # Session scoring state
+    useMeetings.ts         # Adds whoever turns up in a level to the cast
     useSpriteImage.ts      # Loads generated sprites for the menus
     useMenuKeys.ts         # Arrow keys, Space and Escape in the menus
     useScreenName.ts       # Names the browser tab after the screen
@@ -260,7 +268,19 @@ Before the first round, the player is shown how it is done, usually by a helpful
 
 Every level with a target hides one rubber duck in a soap bubble, 25 in all. Willie catches it by jumping at it, or by driving into it in the right lane at Jet-Willie. It is saved at once, whatever becomes of the run, and never comes back to that level. A duck he misses tries again 100 points later. A caught duck sits beside its level's valve on the map, and the town map shows one at every stop whose five have all been caught. They line up at the ending.
 
+Caught ducks follow Willie through every level, and copy each jump a moment later. There isn't much room behind him, so they climb on top of each other: all 25 make a wobbly stack taller than he is. A bump knocks them over. At Jet-Willie they run after the truck, and change lanes with it. They are only for show and never touch anything.
+
 A duck always takes the place of an obstacle, so jumping at one never lands Willie on anything.
+
+### Leaky Taps
+
+From the second level of a stop, a tap beside the path sometimes drips in time with the music. Landing on its handle shuts it off, and Willie springs up again. Running past it does no harm. Like a duck, a tap takes the place of an obstacle, and none turn up once a bonus run gets too fast to land on one safely. Jet-Willie has none, because a truck can't land on a handle.
+
+The ending adds up what they would have wasted in a year. It uses the figure from one of the trivia facts, that a faucet dripping once a second wastes more than 3,000 gallons a year. `src/data/taps.ts` says which one.
+
+### Names and Grudges
+
+Everything in Willie's way has a name, listed in `src/data/hydrants.ts`. After a bump, the card says who got him and keeps the score, such as "Gus 7, Willie 0". Until Willie clears that level, Gus looks smug whenever he turns up in it. Clearing it gives Willie a point, and Gus sulks on the card.
 
 ### Small Surprises
 
@@ -284,13 +304,21 @@ When Willie reaches a level's score target he runs to a stop and asks a water tr
 
 Every level has three questions, and each boss's level has a fourth about him that comes first, which makes 80 in all. Playing a cleared level again asks one the player hasn't answered yet. The answers collect on the **Water facts** page, which opens from the title screen once there is one to show.
 
+### The Cast
+
+**The cast** on the title screen shows a picture of everybody the player has met, with a short fact about what each of them has to do with water. There are 21 to meet. Until they have come into the picture during a level, there is only a question mark in their place. Willie is there from the start.
+
+Whoever is met is saved at once. Players from before the cast existed start with everybody they must have seen on the levels they have played. Birds and the periscope stay away for players who have asked their device for less motion, so the page doesn't count those as missing.
+
+`src/data/cast.ts` lists the characters, with the source of every fact. Something new in Willie's way or on the road only needs an entry there. Anything else also has to be added to `lookAround()` in `PlayScene.ts`.
+
 ### Playing Offline
 
 After the first visit the game opens without a connection. A new version is used straight away if there is a connection, and is saved for offline once every open copy of the old one is closed. This only works in a build, so try it with `npm run build` and `npm run preview`, not `npm run dev`.
 
 ### Starting Again
 
-Progress is kept in the browser, and every open tab shares it. If the browser won't keep anything, such as in some private windows, it lasts until the page is closed. On a shared computer, **How to play** has an **Erase my progress** link that does so, after asking.
+Progress is kept in the browser, and every open tab shares it. If the browser won't keep anything, such as in some private windows, it lasts until the page is closed. To start again, such as on a shared computer, open **Settings** on the title screen and hold down **Hold to reset progress** until it fills up. That hides the cast again too. Letting go early changes nothing. How long it takes is set in `src/components/ui/HoldButton.tsx`.
 
 ### Jet-Willie Lane Mechanic
 
@@ -302,7 +330,7 @@ The game uses a hybrid React + Phaser architecture:
 
 - **React** handles routing, UI overlays (HUD, game over, trivia), and state persistence
 - **Phaser** handles rendering, physics, input, and gameplay logic
-- **Event bridge** (`gameEventEmitter`) connects the two — React emits `RESTART`, `PAUSE`, `RESUME`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `GAME_STARTED`, `SCORE_CHANGED`, `DUCK_CAUGHT`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
+- **Event bridge** (`gameEventEmitter`) connects the two — React emits `RESTART`, `PAUSE`, `RESUME`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `GAME_STARTED`, `SCORE_CHANGED`, `DUCK_CAUGHT`, `TAP_AHEAD`, `TAP_FIXED`, `BOSS_CHANGED`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
 - **`pendingLevelId`** tells each new game which level to start with. Every level gets a game of its own
 
 ### Sound and Music

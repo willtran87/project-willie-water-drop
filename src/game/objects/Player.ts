@@ -29,6 +29,8 @@ const DROP_SPEED = 2400
 const BOUNCE = 0.72
 // Pressed this many seconds before he lands, it is the next jump that is wanted
 const TOO_LATE_TO_DROP = 0.13
+// How fast he hops off a tap. He is down again before anything else comes along.
+const HOP = { usual: 700, steam: 500 }
 // His own height, and how far the bottom of his frame is below his feet
 const HEIGHT = 88
 const BELOW_FEET = 1
@@ -143,6 +145,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     body.setVelocityY(DROP_SPEED)
     play('plunge')
     return true
+  }
+
+  /** A small hop off something he has landed on, with his next jump still to come. */
+  hop() {
+    this.jumpsInAir = 0
+    this.isDropping = false
+    ;(this.body as Phaser.Physics.Arcade.Body).setVelocityY(-HOP[this.water === 'steam' ? 'steam' : 'usual'])
   }
 
   /** Seconds from taking off to landing, if he doesn't jump again. */

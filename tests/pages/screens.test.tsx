@@ -1,9 +1,12 @@
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
+import { HOLD_MS } from '../../src/components/ui/HoldButton'
 import { GoLink, WaterTransitions } from '../../src/components/ui/Water'
 import { levels } from '../../src/data/levels'
+import { CAST } from '../../src/data/cast'
+import { CastPage } from '../../src/pages/CastPage'
 import { EndingPage } from '../../src/pages/EndingPage'
 import { FactsPage } from '../../src/pages/FactsPage'
 import { LevelSelectPage } from '../../src/pages/LevelSelectPage'
@@ -20,6 +23,7 @@ const open = (path = '/') => render(
         <Route path="/levels" element={<LevelSelectPage />} />
         <Route path="/ending" element={<EndingPage />} />
         <Route path="/facts" element={<FactsPage />} />
+        <Route path="/cast" element={<CastPage />} />
       </Routes>
     </WaterTransitions>
   </MemoryRouter>,
@@ -105,6 +109,12 @@ describe('title screen and maps', () => {
       expect(screen.getByRole('heading', { name: 'The water is flowing' })).toBeInTheDocument()
       expect(screen.getByText(/25 questions answered, 1,204 jumps and 1 bump\./)).toBeInTheDocument()
       expect(screen.getByText(/None of the 25 runaway rubber ducks came along\./)).toBeInTheDocument()
+      expect(screen.queryByText(/leaky tap/)).not.toBeInTheDocument()
+      cleanup()
+
+      localStorage.setItem('willie-water-drop', JSON.stringify({ ...JSON.parse(localStorage.getItem('willie-water-drop')!), taps: 12 }))
+      open('/ending')
+      expect(screen.getByText(/He also shut off 12 leaky taps\. Left to drip, they would waste more than 36,000 gallons a year\./)).toBeInTheDocument()
     })
 
     it('marks every stop on the map as complete', () => {
@@ -143,35 +153,109 @@ describe('title screen and maps', () => {
     expect(screen.queryByText('Evaporation')).not.toBeInTheDocument()
   })
 
-  it('erases progress, but only after asking', () => {
-    open()
-    fireEvent.click(screen.getByRole('button', { name: 'How to play' }))
-    expect(screen.queryByText('Erase my progress')).not.toBeInTheDocument()
-    cleanup()
+  describe('the cast', () => {
+    const members = () => screen.getAllByRole('listitem').map(member => within(member).getByRole('heading').textContent)
 
-    const saved = JSON.stringify({ progress: { 11: { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 } }, totalJumps: 9, totalDeaths: 1 })
-    localStorage.setItem('willie-water-drop', saved)
-    open()
-    const ask = () => {
-      fireEvent.click(screen.getByRole('button', { name: 'How to play' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Erase my progress' }))
+    it('keeps everybody but Willie secret until they have been met', () => {
+      open()
+      expect(screen.getByRole('link', { name: 'The cast' })).toHaveAttribute('href', '/cast')
+      cleanup()
+
+      const { container } = open('/cast')
+      expect(members()).toEqual(['Willie'])
+      expect(screen.getByText(`1 of ${CAST.length} met.`)).toBeInTheDocument()
+      // Not even their pictures or a screen reader give them away
+      for (const { name, fact } of CAST.slice(1)) {
+        expect(container.innerHTML).not.toContain(name)
+        expect(container.innerHTML).not.toContain(fact)
+      }
+      expect(container.querySelectorAll('[aria-hidden] .fact-missing')).toHaveLength(CAST.length - 1)
+    })
+
+    it('shows who has been met, with what they have to do with water', () => {
+      localStorage.setItem('willie-water-drop', JSON.stringify({ met: ['goose', 'moon'] }))
+      open('/cast')
+      expect(members()).toEqual(['Willie', 'Goose', 'The moon'])
+      expect(screen.getByText(/makes the tides/)).toBeInTheDocument()
+      cleanup()
+
+      localStorage.setItem('willie-water-drop', JSON.stringify({ met: CAST.map(({ id }) => id) }))
+      const { container } = open('/cast')
+      expect(members()).toEqual(CAST.map(({ name }) => name))
+      expect(screen.getByText(/That's everybody/)).toBeInTheDocument()
+      expect(container.querySelector('.fact-missing')).not.toBeInTheDocument()
+    })
+
+    it('expects nobody who stays away because the player has asked for less motion', () => {
+      const stillness = vi.spyOn(window, 'matchMedia').mockImplementation(query => Object.assign(new EventTarget(), { matches: query.includes('reduced-motion') }) as MediaQueryList)
+      const still = CAST.filter(({ isRestless }) => !isRestless).length
+      open('/cast')
+      expect(screen.getByText(`1 of ${still} met.`)).toBeInTheDocument()
+      cleanup()
+      // Whoever was met before that is still there
+      localStorage.setItem('willie-water-drop', JSON.stringify({ met: ['goose'] }))
+      open('/cast')
+      expect(screen.getByText(`2 of ${still + 1} met.`)).toBeInTheDocument()
+      stillness.mockRestore()
+    })
+  })
+
+  describe('settings', () => {
+    const saved = { progress: { 11: { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 } }, totalJumps: 9, totalDeaths: 1 }
+    const openSettings = () => {
+      open()
+      fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
     }
-    ask()
-    expect(screen.getByText(/best score and water fact on this device/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Keep it' }))
-    expect(localStorage.getItem('willie-water-drop')).toBe(saved)
+    const resetButton = () => screen.getByRole('button', { name: 'Hold to reset progress' })
+    const stored = () => JSON.parse(localStorage.getItem('willie-water-drop')!)
 
-    ask()
-    fireEvent.click(screen.getByRole('button', { name: 'Erase it' }))
-    expect(JSON.parse(localStorage.getItem('willie-water-drop')!).progress).toEqual({})
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    cleanup()
+    it('switches sound and music', () => {
+      openSettings()
+      const sign = within(screen.getByRole('dialog', { name: 'Settings' }))
+      fireEvent.click(sign.getByRole('button', { name: 'Turn music off' }))
+      // The button in the corner knows about it
+      expect(screen.getAllByLabelText('Turn music on')).toHaveLength(2)
+      fireEvent.click(sign.getByRole('button', { name: 'Done' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
 
-    // Nobody has to give up a duck without being told
-    localStorage.setItem('willie-water-drop', JSON.stringify({ ...JSON.parse(saved), ducks: [11] }))
-    open()
-    ask()
-    expect(screen.getByText(/best score, water fact and rubber duck on this device/)).toBeInTheDocument()
+    it('has nothing to reset for a new player', () => {
+      openSettings()
+      expect(resetButton()).toBeDisabled()
+      expect(resetButton()).toHaveAccessibleDescription('There is no progress to reset yet.')
+    })
+
+    it('says what a reset erases', () => {
+      localStorage.setItem('willie-water-drop', JSON.stringify(saved))
+      openSettings()
+      expect(resetButton()).toHaveAccessibleDescription(/best score and water fact on this device, and hides the cast again\. This can't be undone\.$/)
+      cleanup()
+
+      // Nobody has to give up a duck without being told
+      localStorage.setItem('willie-water-drop', JSON.stringify({ ...saved, ducks: [11] }))
+      openSettings()
+      expect(resetButton()).toHaveAccessibleDescription(/best score, water fact and rubber duck on this device/)
+    })
+
+    it('resets progress, but only once the button has been held down', async () => {
+      localStorage.setItem('willie-water-drop', JSON.stringify(saved))
+      openSettings()
+      fireEvent.click(resetButton())
+      fireEvent.pointerDown(resetButton(), { button: 0 })
+      await wait(HOLD_MS - 100)
+      fireEvent.pointerUp(resetButton())
+      await wait(HOLD_MS)
+      expect(stored()).toEqual(saved)
+
+      fireEvent.pointerDown(resetButton(), { button: 0 })
+      await wait(HOLD_MS + 50)
+      expect(stored()).toEqual({ progress: {}, totalJumps: 0, totalDeaths: 0, facts: [], ducks: [], met: [], bumps: {}, taps: 0 })
+      expect(screen.getByText('Your progress has been reset.')).toBeInTheDocument()
+      expect(resetButton()).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Done' })).toHaveFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+      expect(screen.queryByText('Water facts')).not.toBeInTheDocument()
+    })
   })
 
   it('names each screen for the tab, and starts a screen reader at its heading where nothing is highlighted', () => {
@@ -213,7 +297,7 @@ describe('title screen and maps', () => {
     const done = { completed: true, triviaCorrect: true, bestScore: 200, attempts: 1 }
     const progress = Object.fromEntries(levels.filter(level => !level.isBonus).map(({ id }) => [id, done]))
     localStorage.setItem('willie-water-drop', JSON.stringify({ progress, facts: [] }))
-    for (const path of ['/', '/levels', ...[1, 2, 3, 4, 5].map(stop => `/levels?stop=${stop}`), '/facts', '/ending']) {
+    for (const path of ['/', '/levels', ...[1, 2, 3, 4, 5].map(stop => `/levels?stop=${stop}`), '/facts', '/cast', '/ending']) {
       const { container } = open(path)
       const said = [container.textContent, ...[...container.querySelectorAll('[aria-label]')].map(one => one.getAttribute('aria-label'))].join(' ')
       expect(said).not.toMatch(/\bDay ?\d|\bdays\b/i)

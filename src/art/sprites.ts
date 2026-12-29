@@ -10,7 +10,8 @@ import { JET, LUMP, renderGreasy, renderGreasyPortrait, renderJet, renderLump, r
 import { renderHeadlights, renderLandmark, renderStreetLamp } from './landmarks'
 import { renderFlag, renderMap } from './maps'
 import { renderMachine, renderMurk, renderMurkPortrait, renderMurkSpecks, renderMurkWater, renderPlunger, renderPool, renderWave, WAVE } from './murk'
-import { HYDRANT_FRAMES, HYDRANTS, LAUGH_FRAMES, LAUGHING, METER_FRAMES, renderLid, renderRootBall, renderShadow, renderTrafficCone, renderWaterMeter, ROOT_FRAMES, STARTLED_FRAMES } from './obstacles'
+import { LEAK_FRAMES, renderLeakyTap, renderShutTap, SHUT_FRAMES } from './taps'
+import { HYDRANT_FRAMES, HYDRANTS, LAUGH_FRAMES, LAUGHING, METER_FRAMES, renderLid, renderRootBall, renderShadow, renderTrafficCone, renderWaterMeter, ROOT_FRAMES, SMUG, STARTLED_FRAMES, SULKING } from './obstacles'
 import { RHYMES, signName } from '../data/rhymes'
 import { renderBench, renderCloud, renderFountain, renderSignpost, renderTree, renderWaterTower } from './scenery'
 import { renderRoadSign } from './signs'
@@ -201,6 +202,9 @@ export const SPRITES: Record<string, Sprite> = {
   // As he takes off over them
   ...Object.fromEntries(Object.entries(HYDRANTS).map(([name, render]) => [`startled-${name}`, animated(STARTLED_FRAMES, 16, frame => render(frame, 'startled'))])),
   'hydrant-lid': still(renderLid),
+  // Once they have got him, and once he has got the better of them
+  ...Object.fromEntries(Object.entries(SMUG).map(([name, { frames, render }]) => [`grudge-${name}`, animated(frames, name in HYDRANTS ? 12 : 16, render)])),
+  ...Object.fromEntries(Object.entries(SULKING).map(([name, render]) => [`sulking-${name}`, animated(HYDRANT_FRAMES, 5, render)])),
   // Opened for Willie once the work is done, so it is pleased to see him
   'hydrant-open': still(() => HYDRANTS['obsticle-4'](0, 'merry')),
   ...Object.fromEntries(Object.entries(LAUGHING).map(([name, render]) => [name, animated(LAUGH_FRAMES, 12, render)])),
@@ -225,6 +229,10 @@ export const SPRITES: Record<string, Sprite> = {
   'firefly': still(renderFirefly),
   ...Object.fromEntries(Array.from({ length: BLOOMS }, (_, kind) => [`bloom-${kind}`, animated(BLOOM_FRAMES, 16, frame => renderBloom(kind, frame))])),
 
+  // The first is shown by the beat of the music instead of the clock
+  'leaky-tap': animated(LEAK_FRAMES, 12, renderLeakyTap),
+  'leaky-tap-shut': animated(SHUT_FRAMES, 14, renderShutTap),
+
   'bench': still(renderBench),
   'signpost': still(renderSignpost),
   'traffic-cone': still(renderTrafficCone),
@@ -246,6 +254,15 @@ export const SPRITES: Record<string, Sprite> = {
     ...Object.entries(DAY_SPRITES).map(([name, render]) => [daySprite(name, day), still(() => render(day))]),
     ...Object.entries(MOVING_DAY_SPRITES).map(([name, sprite]) => [daySprite(name, day), sprite(day)]),
   ])),
+}
+
+/** What a single drawing of something that moves is called. It is done much sooner than all of them. */
+export const stillOf = (name: string, frame = 0) => `${name}#${frame}`
+
+/** The sprite with this name, or the drawing that stillOf() stands for. */
+export function getSprite(name: string): Sprite {
+  const [whole, frame] = name.split('#')
+  return frame === undefined ? SPRITES[whole] : still(() => SPRITES[whole].render(Number(frame)))
 }
 
 export const isDaySprite = (name: string) => {

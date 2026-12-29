@@ -1,13 +1,15 @@
 import Phaser from 'phaser'
 import { Player, ROAD_SHADOW_TINT } from '../objects/Player'
-import type { Obstacle } from '../objects/Obstacle'
+import { Obstacle } from '../objects/Obstacle'
 import { ObstacleSpawner } from '../objects/ObstacleSpawner'
 import { gameEventEmitter, GameEvents, pendingLevelId, pendingScore, setPendingLevel } from '../events'
 import type { BossFight } from '../objects/BossFight'
 import { BOSS_FIGHTS } from '../objects/bosses'
 import { RoadSigns } from '../objects/RoadSigns'
 import { RunawayDuck } from '../objects/RunawayDuck'
-import { extraSprites, finaleSprites, levelSprites, orderGameSheet, prepareSprite, trafficSprites } from '../textures'
+import { DuckParade } from '../objects/DuckParade'
+import { LeakyTap } from '../objects/LeakyTap'
+import { extraSprites, finaleSprites, grudge, levelSprites, orderGameSheet, prepareSprite, trafficSprites } from '../textures'
 import { clampFrameDelta, toReferenceFrames } from '../timing'
 import { FOREGROUND, LANDSCAPE, pictureSize, sharpness, sunPlace, TOWER, townLine, viewWidth } from '../layout'
 import { play } from '../../audio/effects'
@@ -20,7 +22,7 @@ import { BOSS_SPRITES, daySprite } from '../../art/sprites'
 import { TOWER_FACE_AT } from '../../art/sun'
 import { inLight, RAIN_SLANT, WEATHER } from '../../art/weather'
 import { DRAIN_MS, prefersStillness } from '../../components/ui/Water'
-import { isDuckFound } from '../../hooks/useGameProgress'
+import { countDucks, countTaps, isDuckFound, rivalAt } from '../../hooks/useGameProgress'
 import { getBossScore, getCheckpoint, getCheckpoints, getLevelById, getSpeed } from '../../data/levels'
 import type { LevelConfig } from '../../types'
 
@@ -75,6 +77,14 @@ const PERISCOPE_GAP = [5, 26] as const
 // The score at which a runaway duck may turn up, and how much later it tries again. It has to arrive before the first target.
 const DUCK_DUE = [10, 30] as const
 const DUCK_AGAIN = 100
+// Seconds between one look at who is in the picture and the next, and how much of them has to be in it
+const LOOK_EVERY = 0.1
+const GLIMPSE = 20
+// The same for a leaky tap, and how much later there is another
+const TAP_DUE = [35, 80] as const
+const TAP_AGAIN = [110, 170] as const
+// Any faster, and he would hardly be down again before the next obstacle
+const TAP_TOP_SPEED = 22
 // How far ahead of Willie a flower comes up when he keeps time, and how many there is room for
 const FLOWER_AHEAD = [230, 480] as const
 const MOST_FLOWERS = 18
@@ -124,6 +134,12 @@ export class PlayScene extends Phaser.Scene {
   private fight?: BossFight
   /** The score at which he does. */
   private bossDue = Infinity
+  /** The ones that have been caught. */
+  private parade!: DuckParade
+  private tap!: LeakyTap
+  private tapDue = Infinity
+  /** Whether the player has ever shut one off. */
+  private knowsTaps = false
   private fireflies!: Phaser.GameObjects.Particles.ParticleEmitter
   private hills!: Phaser.GameObjects.TileSprite
   private town!: Phaser.GameObjects.TileSprite
@@ -178,6 +194,10 @@ export class PlayScene extends Phaser.Scene {
   private trailParticles!: Phaser.GameObjects.Particles.ParticleEmitter
   private puffs!: Phaser.GameObjects.Particles.ParticleEmitter
 
+  /** The sprites that have come into the picture so far. */
+  private readonly seen = new Set<string>()
+  private lookWait = 0
+
   constructor() {
     super('PlayScene')
   }
@@ -211,6 +231,8 @@ export class PlayScene extends Phaser.Scene {
     this.rain = this.add.tileSprite(0, 0, width, height, '__DEFAULT').setOrigin(0, 1).setDepth(DEPTH.rain).setVisible(false)
 
     this.duck = new RunawayDuck(this)
+    this.tap = new LeakyTap(this)
+    this.parade = new DuckParade(this, { near: 98, far: 5 })
 
     // Player — gravity and collideWorldBounds settle it on the path
     this.shadow = this.add.image(0, 0, 'shadow').setVisible(false)
@@ -336,6 +358,9 @@ export class PlayScene extends Phaser.Scene {
     return !hasLeft
   }
 
+  /** Gets an obstacle ready to be smug about it. */
+  private bringGrudge = (kind: string) => this.bring([grudge(kind)].filter(name => !this.textures.exists(name)))
+
   /** Sends vehicles along the road, as soon as they have been drawn. */
   private async bringTraffic(config: LevelConfig) {
     const names = trafficSprites(config)
@@ -433,6 +458,9 @@ export class PlayScene extends Phaser.Scene {
     if (hasFireflies) this.fireflies.setTexture('firefly').start()
     else this.fireflies.stop()
 
+    // Whoever it is may turn up at any moment
+    const rival = rivalAt(levelId)
+    if (rival) void this.bringGrudge(rival)
     // Vehicles take on the colour of the day's light; obstacles stay bright so they stand out
     void this.bringTraffic(config)
     for (const names of [finaleSprites(config), ...extraSprites(config)]) void this.bring(names.filter(name => !this.textures.exists(name)))
@@ -450,13 +478,18 @@ export class PlayScene extends Phaser.Scene {
     const obstacleGroup = this.data.get('obstacleGroup') as Phaser.Physics.Arcade.Group
     this.obstacleSpawner?.destroy()
     this.obstacleSpawner = new ObstacleSpawner(this, config, obstacleGroup, from > 0 ? HEAD_START_MS : 0)
-    this.obstacleSpawner.standIn = x => this.releaseDuck(x)
+    this.obstacleSpawner.standIn = x => this.releaseDuck(x) || this.releaseTap(x)
+    this.obstacleSpawner.rival = rival
     this.duck.putAway()
     this.fight?.destroy()
     this.fight = undefined
     // Whoever has only the question left has already dealt with him
     this.bossDue = from > getBossScore(config) ? Infinity : getBossScore(config)
     this.duckDue = config.isBonus || isDuckFound(levelId) ? Infinity : from + Phaser.Math.Between(...DUCK_DUE)
+    this.tap.putAway()
+    // The first level of a stop is over too soon, and a truck can't land on anything
+    this.tapDue = config.levelInDay === 1 || config.playerType === 'jet-willie' ? Infinity : from + Phaser.Math.Between(...TAP_DUE)
+    this.knowsTaps = countTaps() > 0
 
     // Collision — destroy previous collider to avoid accumulation on restart
     this.collider?.destroy()
@@ -491,6 +524,7 @@ export class PlayScene extends Phaser.Scene {
     this.trailParticles.setParticleGravity(0, isSteam ? -120 : 400)
     this.trailParticles.stop()
     this.player.resetJumpCount()
+    this.parade.gather(countDucks(), config.playerType)
 
     if (wait > 0) {
       this.runUp = -wait
@@ -680,7 +714,25 @@ export class PlayScene extends Phaser.Scene {
     this.duckDue = Infinity
     this.jumpParticles.emitParticleAt(this.duck.x, this.duck.y, 12)
     this.duck.pop()
+    this.parade.join()
     gameEventEmitter.emit(GameEvents.DUCK_CAUGHT, { levelId: this.config.id })
+  }
+
+  /** The same goes for a tap. Nothing happens to whoever runs past one. */
+  private releaseTap(x: number): boolean {
+    if (this.score < this.tapDue || this.score >= this.bossDue || this.gameSpeed > TAP_TOP_SPEED || this.tap.isOut || !this.anims.exists('leaky-tap') || !this.anims.exists('leaky-tap-shut')) return false
+    this.tapDue = this.score + Phaser.Math.Between(...TAP_AGAIN)
+    this.tap.release(x, this.config.canvasSize[1])
+    if (!this.knowsTaps) gameEventEmitter.emit(GameEvents.TAP_AHEAD)
+    return true
+  }
+
+  private shutTap() {
+    this.knowsTaps = true
+    this.tap.shut()
+    this.player.hop()
+    this.jumpParticles.emitParticleAt(this.player.getFooting(0).center, this.player.y, 7)
+    gameEventEmitter.emit(GameEvents.TAP_FIXED)
   }
 
   /** Willie landed right on the beat, so a flower comes up ahead of him. It stays there, so the town fills up with them. */
@@ -842,6 +894,7 @@ export class PlayScene extends Phaser.Scene {
     this.runOut = null
     this.physics.pause()
     this.player.reachObjective()
+    this.parade.rest()
 
     gameEventEmitter.emit(GameEvents.OBJECTIVE_REACHED, {
       score: this.score,
@@ -860,7 +913,10 @@ export class PlayScene extends Phaser.Scene {
     this.player.hurt()
     this.trailParticles.stop()
     this.obstacleSpawner.halt()
+    this.parade.tumble(this.config.canvasSize[1])
     obstacle?.settle()
+    // In time for the next run
+    if (obstacle) void this.bringGrudge(obstacle.kind)
     // He is a drop of water, after all
     this.splash(16)
     play('hit')
@@ -885,6 +941,7 @@ export class PlayScene extends Phaser.Scene {
     this.setSunMood(correct ? 'cheering' : 'shocked')
     if (correct) {
       this.player.celebrate()
+      this.parade.cheer()
       this.time.addEvent({ delay: 170, repeat: 5, callback: () => this.splash(7) })
     } else {
       this.player.sob()
@@ -917,6 +974,7 @@ export class PlayScene extends Phaser.Scene {
       if (this.runUp < 0) {
         this.placeShadow()
         this.placeHeadlights()
+        this.leadParade(dt / 1000, false)
       }
       return
     }
@@ -959,6 +1017,7 @@ export class PlayScene extends Phaser.Scene {
     this.passTime(speed, dt)
     this.placeShadow()
     this.placeHeadlights()
+    this.leadParade(seconds, pace > 0.1)
     this.wade()
     this.dance()
 
@@ -966,7 +1025,26 @@ export class PlayScene extends Phaser.Scene {
     this.obstacleSpawner.update(speed, dt)
     this.duck.float(distance, seconds)
     if (this.duck.isCaughtBy(this.player)) this.catchDuck()
+    if (this.tap.isLandedOnBy(this.player)) this.shutTap()
+    this.lookAround(seconds)
     if (this.fight) this.standUpTo(this.fight, dt, distance)
+  }
+
+  /** Says who has come into the picture, once for each of them. Whoever is always there goes without saying. */
+  private lookAround(seconds: number) {
+    this.lookWait -= seconds
+    if (this.lookWait > 0) return
+    this.lookWait = LOOK_EVERY
+    const obstacles = (this.data.get('obstacleGroup') as Phaser.Physics.Arcade.Group).getChildren() as Obstacle[]
+    const passing = [this.bird, this.periscope, this.duck, this.plow, ...this.traffic.flatMap(({ vehicle, passing }) => [vehicle, passing])]
+    for (const one of [...obstacles, ...passing]) {
+      if (!one?.visible) continue
+      const name = one instanceof Obstacle ? one.kind : one.texture.key
+      const { left, right } = one.getBounds()
+      if (this.seen.has(name) || left > this.view - GLIMPSE || right < GLIMPSE) continue
+      this.seen.add(name)
+      gameEventEmitter.emit(GameEvents.CHARACTER_SEEN, name)
+    }
   }
 
   /** What goes on whether or not Willie is running. `speed` is how fast the path goes by. */
@@ -989,6 +1067,7 @@ export class PlayScene extends Phaser.Scene {
       this.updateBird(speed, seconds)
     }
     this.updatePeriscope(speed, seconds)
+    this.tap.pass(speed * toReferenceFrames(dt), speed > 0)
     // The ducks swim against the creek, so they fall behind slowly
     this.ducks.x = Phaser.Math.Wrap(this.ducks.x - (speed * toReferenceFrames(dt) * PACE.town + 5 * seconds), -OUT_OF_VIEW / 2, 1700)
 
@@ -1147,6 +1226,11 @@ export class PlayScene extends Phaser.Scene {
       .setDepth(this.player.depth - 1)
       .setTint(this.player.isOnRoad() ? ROAD_SHADOW_TINT : 0xffffff)
       .setVisible(true)
+  }
+
+  private leadParade(seconds: number, isMoving: boolean) {
+    const ground = this.config.canvasSize[1]
+    this.parade.follow({ ground, ...this.player.getFooting(ground) }, seconds, isMoving, WEATHER[this.config.weather].shadows)
   }
 
   private placeHeadlights() {

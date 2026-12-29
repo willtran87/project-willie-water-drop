@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { DAY_INKS } from '../art/palette'
 import { hasDarkSky } from '../art/weather'
 import { PLACES } from '../art/places'
+import { play } from '../audio/effects'
 import { useSong } from '../audio/music'
 import { MENU_SONG } from '../audio/songs'
 import { FAR_LANE_TINT, FOREGROUND, LANDSCAPE } from '../game/layout'
@@ -11,6 +12,7 @@ import { useScreenName } from '../hooks/useScreenName'
 import { useDrawAhead } from '../hooks/useSpriteImage'
 import { getContinueLevel, isComplete } from '../data/levels'
 import { Logo } from '../components/ui/Logo'
+import { HoldButton } from '../components/ui/HoldButton'
 import { SettingButton } from '../components/ui/SettingButton'
 import { FullScreenIcon, LeaveFullScreenIcon } from '../components/ui/icons'
 import { Character, css, Prop, Scene, Strip, units } from '../components/ui/Scene'
@@ -131,7 +133,7 @@ function CornerButtons({ onAddToHomeScreen }: { onAddToHomeScreen: () => void })
   )
 }
 
-function HowToPlay({ onClose, onStartFresh }: { onClose: () => void; onStartFresh?: () => void }) {
+function HowToPlay({ onClose }: { onClose: () => void }) {
   const steps = [
     { sprite: 'willie-jump', text: `${howToJump()} over hydrants, water meters and tree roots.` },
     { sprite: 'willie-hurt', text: 'Fill the gauge to reach the target. After a bump, carry on from the last valve you passed.' },
@@ -147,21 +149,36 @@ function HowToPlay({ onClose, onStartFresh }: { onClose: () => void; onStartFres
           </li>
         ))}
       </ol>
-      <div className="mt-7 grid justify-items-center gap-5 [@media(height<520px)]:mt-4 [@media(height<520px)]:sm:flex [@media(height<520px)]:sm:items-center">
-        <button data-first data-back onClick={onClose} className="button button-primary w-full">Got it</button>
-        {onStartFresh && <button onClick={onStartFresh} className="text-button shrink-0">Erase my progress</button>}
-      </div>
+      <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full [@media(height<520px)]:mt-4">Got it</button>
     </Sign>
   )
 }
 
-function StartFresh({ onClose, onErase, hasDucks }: { onClose: () => void; onErase: () => void; hasDucks: boolean }) {
+function Settings({ onClose, onReset, hasStarted, hasDucks }: { onClose: () => void; onReset: () => void; hasStarted: boolean; hasDucks: boolean }) {
+  const words = useId()
+  const done = useRef<HTMLButtonElement>(null)
+  const [isReset, setReset] = useState(false)
+  const reset = () => {
+    onReset()
+    setReset(true)
+    play('drain')
+    // There is nothing left to hold down
+    done.current?.focus({ preventScroll: true })
+  }
   return (
-    <Sign title="Erase your progress?">
-      <p className="mt-3 text-lg leading-snug">Every level cleared, best score{hasDucks ? ', water fact and rubber duck' : ' and water fact'} on this device will be gone. This can't be undone.</p>
-      <div className="mt-7 flex flex-wrap gap-4">
-        <button data-first data-back onClick={onClose} className="button button-primary flex-1">Keep it</button>
-        <button onClick={onErase} className="button flex-1">Erase it</button>
+    <Sign title="Settings" spread>
+      <div className="setting-buttons mt-5 [@media(height<520px)]:mt-3">
+        <SettingButton setting="sound" className="button button-with-icon">Sound</SettingButton>
+        <SettingButton setting="music" className="button button-with-icon">Music</SettingButton>
+      </div>
+      <p id={words} role="status" className="mt-7 text-lg leading-snug [@media(height<520px)]:mt-4 [@media(height<520px)]:text-base">
+        {hasStarted
+          ? <>Resetting erases every level cleared, best score{hasDucks ? ', water fact and rubber duck' : ' and water fact'} on this device, and hides the cast again. This can't be undone.</>
+          : isReset ? 'Your progress has been reset.' : 'There is no progress to reset yet.'}
+      </p>
+      <div className="mt-3 grid gap-7 [@media(height<520px)]:grid-cols-[3fr_2fr] [@media(height<520px)]:gap-4">
+        <HoldButton onHeld={reset} disabled={!hasStarted} describedBy={words}>Hold to reset progress</HoldButton>
+        <button ref={done} data-first data-back onClick={onClose} className="button button-primary">Done</button>
       </div>
     </Sign>
   )
@@ -208,15 +225,16 @@ export function TitlePage() {
   useSong(MENU_SONG)
   useScreenName()
   const { state, eraseProgress } = useGameProgress()
-  const [sign, setSign] = useState<'how' | 'about' | 'home-screen' | 'start-fresh' | null>(null)
+  const [sign, setSign] = useState<'how' | 'settings' | 'about' | 'home-screen' | null>(null)
   const level = getContinueLevel(state.progress)
   useDrawAhead(level)
-  const hasStarted = Object.keys(state.progress).length > 0
+  const hasDucks = state.ducks.length > 0
+  const hasStarted = Object.keys(state.progress).length > 0 || state.met.length > 0
   const hasFacts = state.facts.length > 0
   const close = () => setSign(null)
 
-  const play = useRef<HTMLAnchorElement>(null)
-  useEffect(() => { if (highlightsChoices()) play.current?.focus() }, [])
+  const first = useRef<HTMLAnchorElement>(null)
+  useEffect(() => { if (highlightsChoices()) first.current?.focus() }, [])
 
   return (
     <main data-menu className={`screen title-screen ${hasDarkSky(level.day, level.weather) ? 'text-white' : 'text-ink'}`}>
@@ -224,11 +242,17 @@ export function TitlePage() {
       {/* Whatever isn't covered by a button can be poked */}
       <div className="pointer-events-none relative flex h-full flex-col items-center px-5 text-center *:pointer-events-auto">
         <Logo />
-        <div className={`title-menu ${hasFacts ? 'title-menu-full' : ''}`}>
-          <GoLink to="/levels" ref={play} className="button button-primary button-large col-span-2">Play</GoLink>
-          <button onClick={() => setSign('how')} className="button">How to play</button>
-          {hasFacts && <GoLink to="/facts" className="button">Water facts</GoLink>}
-          <GoLink to="/opening" className={`button ${hasFacts ? 'col-span-2' : ''}`}>Replay opening</GoLink>
+        <div className="title-menu">
+          <GoLink to="/levels" ref={first} className="button button-primary button-large">Play</GoLink>
+          <div className="title-row">
+            <button onClick={() => setSign('how')} className="button">How to play</button>
+            <GoLink to="/opening" className="button">Replay opening</GoLink>
+          </div>
+          <div className="title-row">
+            <GoLink to="/cast" className="button">The cast</GoLink>
+            {hasFacts && <GoLink to="/facts" className="button">Water facts</GoLink>}
+            <button onClick={() => setSign('settings')} className="button">Settings</button>
+          </div>
         </div>
         <button onClick={() => setSign('about')} className="credit" style={{ background: css(DAY_INKS[level.day].verge[0]) }}>
           Made for Drinking Water Week in Bloomington, Minnesota
@@ -236,8 +260,8 @@ export function TitlePage() {
       </div>
       {isComplete(state.progress) && <div className="corner absolute left-0 top-0"><GoLink to="/ending" className="button">The ending</GoLink></div>}
       <CornerButtons onAddToHomeScreen={() => setSign('home-screen')} />
-      {sign === 'how' && <HowToPlay onClose={close} onStartFresh={hasStarted ? () => setSign('start-fresh') : undefined} />}
-      {sign === 'start-fresh' && <StartFresh hasDucks={state.ducks.length > 0} onClose={close} onErase={() => { eraseProgress(); close() }} />}
+      {sign === 'how' && <HowToPlay onClose={close} />}
+      {sign === 'settings' && <Settings onClose={close} onReset={eraseProgress} hasStarted={hasStarted} hasDucks={hasDucks} />}
       {sign === 'about' && <About onClose={close} />}
       {sign === 'home-screen' && <AddToHomeScreen onClose={close} hasStarted={hasStarted} />}
     </main>

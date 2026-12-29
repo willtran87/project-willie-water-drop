@@ -16,6 +16,8 @@ const HINT_UNTIL = 70
 // How far past a checkpoint its name stays up
 const CHECKPOINT_SHOWN_FOR = 18
 const DUCK_SHOWN_FOR = 24
+// Long enough for the tap to get to Willie
+const TAP_SHOWN_FOR = 30
 
 interface HudOverlayProps {
   level: LevelConfig
@@ -26,6 +28,10 @@ interface HudOverlayProps {
   duckAt?: number
   /** How far along the player is with the boss, once he has turned up. */
   boss?: BossState
+  /** The score at which this run last shut off a leaky tap. */
+  tapAt?: number
+  /** The score at which a tap came along, if the player has never shut one off. */
+  tapAheadAt?: number
   /** The best score before this run, which is what bonus runs try to beat. */
   best: number
   /** Missing when there is nothing to pause. */
@@ -33,14 +39,21 @@ interface HudOverlayProps {
 }
 
 /** Lies over the sky while a level is played. */
-export function HudOverlay({ level, score, startedFrom = 0, duckAt, boss, best, onPause }: HudOverlayProps) {
+export function HudOverlay({ level, score, startedFrom = 0, duckAt, tapAt, tapAheadAt, boss, best, onPause }: HudOverlayProps) {
   const { day, levelInDay, objective, isBonus, weather, state } = level
   const tip = state ? STATE_INFO[state].tip : levelInDay === 1 ? DAY_INFO[day].tip ?? howToJump() : undefined
   const goal = objective ?? best
   const isRecord = isBonus && best > 0 && score > best
   const checkpoint = getCheckpoint(level, score)
-  const hasPassed = !boss && checkpoint > startedFrom && score - checkpoint < CHECKPOINT_SHOWN_FOR
-  const hasCaught = duckAt !== undefined && score - duckAt < DUCK_SHOWN_FOR
+  const news = [
+    { at: checkpoint > startedFrom ? checkpoint : undefined, shownFor: CHECKPOINT_SHOWN_FOR, text: 'Checkpoint' },
+    { at: tapAheadAt, shownFor: TAP_SHOWN_FOR, text: 'Land on the tap' },
+    { at: tapAt, shownFor: DUCK_SHOWN_FOR, text: 'Leaky tap shut off' },
+    { at: duckAt, shownFor: DUCK_SHOWN_FOR, text: 'Rubber duck caught' },
+  ]
+  // Whichever happened last. The score waits for a boss, so anything still up when he comes would stay there.
+  const latest = boss ? undefined : news.reduce<typeof news[number] | undefined>((latest, item) =>
+    item.at !== undefined && score - item.at < item.shownFor && item.at >= (latest?.at ?? 0) ? item : latest, undefined)
   useEffect(() => { if (isRecord) play('checkpoint') }, [isRecord])
   // What is left to do is all that matters once he is there
   const [name, count, gauge] = boss && level.boss
@@ -72,10 +85,7 @@ export function HudOverlay({ level, score, startedFrom = 0, duckAt, boss, best, 
           {/* A first bonus run has nothing to measure up to */}
           {goal > 0 && <Gauge {...gauge} golden={isRecord} />}
           <p aria-live="polite" className="hud-words absolute left-0 top-full mt-3 text-[1.25rem] sm:text-[1.6rem]">
-            {/* Whichever happened last */}
-            {hasCaught && !(hasPassed && checkpoint > duckAt)
-              ? <span key="duck" className="checkpoint">Rubber duck caught</span>
-              : hasPassed && <span key="valve" className="checkpoint">Checkpoint</span>}
+            {latest && <span key={latest.text} className="checkpoint">{latest.text}</span>}
           </p>
         </div>
         <ScoreMeter score={score} />
