@@ -21,12 +21,28 @@ describe('maps', () => {
   it.each(each)('map %i (%s) has one pipe that goes to every stop in turn', (map, shape) => {
     const stops = mapStops(map, shape)
     const route = mapRoute(map, shape)
-    expect(route).toHaveLength(stops.length)
-    for (const [i, leg] of route.entries()) {
+    for (const [i, leg] of route.slice(0, stops.length).entries()) {
       const [x, y] = leg.at(-1)!
       expect(Math.hypot(x - stops[i][0], y - stops[i][1])).toBeLessThan(0.5)
       if (i > 0) expect(leg[0]).toEqual(route[i - 1].at(-1))
     }
+  })
+
+  it.each(each)('map %i (%s) has a pipe that goes on to the next map, if there is one', (map, shape) => {
+    const route = mapRoute(map, shape)
+    const last = mapStops(map, shape).at(-1)!
+    // The town is all there is, and nothing comes after the last stop
+    if (map === 0 || map === 5) {
+      expect(route.at(-1)!.at(-1)).toEqual(last)
+      return
+    }
+    const way = route.at(-1)!
+    expect(route).toHaveLength(7)
+    expect(way[0]).toEqual(last)
+    const [x, y] = way.at(-1)!
+    expect(x < 0 || x > MAP_SIZE[shape][0]).toBe(true)
+    expect(y).toBeGreaterThan(40)
+    expect(y).toBeLessThan(MAP_SIZE[shape][1] - 40)
   })
 
   it.each(each)('map %i (%s) keeps the pipe off the compass', (map, shape) => {

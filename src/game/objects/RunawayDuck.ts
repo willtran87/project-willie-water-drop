@@ -60,7 +60,7 @@ export class RunawayDuck extends Phaser.GameObjects.Sprite {
     return this.x > left - REACH && this.x < right + REACH && this.middle > top - REACH && this.middle < bottom + REACH
   }
 
-  /** The bubble bursts, and off it goes to wait for Willie at the end of his trip. */
+  /** The bubble bursts, and up it goes. When it comes down again, it is one of the parade. */
   pop() {
     this.isLoose = false
     this.stop().setTexture('rubber-duck').setDepth(150)
