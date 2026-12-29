@@ -248,7 +248,7 @@ export function TitlePage() {
           <div className={`title-row ${hasFinished ? 'title-row-full' : ''}`}>
             <button onClick={() => setSign('how')} className="button">How to play</button>
             <GoLink to="/opening" className="button">Replay opening</GoLink>
-            {hasFinished && <GoLink to="/finale" className="button">Replay ending</GoLink>}
+            {hasFinished && <GoLink to="/finale" className="button">See the ending</GoLink>}
           </div>
           <div className="title-row">
             <GoLink to="/cast" className="button">The cast</GoLink>

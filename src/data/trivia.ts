@@ -157,7 +157,7 @@ const trivia: Record<number, readonly TriviaQuestion[]> = {
     // https://www.epa.gov/watersense/showerheads
     { id: '45-3', question: 'Besides water, what does a shorter hot shower save?', options: ['Sunlight', 'Energy', 'Salt', 'Paper'], correctIndex: 1, fact: 'It takes energy to heat water, so using less hot water can lower two bills at once.' },
     // https://www.epa.gov/watersense/fix-leak-week
-    { id: '45-4', isAboutBoss: true, question: 'What often needs replacing when a toilet like The Phantom Flusher leaks?', options: ['The seat', 'The lid', 'The bathroom floor', 'The flapper'], correctIndex: 3, fact: 'To find a leak, put food coloring in the tank. If color shows up in the bowl within 10 minutes, the toilet leaks.' },
+    { id: '45-4', isAboutBoss: true, question: 'What often needs replacing when a toilet like The Phantom Flusher leaks?', options: ['The seat', 'The mirror', 'The bathroom floor', 'The flapper'], correctIndex: 3, fact: 'The flapper is a rubber part in the tank, and rubber wears out. If food coloring from the tank shows up in the bowl, the toilet leaks.' },
   ],
 
   // Day 5

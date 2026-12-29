@@ -4,7 +4,7 @@ import { WEATHER } from '../art/weather'
 import type { GameState, LevelConfig } from '../types'
 import { BOSS_INFO } from './bosses'
 import { RIVALS } from './hydrants'
-import { getLevelById, isCleared, levels } from './levels'
+import { getLevelById, isBossHelped, isCleared, levels } from './levels'
 
 /** What a character's picture is taken against. */
 type Backdrop = 'path' | 'creek' | 'sky' | 'night'
@@ -106,7 +106,7 @@ export const CAST: readonly CastMember[] = [
 
 /** Somebody's picture as things are now. */
 export const pictureOf = ({ id, picture, helped }: CastMember, progress: GameState['progress']): Picture =>
-  helped && levels.some(level => level.boss === id && isCleared(progress[level.id])) ? helped : picture
+  helped && levels.some(level => level.boss === id && isBossHelped(level, progress[level.id])) ? helped : picture
 
 const idsOf = (sprites: readonly string[]) => CAST.filter(member => member.sprites.some(name => sprites.includes(name))).map(({ id }) => id)
 

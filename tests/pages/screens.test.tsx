@@ -101,7 +101,7 @@ describe('title screen and maps', () => {
     it('offers the ending and the trip on the title screen', () => {
       open()
       expect(screen.getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/levels')
-      expect(screen.getByRole('link', { name: 'Replay ending' })).toHaveAttribute('href', '/finale')
+      expect(screen.getByRole('link', { name: 'See the ending' })).toHaveAttribute('href', '/finale')
       expect(screen.getByRole('link', { name: 'Your trip' })).toHaveAttribute('href', '/ending')
     })
 
@@ -293,7 +293,7 @@ describe('title screen and maps', () => {
     open('/ending')
     expect(screen.getByRole('link', { name: 'Play' })).toBeInTheDocument()
     expect(screen.queryByText('Your trip')).not.toBeInTheDocument()
-    expect(screen.queryByText('Replay ending')).not.toBeInTheDocument()
+    expect(screen.queryByText('See the ending')).not.toBeInTheDocument()
   })
 
   it('never mentions a day of the week to the player', () => {

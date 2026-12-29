@@ -1,10 +1,13 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { LevelStop } from '../../src/components/ui/LevelStop'
 import { BOSS_INFO } from '../../src/data/bosses'
 import { levels } from '../../src/data/levels'
 import type { LevelProgress } from '../../src/types'
+
+// jsdom can't draw them
+vi.mock('../../src/components/ui/Sprite', () => ({ Sprite: ({ name }: { name: string }) => <i data-sprite={name} /> }))
 
 describe('LevelStop', () => {
   it('shows a best score for an incomplete attempt', () => {
@@ -70,5 +73,17 @@ describe('LevelStop', () => {
     expect(screen.getByRole('link')).toHaveTextContent('Best: 500')
     stop(false)
     expect(document.querySelectorAll('.stop-boss')).toHaveLength(1)
+  })
+
+  it('shows a boss as he is now once he has been helped, even before his question is answered', () => {
+    const picture = (bestScore: number, triviaCorrect = false) => {
+      const progress: LevelProgress = { completed: triviaCorrect, bestScore, triviaCorrect, attempts: 1 }
+      const { container, unmount } = render(<MemoryRouter><LevelStop level={levels.find(level => level.boss)!} progress={progress} unlocked place={{}} /></MemoryRouter>)
+      const html = container.querySelector('.stop-boss')!.innerHTML
+      unmount()
+      return html
+    }
+    expect(picture(500)).toBe(picture(500, true))
+    expect(picture(467)).not.toBe(picture(500))
   })
 })

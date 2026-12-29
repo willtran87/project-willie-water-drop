@@ -448,6 +448,9 @@ export class PlayScene extends Phaser.Scene {
     this.periscope.setVisible(false).setTint(light.land)
     this.periscopeWait = Phaser.Math.FloatBetween(...PERISCOPE_GAP)
     if (prefersStillness()) this.ducks.stop()
+    // A boss needs more of the level in view, so he goes first
+    this.fight?.destroy()
+    this.fight = undefined
     this.fitPicture()
     this.waterTower.x = this.waterTowerX
     this.placeTowerFace()
@@ -481,8 +484,6 @@ export class PlayScene extends Phaser.Scene {
     this.obstacleSpawner.standIn = x => this.releaseDuck(x) || this.releaseTap(x)
     this.obstacleSpawner.rival = rival
     this.duck.putAway()
-    this.fight?.destroy()
-    this.fight = undefined
     // Whoever has only the question left has already dealt with him
     this.bossDue = from > getBossScore(config) ? Infinity : getBossScore(config)
     this.duckDue = config.isBonus || isDuckFound(levelId) ? Infinity : from + Phaser.Math.Between(...DUCK_DUE)
@@ -623,7 +624,9 @@ export class PlayScene extends Phaser.Scene {
   /** Far enough in that the whole tank is in view, however large it is drawn. */
   private get waterTowerX(): number {
     const size = this.waterTower.scaleX
-    return Math.min(850 - (size - 1) * 150, this.view - (TOWER.width / 2) * size)
+    // A boss stands at the far end, so there it keeps out from behind him
+    const furthest = this.config.boss ? this.config.canvasSize[0] - 380 : 850
+    return Math.min(furthest - (size - 1) * 150, this.view - (TOWER.width / 2) * size)
   }
 
   /** Sets out everything that stands beside the road. */
@@ -779,6 +782,8 @@ export class PlayScene extends Phaser.Scene {
       if (this.config.state === 'steam') this.puffs.emitParticleAt(px, py - 16, 5)
       else this.jumpParticles.emitParticleAt(px, py)
       this.obstacleSpawner.startleNext(this.player.x + 21, this.player.airTime * 60 * this.gameSpeed)
+      // The score stands still for a boss, but the jumps go on
+      if (this.fight) gameEventEmitter.emit(GameEvents.SCORE_CHANGED, { score: this.score, jumps: this.player.getJumpCount() })
     }
   }
 
@@ -855,8 +860,9 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
-  /** A bump that costs nothing but a moment. */
+  /** A bump that costs nothing but a moment, though it counts as one. */
   private sitDown() {
+    gameEventEmitter.emit(GameEvents.BUMPED)
     this.jumpWanted = 0
     this.player.hurt()
     this.trailParticles.stop()
@@ -1012,9 +1018,9 @@ export class PlayScene extends Phaser.Scene {
       }
     }
 
-    // Rhymes wait for a gap between the benches, which are on the same strip of ground
+    // Rhymes wait for a gap between the benches, which are on the same strip of ground. None begins behind a boss.
     const roadside = this.strips[this.strips.length - 1]
-    this.roadSigns?.update(speed * roadside.pace, dt, this.view, x => roadside.items.some(({ object }) => FURNITURE.test(object.texture.key) && Math.abs(object.x - x) < 110))
+    this.roadSigns?.update(speed * roadside.pace, dt, this.view, x => roadside.items.some(({ object }) => FURNITURE.test(object.texture.key) && Math.abs(object.x - x) < 110), this.fight !== undefined)
 
     this.passTime(speed, dt)
     this.placeShadow()

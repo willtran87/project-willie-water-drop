@@ -97,9 +97,33 @@ describe('the ending', () => {
     leadsToTheTitle()
   })
 
+  it('keeps the screen on, takes the keys, and lets go of both at the end', async () => {
+    const release = vi.fn(async () => {})
+    const request = vi.fn(async () => ({ release }))
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } })
+    open()
+    await download()
+    await wait(100)
+    expect(request).toHaveBeenCalledExactlyOnceWith('screen')
+    expect(screen.getByRole('main')).toHaveFocus()
+    // It is lost while the page is out of view
+    document.dispatchEvent(new Event('visibilitychange'))
+    await wait(100)
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(release).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+    await wait(3500)
+    leadsToTheTitle()
+    expect(release).toHaveBeenCalled()
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(request).toHaveBeenCalledTimes(2)
+    Reflect.deleteProperty(navigator, 'wakeLock')
+  })
+
   it('can be seen again from the title screen', async () => {
     open('/')
-    fireEvent.click(screen.getByRole('link', { name: 'Replay ending' }))
+    fireEvent.click(screen.getByRole('link', { name: 'See the ending' }))
     await wait(3500)
     await download()
     await wait(1000)
@@ -112,7 +136,7 @@ describe('the ending', () => {
     open()
     await wait(100)
     leadsToTheTitle()
-    expect(screen.queryByRole('link', { name: 'Replay ending' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'See the ending' })).not.toBeInTheDocument()
     expect(reel.shown).toEqual([])
   })
 })

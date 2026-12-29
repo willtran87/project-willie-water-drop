@@ -119,6 +119,9 @@ export const isCleared = (progress?: LevelProgress) => Boolean(progress?.complet
 export const isOnlyQuestionLeft = ({ objective }: LevelConfig, progress?: LevelProgress) =>
   Boolean(objective && progress && progress.bestScore >= objective && !isCleared(progress))
 
+/** Whether the level's boss has been helped. That comes before the question. */
+export const isBossHelped = (level: LevelConfig, progress?: LevelProgress) => isCleared(progress) || isOnlyQuestionLeft(level, progress)
+
 type Progress = GameState['progress']
 
 /** What has to be cleared before this level: the one before it, or the last one with a target on the day before. */

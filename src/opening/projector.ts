@@ -4,8 +4,8 @@ import { Stage, Wardrobe } from './stage'
 // More than this can't be told apart in a picture that moves, and a phone has better things to do
 const MOST_PIXELS = 2_100_000
 const MOST_PIXELS_ON_A_PHONE = 1_000_000
-/** Frames that take longer than this on average are too much for this device. */
-const SLOW_SECONDS = 1 / 38
+/** Frames that take longer than this on average are too much for this device. Some only show 30 a second to save power, however few pixels there are. */
+const SLOW_SECONDS = 1 / 26
 const LOWEST_QUALITY = 0.5
 /** The second half of the cast takes about this many times as long to draw as the first. */
 const MORE_WORK = 1.5

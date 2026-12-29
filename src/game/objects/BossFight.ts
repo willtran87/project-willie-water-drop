@@ -93,6 +93,9 @@ const BELOW = 60
 // With a second jump he can clear it altogether. This far behind him, there is no landing on it anymore.
 const PAST = 130
 
+/** When he stands at his place by the edge of the view, wherever that is. */
+const AT_EDGE: readonly Phase[] = ['rumbling', 'rising', 'teaching', 'busy', 'laughing', 'fixed']
+
 export const DEPTH = { behind: 60, between: 61, body: 62, face: 63, thrown: 64, hole: 66, earth: 67, station: 68, cue: 160 }
 
 export abstract class BossFight<A extends Act = Act> {
@@ -106,7 +109,11 @@ export abstract class BossFight<A extends Act = Act> {
   /** Bumps since the round before was over. */
   protected bumps = 0
   protected x = 0
+  /** How much of the level was in view a step ago. */
+  private viewBefore = 0
   protected height: number
+  /** How tall he was when the phase began. */
+  private heightBefore = 0
   /** How much he is shaking, from 1 down to 0. */
   protected wobble = 0
   /** Which act is next, and how many seconds there are until then. */
@@ -229,6 +236,7 @@ export abstract class BossFight<A extends Act = Act> {
   protected begin(phase: Phase) {
     this.phase = phase
     this.age = 0
+    this.heightBefore = this.height
   }
 
   /** Whether a phase has got this many milliseconds in with this step. */
@@ -242,6 +250,9 @@ export abstract class BossFight<A extends Act = Act> {
     this.speed += Phaser.Math.Clamp(change, -EASE * seconds, EASE * seconds)
     this.wobble = Math.max(0, this.wobble - seconds * 2)
     this.point()
+    // A phone can be turned in the middle of it all
+    if (AT_EDGE.includes(this.phase)) this.hole.x = this.x += view - this.viewBefore
+    this.viewBefore = view
 
     this.moveLobs(dt)
     const isHit = this.move(seconds, path, willie)
@@ -297,7 +308,7 @@ export abstract class BossFight<A extends Act = Act> {
       if (outcome !== 'spent') return outcome === 'helped' ? this.accept(outcome) : outcome
       this.rest(willie)
     } else if (phase === 'tired') {
-      this.height = Phaser.Math.Linear(this.tall, this.low, Phaser.Math.Easing.Quadratic.InOut(Math.min(1, age / SINK)))
+      this.height = Phaser.Math.Linear(this.heightBefore, this.low, Phaser.Math.Easing.Quadratic.InOut(Math.min(1, age / SINK)))
       if (age >= SINK + CATCH_BREATH) this.begin('waiting')
     } else if (phase === 'waiting') {
       if (this.goal < willie.left - PAST) return this.tryAgain() as undefined

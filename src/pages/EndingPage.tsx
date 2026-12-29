@@ -7,6 +7,7 @@ import { Prop, Scene, units } from '../components/ui/Scene'
 import { GoLink } from '../components/ui/Water'
 import { getContinueLevel, isComplete } from '../data/levels'
 import { GALLONS_A_YEAR } from '../data/taps'
+import { LANDSCAPE } from '../game/layout'
 import { DUCK_COUNT, useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices } from '../hooks/useMenuKeys'
 import { useScreenName } from '../hooks/useScreenName'
@@ -16,6 +17,8 @@ const count = (number: number, thing: string) => `${number.toLocaleString('en-US
 const DUCK_EVERY = 21
 const DUCK_ROWS = [-27, -52]
 const fromMiddle = (distance: number) => `calc(50% + ${units(distance)})`
+// Everybody he has helped has come to see, on the grass behind him, clear of him and the hydrants
+const HELPED = [['drippy', -202], ['murk', -126], ['al', 40], ['flusher', 95], ['greasy', 141]] as const
 
 /** What the player's trip across town came to, on the morning after: the hydrants Willie has been dodging are opened for him. */
 export function EndingPage() {
@@ -36,6 +39,7 @@ export function EndingPage() {
         distant={<Prop name="water-tower-2" right="var(--tower)" above={-90} className="ending-tower" />}
       >
         <div className="ending-cast">
+          {HELPED.map(([boss, left]) => <Prop key={boss} name={`portrait-${boss}-fixed`} left={fromMiddle(left)} above={LANDSCAPE.furniture} scale={0.32} shadow />)}
           <Prop name="hydrant-open" left={fromMiddle(-255)} scale={1.15} shadow />
           <Prop name="hydrant-open" left={fromMiddle(201)} scale={1.15} shadow />
           <Prop name="willie-cool" left={fromMiddle(-36)} scale={1.4} shadow />

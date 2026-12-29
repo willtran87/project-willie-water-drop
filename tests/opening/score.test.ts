@@ -1,9 +1,17 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { BEATS_IN_BAR, readBar } from '../../src/audio/notation'
 import { programme } from '../../src/opening/orchestra'
 import { reel } from '../../src/opening/film'
 import { SCORE } from '../../src/opening/score'
 import { CUES } from '../../src/opening/script'
+import { rainfall } from '../../src/audio/instruments'
+import { CUES as ENDING_CUES } from '../../src/ending/script'
+import { reelFor } from '../../src/ending/film'
+
+const rain = vi.hoisted(() => ({ patter: vi.fn(), stop: vi.fn() }))
+// Whatever is asked of it, there is more of the same
+const out: AudioNode = new Proxy((() => out) as unknown as AudioNode, { get: () => out })
+vi.mock('../../src/audio/instruments', async original => ({ ...await original<object>(), tone: vi.fn(), noise: vi.fn(), drop: vi.fn(), rainfall: vi.fn(() => rain) }))
 
 describe('the music of the opening', () => {
   it.each(SCORE.map((passage, i) => [i + 1, passage] as const))('can be played in passage %i', (_, { song, at }) => {
@@ -26,6 +34,19 @@ describe('the music of the opening', () => {
     expect(times).toEqual([...times].sort((a, b) => a - b))
     expect(times[0]).toBeGreaterThanOrEqual(0)
     expect(times[times.length - 1]).toBeLessThan(CUES.end)
+  })
+
+  it.each([
+    ['opening', reel, CUES.storm, CUES.valves[0]],
+    ['ending', reelFor({ questions: 1, jumps: 1, bumps: 1, ducks: 1 }), ENDING_CUES.turns, ENDING_CUES.pipe],
+  ])('rains in the %s for somebody who comes back in the middle of it', (_, film, starts, stops) => {
+    for (const from of [starts, (starts + stops) / 2]) {
+      vi.clearAllMocks()
+      programme(film).filter(({ at, isMusic }) => !isMusic && at >= from && at <= stops)
+        .forEach(({ at, play }) => play({ music: out, effects: out, side: () => out }, at))
+      expect(rainfall).toHaveBeenCalledOnce()
+      expect(rain.stop).toHaveBeenCalledOnce()
+    }
   })
 
   it('leaves the last drip on its own', () => {

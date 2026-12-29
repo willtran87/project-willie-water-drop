@@ -78,8 +78,9 @@ export function sounds(ducks: number): (readonly [at: number, sound: Sound])[] {
     [CUES.steam + 0.6, (out, at) => whoosh(out, at, CUES.cloud - CUES.steam - 0.8, 0.08)],
     [55.1, (out, at) => { for (const after of [0, 0.3]) tone(out, at + after, { wave: 'sawtooth', pitch: 330, to: 440, glide: 0.08, attack: 0.02, hold: 0.08, decay: 0.08, level: 0.025 }) }],
     [CUES.cloud + 0.5, (out, at) => thunder(out, at, 0.14)],
-    [CUES.turns, (out, at) => { rain = rainfall(out, at, 0.06); drop(out, at, 520, 0.3, 0.1) }],
-    ...patter.map(when => [when, (_out: AudioNode, at: number) => rain?.patter(at + Math.random() * 0.1)] as const),
+    [CUES.turns, (out, at) => drop(out, at, 520, 0.3, 0.1)],
+    // Whoever has been away for a moment may come back in the middle of it
+    ...patter.map(when => [when, (out: AudioNode, at: number) => (rain ??= rainfall(out, at, 0.06)).patter(at + Math.random() * 0.1)] as const),
     [CUES.falls, (out, at) => {
       tone(out, at, { pitch: 1700, to: 330, glide: CUES.lands - CUES.falls, attack: 0.1, hold: CUES.lands - CUES.falls - 0.2, decay: 0.08, level: 0.05, vibrato: true })
       whoosh(out, at + 0.2, CUES.lands - CUES.falls - 0.3, 0.1)

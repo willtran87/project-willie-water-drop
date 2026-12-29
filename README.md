@@ -205,7 +205,7 @@ Every time the game is loaded, it first asks whether to play a 90-second film or
 
 ### The Ending
 
-Clearing the last level leads to a film of 76 seconds: the water comes back, the bosses are all doing fine, and Willie goes once around the water cycle, from steam to rain to somebody's tap. It counts the player's own questions, jumps and bumps, and every rubber duck they have caught walks by. It can be skipped like the opening, and it leads to the title screen, too. From then on, the title screen has **Replay ending**, and **Your trip**, which adds everything up.
+Clearing the last level leads to a film of 76 seconds: the water comes back, the bosses are all doing fine, and Willie goes once around the water cycle, from steam to rain to somebody's tap. It counts the player's own questions, jumps and bumps, and every rubber duck they have caught walks by. It can be skipped like the opening, and it leads to the title screen, too. From then on, the title screen has **See the ending**, and **Your trip**, which adds everything up, with everybody Willie has helped there to see it.
 
 ### Controls
 
@@ -268,10 +268,10 @@ A boss waits at the end of every stop, at 400 points in level 5. The score stops
 | Drip Training | **Drippy**, a leaky faucet | Shakes drips out of his spout | Hops over them, then lands on his handle to tighten it |
 | Double Splash | **The Murk**, a heap of cloudy water | Sends short and long waves | Jumps or double jumps them, then lands on the plunger of a machine that clumps, sinks and filters the dirt |
 | Current Affairs | **Al G. Bloom**, algae in a pond | Eats every leaf that blows past | Catches the leaves and hops over the bags, until Al has nothing left to grow on |
-| Meter Madness | **The Phantom Flusher**, a toilet that runs at night | Drops heaps of water meters | Follows the dyed water over or under them, then lands on his handle |
+| Meter Madness | **The Phantom Flusher**, a toilet that runs at night | Drops heaps of water meters | Follows the dyed water over or under them, then lands on his lid |
 | Jet-Willie | **Big Greasy**, a lump of grease and wipes | Rolls lumps down both lanes | Dodges them, then drives into his lane to wash him away |
 
-Before the first round, the player is shown how it is done, usually by a helpful little drop. Nobody can lose: after a bump the boss giggles, and the round starts again a little slower and with less to it. Whoever jumps right over the handle gets another go. Bosses are helped in the end, not beaten, and the question afterwards is about what the player has just done. Anyone with only the question left doesn't meet the boss again.
+Before the first round, the player is shown how it is done. Nobody can lose: after a bump the boss giggles, and the round starts again a little slower and with less to it. These bumps only count toward the total in **Your trip**. Whoever jumps right over the thing to land on gets another go. Bosses are helped in the end, not beaten, and the question afterwards is about the problem the player has just helped with. Anyone with only the question left doesn't meet the boss again.
 
 `ROUNDS` in each boss's file in `src/game/objects/` sets the speed of the rounds and what happens in them. The tests play every fight from start to finish and check that the jumps leave room for error, so run them after changing it. `BOSSES` in `src/data/levels.ts` says which level has which boss.
 
@@ -279,7 +279,7 @@ Before the first round, the player is shown how it is done, usually by a helpful
 
 Every level with a target hides one rubber duck in a soap bubble, 25 in all. Willie catches it by jumping at it, or by driving into it in the right lane at Jet-Willie. It is saved at once, whatever becomes of the run, and never comes back to that level. A duck he misses tries again 100 points later. A caught duck sits beside its level's valve on the map, and the town map shows one at every stop whose five have all been caught. They line up in the ending and in **Your trip**.
 
-Caught ducks follow Willie through every level, and copy each jump a moment later. There isn't much room behind him, so they climb on top of each other: all 25 make a wobbly stack taller than he is. A bump knocks them over. At Jet-Willie they run after the truck, and change lanes with it. They are only for show and never touch anything.
+Caught ducks follow Willie through every level, and copy each jump a moment later. There isn't much room behind him, so they climb on top of each other: all 25 make a wobbly stack taller than he is. A bump that ends the run knocks them over. At Jet-Willie they run after the truck, and change lanes with it. They are only for show and never touch anything.
 
 A duck always takes the place of an obstacle, so jumping at one never lands Willie on anything.
 
@@ -329,7 +329,7 @@ After the first visit the game opens without a connection. A new version is used
 
 ### New Versions
 
-A page that is left open keeps running the version it was opened with. So whenever the player changes screens or comes back to the page, the game looks for a newer version, and loads it once they are on the title screen. It never does that during a level, in full screen, after the player has pressed something, or while there is progress that the browser won't keep. Afterwards they are back on the title screen, without being asked about the opening again. Like playing offline, this only works in a build.
+A page that is left open keeps running the version it was opened with. So whenever the player changes screens or comes back to the page, the game looks for a newer version, and loads it once they are on the title screen. It never does that during a level, in full screen, after the player has pressed something, while a sign is open, or while there is progress that the browser won't keep. Afterwards they are back on the title screen, without being asked about the opening again. Like playing offline, this only works in a build.
 
 ### Starting Again
 
@@ -345,7 +345,7 @@ The game uses a hybrid React + Phaser architecture:
 
 - **React** handles routing, UI overlays (HUD, game over, trivia), and state persistence
 - **Phaser** handles rendering, physics, input, and gameplay logic
-- **Event bridge** (`gameEventEmitter`) connects the two — React emits `RESTART`, `PAUSE`, `RESUME`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `GAME_STARTED`, `SCORE_CHANGED`, `DUCK_CAUGHT`, `TAP_AHEAD`, `TAP_FIXED`, `BOSS_CHANGED`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
+- **Event bridge** (`gameEventEmitter`) connects the two — React emits `RESTART`, `PAUSE`, `RESUME`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `GAME_STARTED`, `SCORE_CHANGED`, `DUCK_CAUGHT`, `TAP_AHEAD`, `TAP_FIXED`, `BOSS_CHANGED`, `BUMPED`, `CHARACTER_SEEN`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
 - **`pendingLevelId`** tells each new game which level to start with. Every level gets a game of its own
 
 ### Sound and Music

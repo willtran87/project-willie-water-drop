@@ -44,5 +44,10 @@ function saveForOffline() {
   navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {})
 }
 
-/** Fetches the game in the background once the first screen is up, so that it is there when Play is pressed. */
-export const fetchGameSoon = () => whenDrawn(() => { load().then(saveForOffline, () => {}) })
+/** Fetches the game in the background once the first screen is up, so that it is there when Play is pressed. The films come after it. */
+export const fetchGameSoon = () => whenDrawn(() => {
+  load().then(() => {
+    saveForOffline()
+    return Promise.all([import('../opening/film'), import('../ending/film')])
+  }).catch(() => {})
+})

@@ -34,15 +34,18 @@ const CHECK_MS = 900
 
 const fromMiddle = (distance: number) => `calc(50% + ${units(distance)})`
 
+/** Keeps Jet-Willie on one line. */
+const unbroken = (title: string) => title.replace('-', '-\u2060')
+
 /** What to offer after a level: the button, and a line about it. */
 function describeNext(level: LevelConfig, next: LevelConfig): [action: string, about: string] {
   const { title } = DAY_INFO[next.day]
   if (next.isBonus) {
-    const where = next.day === level.day ? '' : ` at ${title}`
+    const where = next.day === level.day ? '' : ` at ${unbroken(title)}`
     return ['Play the bonus run', `The bonus run${where} has no target, so go as far as you can.`]
   }
-  if (next.day > level.day) return [`Go to ${title}`, `Next stop: ${title}.`]
-  if (next.day < level.day) return [`Go to ${title}`, `${title} still has levels to clear.`]
+  if (next.day > level.day) return [`Go to ${title}`, `Next stop: ${unbroken(title)}.`]
+  if (next.day < level.day) return [`Go to ${title}`, `${unbroken(title)} still has levels to clear.`]
   return ['Next level', `Next up is ${LEVEL_NAMES[next.levelInDay]}, with a target of ${next.objective}.`]
 }
 
@@ -63,16 +66,16 @@ export function LevelClearedOverlay({ level, score, jumps, progress, beaten, bum
 
   const loser = beaten ? RIVALS[beaten] : undefined
   const inTruck = level.playerType === 'jet-willie'
-  const mended = level.boss && <Prop name={`portrait-${level.boss}-fixed`} left={fromMiddle(isStopDone ? 62 : 70)} scale={0.62} shadow />
+  const mended = level.boss && <Prop name={`portrait-${level.boss}-fixed`} left={fromMiddle(isStopDone ? 48 : 70)} scale={0.62} shadow />
   const picture = isStopDone ? (
     // The hydrants he has been jumping over are opened for him
     <div className="stop-picture framed">
-      <Scene day={day} density={1} sunLeft="80%" landmark="30%" cheering>
+      <Scene day={day} density={1} sunLeft="20%" landmark="30%" cheering>
         <Prop name="hydrant-open" left={fromMiddle(-255)} scale={1.15} shadow />
         <Prop name="hydrant-open" left={fromMiddle(201)} scale={1.15} shadow />
         {inTruck
-          ? <Prop name="jet-willie-cool" left={fromMiddle(-140)} scale={0.7} shadow />
-          : <Prop name="willie-cool" left={fromMiddle(-60)} scale={1.35} shadow />}
+          ? <Prop name="jet-willie-cool" left={fromMiddle(-184)} scale={0.7} shadow />
+          : <Prop name="willie-cool" left={fromMiddle(-120)} scale={1.35} shadow />}
         {mended}
         <HydrantSpray />
       </Scene>
