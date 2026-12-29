@@ -132,6 +132,11 @@ describe('title screen and maps', () => {
     expect(screen.getByRole('link', { name: /Stream Run.*0 of 3 found/ })).toHaveAttribute('href', '/game/23')
     expect(screen.getByText('Clear level 4 first')).toBeInTheDocument()
 
+    // Nothing flows to a stop that is still locked
+    fireEvent.click(screen.getByRole('button', { name: /^Current Affairs/ }))
+    expect(screen.getByText('Clear Double Splash first')).toBeInTheDocument()
+    expect(document.querySelector('.main-full')).not.toBeInTheDocument()
+
     fireEvent.click(screen.getByRole('button', { name: /^Drip Training/ }))
     expect(screen.getByText('Less than 1%')).toBeInTheDocument()
     expect(screen.queryByText('Evaporation')).not.toBeInTheDocument()

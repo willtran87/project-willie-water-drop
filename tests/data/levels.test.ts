@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { hasDarkSky } from '../../src/art/weather'
-import { getCheckpoint, getCheckpoints, getContinueLevel, getLevelById, getNextLevel, getSpeed, isComplete, levels } from '../../src/data/levels'
+import { getCheckpoint, getCheckpoints, getContinueLevel, getLevelById, getNextLevel, getSpeed, howToUnlock, isComplete, isUnlocked, levels } from '../../src/data/levels'
 
 const cleared = (...ids: number[]) => Object.fromEntries(ids.map(id => [id, { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 }]))
 const goals = levels.filter(level => !level.isBonus).map(level => level.id)
@@ -21,11 +21,40 @@ describe('levels', () => {
     expect(getNextLevel(getLevelById(from)!)?.id).toBe(to)
   })
 
+  it('opens one level at a time, all the way across town', () => {
+    const open = (...ids: number[]) => levels.filter(level => isUnlocked(level, cleared(...ids))).map(level => level.id)
+    expect(open()).toEqual([11])
+    // Every level cleared opens the next, and the last of a day opens its bonus run as well
+    goals.forEach((id, i) => {
+      const before = open(...goals.slice(0, i))
+      const opened = open(...goals.slice(0, i + 1)).filter(other => !before.includes(other))
+      expect(opened).toEqual([id % 10 === 5 ? id + 1 : [], goals[i + 1] ?? []].flat())
+    })
+    expect(open(...goals)).toHaveLength(30)
+  })
+
+  it('takes the right answer as well as the target to open a level', () => {
+    const unanswered = { 11: { completed: true, triviaCorrect: false, bestScore: 100, attempts: 1 } }
+    expect(isUnlocked(getLevelById(12)!, unanswered)).toBe(false)
+  })
+
+  it('keeps open what was cleared when every day was open', () => {
+    const open = (id: number) => isUnlocked(getLevelById(id)!, cleared(11, 31, 32))
+    expect([12, 31, 32, 33].map(open)).toEqual([true, true, true, true])
+    expect([13, 21, 34, 36, 41].map(open)).toEqual([false, false, false, false, false])
+  })
+
+  it('says what to clear first', () => {
+    expect([13, 16, 21, 51].map(id => howToUnlock(getLevelById(id)!))).toEqual(['Clear level 2 first', 'Clear level 5 first', 'Clear Drip Training first', 'Clear Meter Madness first'])
+  })
+
   it('carries on from the latest day the player has reached', () => {
     const tried = { completed: false, triviaCorrect: false, bestScore: 90, attempts: 1 }
     expect(getContinueLevel({}).id).toBe(11)
     expect(getContinueLevel(cleared(11, 12)).id).toBe(13)
-    expect(getContinueLevel({ ...cleared(11), 31: tried }).id).toBe(31)
+    expect(getContinueLevel({ ...cleared(11, 31), 32: tried }).id).toBe(32)
+    // It was open once, but no longer is
+    expect(getContinueLevel({ ...cleared(11), 31: tried }).id).toBe(12)
     expect(getContinueLevel(cleared(21, 22, 23, 24, 25)).id).toBe(31)
   })
 

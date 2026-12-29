@@ -16,7 +16,7 @@ import { useGo, useWash } from '../components/ui/Water'
 import { useScores } from '../hooks/useScores'
 import { saveLevelAttemptSnapshot, useGameProgress } from '../hooks/useGameProgress'
 import { gameEventEmitter, GameEvents, setPendingLevel } from '../game/events'
-import { getLevelById, isComplete } from '../data/levels'
+import { getLevelById, howToUnlock, isComplete } from '../data/levels'
 import { pickQuestion } from '../data/trivia'
 import type { LevelConfig } from '../types'
 import { NotFoundPage } from './NotFoundPage'
@@ -26,7 +26,15 @@ export function GamePage() {
   const level = getLevelById(Number(levelId))
   if (!level) return <NotFoundPage message="There is no level with that number." />
   // Each level starts afresh, with its own title card while it is drawn
-  return <LevelView key={level.id} level={level} />
+  return <LevelGate key={level.id} level={level} />
+}
+
+/** The maps only lead to open levels, but an address can lead to any of them. */
+function LevelGate({ level }: { level: LevelConfig }) {
+  const { isLevelUnlocked } = useGameProgress()
+  return isLevelUnlocked(level.id)
+    ? <LevelView level={level} />
+    : <NotFoundPage message={`This level is locked. ${howToUnlock(level)}.`} />
 }
 
 function LevelView({ level }: { level: LevelConfig }) {

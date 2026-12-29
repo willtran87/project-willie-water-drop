@@ -3,12 +3,12 @@ import { useSearchParams } from 'react-router'
 import { useSong } from '../audio/music'
 import { MENU_SONG } from '../audio/songs'
 import { BackLink } from '../components/ui/BackLink'
-import { CheckIcon } from '../components/ui/icons'
+import { CheckIcon, LockIcon } from '../components/ui/icons'
 import { LevelStop } from '../components/ui/LevelStop'
 import { MapSheet, useMapAhead } from '../components/ui/MapSheet'
 import { GoLink } from '../components/ui/Water'
 import { DAY_INFO, DAYS } from '../data/days'
-import { getContinueLevel, getLevelsByDay, isCleared, isComplete } from '../data/levels'
+import { getContinueLevel, getLevelsByDay, howToUnlock, isCleared, isComplete, isUnlocked } from '../data/levels'
 import { useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices } from '../hooks/useMenuKeys'
 import { useDrawAhead } from '../hooks/useSpriteImage'
@@ -48,11 +48,24 @@ function TownMap() {
         supplied={DAYS.map((_, i) => i === 0 || isComplete(progress, DAYS[i - 1]))}
         stop={stop}
         current={current}
-        legend="Follow the water main across town. Choose a stop to see its levels."
+        legend="Follow the water main across town. Complete a stop to open the next."
       >
         {places => (
           <ol ref={stops}>
             {DAYS.map((day, i) => {
+              const [first] = getLevelsByDay(day)
+              if (!isUnlocked(first, progress)) return (
+                <li key={day} className="stop map-stop map-place" style={places[i]}>
+                  <div className="stop-label">
+                    <span className="valve valve-shut"><LockIcon /></span>
+                    <span className="map-tag">
+                      <span className="map-name">{DAY_INFO[day].title}</span>
+                      {/* The lock says as much to anyone who can see it */}
+                      <span className="sr-only">{howToUnlock(first)}</span>
+                    </span>
+                  </div>
+                </li>
+              )
               const isDone = isComplete(progress, day)
               // The bonus run is an extra
               const levels = getLevelsByDay(day).filter(level => !level.isBonus)
@@ -129,11 +142,12 @@ function DayMap({ day }: { day: number }) {
 export function LevelSelectPage() {
   const [searchParams] = useSearchParams()
   useSong(MENU_SONG)
+  const { isLevelUnlocked } = useGameProgress()
   const day = Number(searchParams.get('stop'))
 
   return (
     <main data-menu className="screen map-screen">
-      {DAYS.includes(day)
+      {DAYS.includes(day) && isLevelUnlocked(getLevelsByDay(day)[0].id)
         ? (
           <>
             <MapHeader title={DAY_INFO[day].title} back="Town map" backTo="/levels" />

@@ -166,6 +166,8 @@ A jump asked for just before landing still counts.
 
 **Play** opens the map of the town. Choosing a stop there opens its own map, and choosing a level there starts it. The button in the corner always leads one step back up.
 
+Everything opens in order. A level opens once the one before it is cleared, a stop once the one before it is complete, and a bonus run once level 5 of its stop is cleared. Levels and stops that aren't open yet show a lock. Stops used to be open from the start, so levels cleared back then stay open.
+
 Each stop introduces new mechanics. Levels 1-5 have score targets (100-500 pts); Level 6 is a bonus with no objective. Clearing levels 1-5 completes a stop, and completing all five leads to the ending.
 
 | Stop | Name | Mechanic |

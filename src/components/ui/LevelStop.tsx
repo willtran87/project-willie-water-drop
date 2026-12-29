@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { isCleared, LEVEL_NAMES } from '../../data/levels'
+import { howToUnlock, isCleared, LEVEL_NAMES } from '../../data/levels'
 import type { LevelConfig, LevelProgress } from '../../types'
 import { LockIcon } from './icons'
 import { Sprite } from './Sprite'
@@ -37,7 +37,7 @@ export function LevelStop({ level, progress, unlocked, supplied = false, current
 
   const look = !unlocked ? 'valve-shut' : cleared ? 'valve-open' : current ? 'valve-next' : ''
   const standing = !unlocked
-    ? `Clear level ${levelInDay - 1} first`
+    ? howToUnlock(level)
     : note ?? (hasBestScore
       ? <><span>Best: {bestScore}</span>{!cleared && objective && <span> of {objective}</span>}</>
       : objective ? `Reach ${objective}` : 'Bonus run')

@@ -1,4 +1,5 @@
 import type { GameState, LevelConfig, LevelProgress, PairPattern, Weather } from '../types'
+import { DAY_INFO } from './days'
 
 // Day-specific settings. Each day was tuned so that it can always be cleared with some room for error.
 const DAY_DEFAULTS: Record<number, Partial<LevelConfig>> = {
@@ -104,6 +105,19 @@ export const isCleared = (progress?: LevelProgress) => Boolean(progress?.complet
 
 type Progress = GameState['progress']
 
+/** What has to be cleared before this level: the one before it, or the last one with a target on the day before. */
+const getLevelBefore = ({ id, day, levelInDay }: LevelConfig) => getLevelById(levelInDay > 1 ? id - 1 : (day - 1) * 10 + 5)
+
+/** Whether a level is open. Days used to be open from the start, so whatever was cleared back then stays open. */
+export function isUnlocked(level: LevelConfig, progress: Progress): boolean {
+  const before = getLevelBefore(level)
+  return !before || isCleared(progress[before.id]) || isCleared(progress[level.id])
+}
+
+/** What to tell a player who can't open a level yet. */
+export const howToUnlock = ({ day, levelInDay }: LevelConfig) =>
+  `Clear ${levelInDay > 1 ? `level ${levelInDay - 1}` : DAY_INFO[day - 1]?.title} first`
+
 /** Whether every level with a target has been cleared, on one day or on all of them. */
 export function isComplete(progress: Progress, day?: number): boolean {
   return levels.every(level => level.isBonus || (day && level.day !== day) || isCleared(progress[level.id]))
@@ -116,12 +130,12 @@ export function getNextLevel({ id, day, levelInDay }: LevelConfig, progress: Pro
 }
 
 /**
- * Where the player left off: the first level still to clear on the latest day they have played, then any they
- * skipped. Once everything is cleared, the bonus run with the lowest best score.
+ * Where the player left off: the first open level still to clear on the latest day they have played, then any they
+ * skipped back when they could. Once everything is cleared, the bonus run with the lowest best score.
  */
 export function getContinueLevel(progress: Progress): LevelConfig {
   const latest = levels.filter(({ id }) => progress[id]).pop() ?? levels[0]
-  const waiting = levels.filter(level => !level.isBonus && !isCleared(progress[level.id]))
+  const waiting = levels.filter(level => !level.isBonus && !isCleared(progress[level.id]) && isUnlocked(level, progress))
   if (waiting.length > 0) return waiting.find(level => level.day >= latest.day) ?? waiting[0]
   const best = ({ id }: LevelConfig) => progress[id]?.bestScore ?? 0
   return levels.filter(level => level.isBonus).reduce((lowest, level) => best(level) < best(lowest) ? level : lowest)

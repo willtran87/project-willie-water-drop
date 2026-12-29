@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react'
 import type { GameState, LevelProgress } from '../types'
-import { levels } from '../data/levels'
+import { getLevelById, isUnlocked } from '../data/levels'
 import { getQuestions } from '../data/trivia'
 
 const STORAGE_KEY = 'willie-water-drop'
@@ -89,16 +89,8 @@ export function useGameProgress() {
   const [state, setState] = useState<GameState>(loadState)
 
   const isLevelUnlocked = useCallback((levelId: number): boolean => {
-    const level = levels.find(l => l.id === levelId)
-    if (!level) return false
-    if (level.levelInDay === 1) return true
-    if (level.isBonus) return true
-    const prevLevel = levels.find(
-      l => l.day === level.day && l.levelInDay === level.levelInDay - 1
-    )
-    if (!prevLevel) return false
-    const prevProgress = state.progress[prevLevel.id]
-    return prevProgress?.completed === true && prevProgress?.triviaCorrect === true
+    const level = getLevelById(levelId)
+    return level !== undefined && isUnlocked(level, state.progress)
   }, [state])
 
   const recordLevelAttempt = useCallback((levelId: number, score: number, jumps = 0) => {

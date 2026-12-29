@@ -3,12 +3,19 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { LevelSelectPage } from '../../src/pages/LevelSelectPage'
 
+const clear = (...ids: number[]) => {
+  const progress = Object.fromEntries(ids.map(id => [id, { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 }]))
+  localStorage.setItem('willie-water-drop', JSON.stringify({ progress, totalJumps: 0, totalDeaths: 0, facts: [] }))
+}
+const upTo = (day: number) => Array.from({ length: day }, (_, i) => [1, 2, 3, 4, 5].map(level => (i + 1) * 10 + level)).flat()
+
 describe('LevelSelectPage', () => {
   beforeEach(() => {
     localStorage.clear()
   })
 
   it('opens the stop in the address', () => {
+    clear(...upTo(4))
     render(
       <MemoryRouter initialEntries={['/levels?stop=5']}>
         <LevelSelectPage />
@@ -18,18 +25,43 @@ describe('LevelSelectPage', () => {
     expect(screen.getByRole('heading', { name: 'Jet-Willie' })).toBeInTheDocument()
   })
 
-  it('shows the whole town when no stop is asked for, or one that is not there', () => {
-    for (const address of ['/levels', '/levels?stop=99']) {
+  it('shows the whole town when no stop is asked for, or one that is not there or still locked', () => {
+    for (const address of ['/levels', '/levels?stop=99', '/levels?stop=2']) {
       const { unmount } = render(<MemoryRouter initialEntries={[address]}><LevelSelectPage /></MemoryRouter>)
       expect(screen.getByRole('heading', { name: 'Bloomington' })).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'Drip Training, 0 of 5 levels cleared' })).toHaveAttribute('href', '/levels?stop=1')
-      expect(screen.getByRole('link', { name: /^Jet-Willie,/ })).toHaveAttribute('href', '/levels?stop=5')
+      expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/', '/levels?stop=1'])
+      expect(screen.getByText('Jet-Willie')).toBeInTheDocument()
+      expect(screen.getByText('Clear Meter Madness first')).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'Title screen' })).toHaveAttribute('href', '/')
       unmount()
     }
   })
 
+  it('opens a stop once the one before it is complete', () => {
+    const stops = () => screen.getAllByRole('link').map(link => link.getAttribute('href')).filter(href => href?.includes('stop='))
+    clear(11, 12, 13, 14)
+    const { unmount } = render(<MemoryRouter initialEntries={['/levels']}><LevelSelectPage /></MemoryRouter>)
+    expect(stops()).toEqual(['/levels?stop=1'])
+    unmount()
+    clear(...upTo(1))
+    render(<MemoryRouter initialEntries={['/levels']}><LevelSelectPage /></MemoryRouter>)
+    expect(stops()).toEqual(['/levels?stop=1', '/levels?stop=2'])
+  })
+
+  it('opens the bonus run after the last level of a stop', () => {
+    clear(11, 12, 13, 14)
+    const { unmount } = render(<MemoryRouter initialEntries={['/levels?stop=1']}><LevelSelectPage /></MemoryRouter>)
+    expect(screen.queryByRole('link', { name: /Free Flow/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Clear level 5 first')).toBeInTheDocument()
+    unmount()
+    clear(...upTo(1))
+    render(<MemoryRouter initialEntries={['/levels?stop=1']}><LevelSelectPage /></MemoryRouter>)
+    expect(screen.getByRole('link', { name: /Free Flow/ })).toHaveAttribute('href', '/game/16')
+  })
+
   it('goes back from a stop to the town', () => {
+    clear(...upTo(2))
     render(<MemoryRouter initialEntries={['/levels?stop=3']}><LevelSelectPage /></MemoryRouter>)
     expect(screen.getByRole('link', { name: 'Town map' })).toHaveAttribute('href', '/levels')
   })
