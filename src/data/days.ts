@@ -1,8 +1,8 @@
 export interface DayInfo {
   title: string
   flavor: string
-  /** How the day is played, shown during its first level. */
-  tip: string
+  /** What is new about playing this day, shown during its first level. The first day explains how to jump. */
+  tip?: string
 }
 
 export const DAYS = [1, 2, 3, 4, 5]
@@ -11,7 +11,6 @@ export const DAY_INFO: Record<number, DayInfo> = {
   1: {
     title: 'Drip Training',
     flavor: "Welcome to Water Week. Willie is a tiny water drop learning the ropes around Bloomington's pipes, hydrants, and meters.",
-    tip: 'Press Space, click or tap to jump',
   },
   2: {
     title: 'Double Splash',

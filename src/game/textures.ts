@@ -1,5 +1,6 @@
 import type Phaser from 'phaser'
 import { spriteSheet } from '../art/canvas'
+import { orderSheet } from '../art/studio'
 import { PLACES } from '../art/places'
 import { daySprite, isDaySprite, SPRITES } from '../art/sprites'
 import type { LevelConfig } from '../types'
@@ -19,15 +20,15 @@ const ANIMATIONS = [
   { key: 'anim-utility-truck', sprite: 'utility-truck', frameRate: 10 },
 ]
 
-const DAYLIGHT_ONLY = [...TRAFFIC, 'water-fountain', 'traffic-cone']
+const DAYLIGHT_ONLY = ['water-fountain', 'traffic-cone']
 const NIGHT_ONLY = ['street-lamp', 'headlights']
 const LANDSCAPE = ['sky', 'sun', 'hills', 'town', 'landmark', 'road', 'lawn', 'ground', 'cloud-a', 'cloud-b', 'cloud-c']
 const TILED = /^(hills|town|river|road|lawn|ground)-/
 
-/** Everything a level shows. Drawing takes time, so nothing else is included. */
+/** Everything a level shows from the start. Drawing takes time, so nothing else is included. */
 export function levelSprites({ day, waterTower, playerType }: LevelConfig): string[] {
   const { trees, river } = PLACES[day]
-  const unused = (name: string) => name === 'logo' || (playerType === 'jet-willie'
+  const unused = (name: string) => name === 'logo' || TRAFFIC.includes(name) || (playerType === 'jet-willie'
     ? DAYLIGHT_ONLY.includes(name)
     : NIGHT_ONLY.includes(name) || name.startsWith('jet-willie'))
   const landscape = [...LANDSCAPE, waterTower, ...new Set(trees.map(kind => `tree-${kind}`))]
@@ -37,6 +38,9 @@ export function levelSprites({ day, waterTower, playerType }: LevelConfig): stri
     ...landscape.map(name => daySprite(name, day)),
   ]
 }
+
+/** Vehicles that go by later on. They only decorate the road, so a level can start without them. */
+export const trafficSprites = ({ playerType }: LevelConfig): string[] => playerType === 'jet-willie' ? [] : TRAFFIC
 
 /** Makes a sprite and its animation ready to use in a scene, if they aren't already. */
 export function prepareSprite({ textures, anims, registry }: Phaser.Scene, name: string) {
@@ -48,19 +52,20 @@ export function prepareSprite({ textures, anims, registry }: Phaser.Scene, name:
   }
 }
 
-/** Draws a sprite at the detail the game wants, or fetches it if that has been done before. */
-export function gameSheet(name: string, density: number): HTMLCanvasElement {
-  // Soft gradients gain nothing from extra pixels, which would only make them slower to draw
-  return spriteSheet(name, /^(sky|sun)-|^headlights$/.test(name) ? 1 : density)
-}
+// Soft gradients gain nothing from extra pixels, which would only make them slower to draw
+const detail = (name: string, density: number) => /^(sky|sun)-|^headlights$/.test(name) ? 1 : density
+
+/** Has a sprite drawn at the detail the game wants. */
+export const orderGameSheet = (name: string, density: number, urgent?: boolean) => orderSheet(name, detail(name, density), urgent)
 
 /** Registers a generated sprite with Phaser, with numbered frames if it is animated. */
 export function addSpriteTexture(textures: Phaser.Textures.TextureManager, name: string, density: number) {
   if (textures.exists(name)) return
-  const sheet = gameSheet(name, density)
+  const pixelsPerUnit = detail(name, density)
+  const sheet = spriteSheet(name, pixelsPerUnit)
   // Declaring the size in game units keeps positions and hitboxes the same at any density.
   // Tiled layers are the exception: Phaser copies their pixels, so they are scaled when placed.
-  const scale = TILED.test(name) ? 1 : density
+  const scale = TILED.test(name) ? 1 : pixelsPerUnit
   const [width, height] = [sheet.width / scale, sheet.height / scale]
   const texture = textures.create(name, sheet as unknown as HTMLImageElement, width, height)
   if (!texture) return

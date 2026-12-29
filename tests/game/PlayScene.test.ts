@@ -168,8 +168,10 @@ describe('PlayScene', () => {
     expect(far.bottom).toBeCloseTo(near.bottom)
   })
 
-  it('sends vehicles along the road one at a time', () => {
+  it('sends vehicles along the road one at a time', async () => {
     startLevel(11)
+    step(60, 60) // a level doesn't wait for them
+    await vi.waitFor(() => expect(scene.traffic).not.toHaveLength(0), 15000)
     scene.obstacleSpawner.update = () => {}
     const seen = new Set<Internals>()
     for (let i = 0; i < 60 * 38; i++) {
@@ -183,7 +185,7 @@ describe('PlayScene', () => {
     startLevel(51) // the truck has the road to itself on Day 5
     step(60, 120)
     expect(scene.traffic.some((t: Internals) => t.vehicle.visible)).toBe(false)
-  })
+  }, 20000)
 
   it.each([11, 51])('moves everything on a strip of ground together in level %i', levelId => {
     startLevel(levelId)
@@ -272,6 +274,38 @@ describe('PlayScene', () => {
     expect(spawn.mock.calls.length).toBeGreaterThanOrEqual(least)
   })
 
+  it('remembers a jump asked for just before landing, but not one from long before', () => {
+    startLevel(11)
+    scene.obstacleSpawner.update = () => {}
+    step(60, 30)
+    const jumps = () => scene.player.getJumpCount()
+    const untilLanding = () => { for (let i = 0; i < 90 && !scene.player.onGround(); i++) step(60, 1) }
+    scene.handleJump()
+    step(60, 10)
+    scene.handleJump() // far too early
+    untilLanding()
+    step(60, 3)
+    expect(jumps()).toBe(1)
+
+    scene.handleJump()
+    step(60, 1)
+    while (scene.player.body.velocity.y < 0 || scene.player.y < 325) step(60, 1)
+    scene.handleJump()
+    expect(jumps()).toBe(2)
+    step(60, 8)
+    expect(jumps()).toBe(3)
+    expect(scene.player.onGround()).toBe(false)
+  })
+
+  it.each([['ArrowUp', 38], ['w', 87], [' ', 32]])('jumps with the "%s" key', (key, keyCode) => {
+    startLevel(11)
+    step(60, 30)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode }))
+    step(60, 2)
+    window.dispatchEvent(new KeyboardEvent('keyup', { key, keyCode }))
+    expect(scene.player.getJumpCount()).toBe(1)
+  })
+
   it('does not accumulate obstacles across restarts', () => {
     startLevel(11)
     const group = scene.data.get('obstacleGroup')
@@ -347,7 +381,12 @@ describe('sprites', () => {
   it('draws every texture and animation the game uses', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     await boot([PreloadScene, PlayScene])
-    for (let i = 0; i < 500 && !scene.sys.isActive(); i++) step(60, 1)
+    await vi.waitFor(() => {
+      step(60, 1)
+      expect(scene.sys.isActive()).toBe(true)
+    }, { timeout: 25000, interval: 5 })
+    startLevel(11)
+    await vi.waitFor(() => expect(scene.traffic).not.toHaveLength(0), 15000)
 
     for (const levelId of [11, 21, 31, 41, 51]) {
       // Match the level's canvas up front: headless mode has no renderer to resize
@@ -371,12 +410,13 @@ describe('sprites', () => {
       expect(textures).not.toContain('__DEFAULT')
     }
     expect(warn.mock.calls.filter(([message]) => /animation|texture|frame/i.test(String(message)))).toEqual([])
-  }, 30000)
+  }, 45000)
 
-  it.each([1, 2])('keeps hitbox sizes the same when drawn at %ix resolution', async density => {
+  it.each([1, 2])('keeps sizes the same when drawn at %ix resolution', async density => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     await boot([PlayScene])
     const sizes = {
+      'sky-1': [1200, 480], 'headlights': [300, 130],
       'willie': [88, 94], 'willie-jump': [88, 94], 'jet-willie': [400, 250], 'water-meter': [90, 90],
       'obsticle-1': [34, 70], 'obsticle-2': [68, 70], 'obsticle-3': [102, 70],
       'obsticle-4': [50, 96], 'obsticle-5': [100, 96], 'obsticle-6': [150, 98],

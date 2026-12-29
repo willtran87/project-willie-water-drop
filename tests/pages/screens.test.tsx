@@ -1,6 +1,6 @@
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { WaterTransitions } from '../../src/components/ui/Water'
 import { levels } from '../../src/data/levels'
@@ -103,6 +103,31 @@ describe('title screen and level map', () => {
       open('/levels')
       for (const day of [1, 2, 3, 4, 5]) expect(screen.getByLabelText(new RegExp(`^Day ${day},.*, complete$`))).toBeInTheDocument()
     })
+  })
+
+  it('starts again from Day 1, but only after asking', () => {
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'How to play' }))
+    expect(screen.queryByText('Start again from Day 1')).not.toBeInTheDocument()
+    cleanup()
+
+    const saved = JSON.stringify({ progress: { 11: { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 } }, totalJumps: 9, totalDeaths: 1 })
+    localStorage.setItem('willie-water-drop', saved)
+    open()
+    const ask = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'How to play' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Start again from Day 1' }))
+    }
+    ask()
+    fireEvent.click(screen.getByRole('button', { name: 'Keep them' }))
+    expect(localStorage.getItem('willie-water-drop')).toBe(saved)
+    expect(screen.getByRole('link', { name: /^Continue/ })).toBeInTheDocument()
+
+    ask()
+    fireEvent.click(screen.getByRole('button', { name: 'Erase' }))
+    expect(JSON.parse(localStorage.getItem('willie-water-drop')!).progress).toEqual({})
+    expect(screen.getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/game/11')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('keeps the ending for those who have earned it', () => {

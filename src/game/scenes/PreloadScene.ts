@@ -1,33 +1,34 @@
 import Phaser from 'phaser'
 import { getLevelById, levels } from '../../data/levels'
 import { gameEventEmitter, GameEvents, pendingLevelId } from '../events'
-import { levelSprites, prepareSprite } from '../textures'
+import { levelSprites, orderGameSheet, prepareSprite } from '../textures'
 
-// How long to spend drawing sprites before letting the page show the progress
-const FRAME_BUDGET_MS = 60
-
+/** Waits for everything the level shows from the start, and reports how far along it is. */
 export class PreloadScene extends Phaser.Scene {
-  private waiting: string[] = []
-  private total = 0
-
   constructor() {
     super('PreloadScene')
   }
 
   create() {
     const level = getLevelById(pendingLevelId ?? levels[0].id) ?? levels[0]
-    this.waiting = levelSprites(level)
-    this.total = this.waiting.length
-  }
-
-  update() {
-    const start = performance.now()
-    while (this.waiting.length > 0 && performance.now() - start < FRAME_BUDGET_MS) {
-      prepareSprite(this, this.waiting.shift()!)
+    const names = levelSprites(level)
+    const orders = names.map(name => orderGameSheet(name, this.registry.get('density') ?? 1))
+    let isOpen = true
+    const close = () => {
+      isOpen = false
+      orders.forEach(({ cancel }) => cancel())
     }
-    gameEventEmitter.emit(GameEvents.LOAD_PROGRESS, 1 - this.waiting.length / this.total)
-    if (this.waiting.length > 0) return
+    this.events.once('shutdown', close)
+    this.events.once('destroy', close)
 
-    this.scene.start('PlayScene')
+    let done = 0
+    orders.forEach(async ({ ready }, i) => {
+      await ready
+      if (!isOpen) return
+      prepareSprite(this, names[i])
+      done++
+      gameEventEmitter.emit(GameEvents.LOAD_PROGRESS, done / names.length)
+      if (done === names.length) this.scene.start('PlayScene')
+    })
   }
 }

@@ -5,19 +5,23 @@ import { Sign } from '../ui/Sign'
 
 // The answers wait this long, so that a last jump can't pick one
 const OPENS_AFTER_MS = 900
+const LETTERS = 'ABCD'
 
 interface TriviaModalProps {
   question: TriviaQuestion
+  /** Asked before, so the answers trade places: knowing the answer is what counts, not where it was. */
+  isRepeat?: boolean
   onAnswer: (correct: boolean) => void
   /** When the player has read the explanation. */
   onContinue: (correct: boolean) => void
 }
 
-export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps) {
+export function TriviaModal({ question, isRepeat = false, onAnswer, onContinue }: TriviaModalProps) {
   const { options, correctIndex, timeLimit, fact } = question
   const [timeLeft, setTimeLeft] = useState(timeLimit)
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
   const [stage, setStage] = useState<'waiting' | 'asking' | 'answered'>('waiting')
+  const [order] = useState(() => inOrder(options.length, isRepeat))
   const continueButton = useRef<HTMLButtonElement>(null)
   const hurry = timeLeft <= 5
 
@@ -31,7 +35,8 @@ export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps
 
   useEffect(() => {
     if (stage !== 'asking') return
-    const timer = setInterval(() => setTimeLeft(prev => Math.max(0, prev - 1)), 1000)
+    // The clock stops while the player is looking at something else
+    const timer = setInterval(() => { if (!document.hidden) setTimeLeft(prev => Math.max(0, prev - 1)) }, 1000)
     return () => clearInterval(timer)
   }, [stage])
 
@@ -45,6 +50,18 @@ export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps
     if (timeLeft === 0 && stage === 'asking') answer(null)
   }, [timeLeft, stage, answer])
 
+  // The letter beside an answer picks it, and so does its number
+  useEffect(() => {
+    if (stage !== 'asking') return
+    const onKeyDown = ({ key, altKey, ctrlKey, metaKey }: KeyboardEvent) => {
+      if (altKey || ctrlKey || metaKey || key.length !== 1) return
+      const place = Math.max(LETTERS.indexOf(key.toUpperCase()), '1234'.indexOf(key))
+      if (place in order) answer(order[place])
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [stage, order, answer])
+
   const isAnswered = stage === 'answered'
   useEffect(() => {
     if (isAnswered) continueButton.current?.focus({ preventScroll: true })
@@ -52,7 +69,7 @@ export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps
 
   const isCorrect = selectedIndex === correctIndex
   // Once answered, only the right answer and the player's own matter
-  const shown = options.map((_, i) => i).filter(i => !isAnswered || i === correctIndex || i === selectedIndex)
+  const shown = order.filter(i => !isAnswered || i === correctIndex || i === selectedIndex)
   const getOptionStyle = (index: number) => {
     if (!isAnswered) return ''
     return `${index === correctIndex ? 'answer-right' : 'answer-wrong'} ${shown.length === 1 ? 'sm:col-span-2' : ''}`
@@ -68,7 +85,7 @@ export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps
       <div className={`mt-6 grid gap-4 transition-opacity duration-300 sm:grid-cols-2 ${stage === 'waiting' ? 'opacity-0' : ''}`}>
         {shown.map(i => (
           <button key={i} onClick={() => answer(i)} disabled={stage !== 'asking'} className={`button answer ${getOptionStyle(i)}`}>
-            <span className="opacity-60">{'ABCD'[i]}</span>
+            <span className="opacity-60">{LETTERS[order.indexOf(i)]}</span>
             <span>{options[i]}</span>
           </button>
         ))}
@@ -88,6 +105,14 @@ export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps
       )}
     </Sign>
   )
+}
+
+/** Which answer goes in each place: as written, or moved round by one to three places. */
+function inOrder(count: number, mixed: boolean): number[] {
+  const order = Array.from({ length: count }, (_, i) => i)
+  if (!mixed) return order
+  const by = 1 + Math.floor(Math.random() * (count - 1))
+  return order.map(i => (i + by) % count)
 }
 
 function Countdown({ timeLeft, timeLimit, hurry }: { timeLeft: number; timeLimit: number; hurry: boolean }) {

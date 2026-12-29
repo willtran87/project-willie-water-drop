@@ -34,6 +34,7 @@ function LevelView({ level }: { level: LevelConfig }) {
   const { completeLevel, recordLevelAttempt, addDeath, getProgress, state } = useGameProgress()
 
   const [showTrivia, setShowTrivia] = useState(false)
+  const [hasMissed, setHasMissed] = useState(false)
   const [cleared, setCleared] = useState(false)
   const [pause, setPause] = useState<'none' | 'paused' | 'counting-in'>('none')
   // Kept from before the run, so a new best can be told apart
@@ -120,8 +121,12 @@ function LevelView({ level }: { level: LevelConfig }) {
   // After a wrong answer, the last stretch leads back to the question
   const handleTriviaContinue = useCallback((correct: boolean) => {
     setShowTrivia(false)
-    if (correct) setCleared(true)
-    else gameEventEmitter.emit(GameEvents.RESTART)
+    if (correct) {
+      setCleared(true)
+      return
+    }
+    setHasMissed(true)
+    gameEventEmitter.emit(GameEvents.RESTART)
   }, [])
 
   const handleRestart = useCallback(() => {
@@ -171,7 +176,7 @@ function LevelView({ level }: { level: LevelConfig }) {
         <PauseMenu onResume={() => setPause('counting-in')} onRestart={handleStartOver} onExit={handleExitToLevels} />
       )}
       {showTrivia && triviaQuestion && (
-        <TriviaModal question={triviaQuestion} onAnswer={handleTriviaAnswer} onContinue={handleTriviaContinue} />
+        <TriviaModal question={triviaQuestion} isRepeat={hasMissed} onAnswer={handleTriviaAnswer} onContinue={handleTriviaContinue} />
       )}
       {cleared && (
         <LevelClearedOverlay

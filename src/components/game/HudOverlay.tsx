@@ -1,5 +1,8 @@
+import { useEffect } from 'react'
+import { play } from '../../audio/effects'
 import { DAY_INFO } from '../../data/days'
 import { getCheckpoint, getCheckpoints } from '../../data/levels'
+import { howToJump } from '../../hooks/useMenuKeys'
 import type { LevelConfig } from '../../types'
 import { Gauge } from '../ui/Gauge'
 import { PauseIcon } from '../ui/icons'
@@ -25,6 +28,7 @@ export function HudOverlay({ level, score, best, onPause }: HudOverlayProps) {
   const goal = objective ?? best
   const isRecord = isBonus && best > 0 && score > best
   const checkpoint = getCheckpoint(level, score)
+  useEffect(() => { if (isRecord) play('checkpoint') }, [isRecord])
   const ink = hasDarkSky(day) ? 'text-white' : 'text-ink'
 
   return (
@@ -55,7 +59,7 @@ export function HudOverlay({ level, score, best, onPause }: HudOverlayProps) {
         </div>
         <ScoreMeter score={score} />
       </div>
-      {levelInDay === 1 && <Hint shown={score < HINT_UNTIL}>{DAY_INFO[day].tip}</Hint>}
+      {levelInDay === 1 && <Hint shown={score < HINT_UNTIL}>{DAY_INFO[day].tip ?? howToJump()}</Hint>}
     </>
   )
 }

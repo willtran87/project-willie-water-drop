@@ -11,10 +11,10 @@ const question = {
 }
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 
-function ask() {
+function ask(isRepeat = false) {
   const onAnswer = vi.fn()
   const onContinue = vi.fn()
-  render(<TriviaModal question={question} onAnswer={onAnswer} onContinue={onContinue} />)
+  render(<TriviaModal question={question} isRepeat={isRepeat} onAnswer={onAnswer} onContinue={onContinue} />)
   return { onAnswer, onContinue }
 }
 
@@ -60,6 +60,42 @@ describe('TriviaModal', () => {
     expect(screen.getByText('About 25%').closest('button')).toHaveClass('answer-wrong')
     fireEvent.click(screen.getByText('Have another go'))
     expect(onContinue).toHaveBeenCalledExactlyOnceWith(false)
+  })
+
+  it.each([['c', false], ['A', true], ['1', true], ['4', false]])('answers with the %s key', async (key, correct) => {
+    const { onAnswer } = ask()
+    fireEvent.keyDown(window, { key })
+    await wait(1000)
+    expect(onAnswer).not.toHaveBeenCalled()
+    fireEvent.keyDown(window, { key: 'x' })
+    fireEvent.keyDown(window, { key, ctrlKey: true })
+    expect(onAnswer).not.toHaveBeenCalled()
+    fireEvent.keyDown(window, { key })
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(correct)
+  })
+
+  it('moves the answers when a question comes back, but not their letters', async () => {
+    const { onAnswer } = ask(true)
+    await wait(1000)
+    const answers = screen.getAllByRole('button').map(button => button.textContent!)
+    expect(answers.map(answer => answer[0]).join('')).toBe('ABCD')
+    expect(answers.map(answer => answer.slice(1)).sort()).toEqual([...question.options].sort())
+    expect(answers[0]).not.toContain(question.options[0])
+    const right = answers.find(answer => answer.includes(question.options[0]))!
+    fireEvent.keyDown(window, { key: right[0] })
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
+    expect(screen.getByText(question.options[0]).previousSibling).toHaveTextContent(right[0])
+  })
+
+  it('stops the clock while the player is looking at something else', async () => {
+    const { onAnswer } = ask()
+    await wait(1000)
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    await wait(60000)
+    hidden.mockRestore()
+    await wait(3000)
+    expect(screen.getByRole('timer')).toHaveAccessibleName('12 seconds left')
+    expect(onAnswer).not.toHaveBeenCalled()
   })
 
   it('counts as wrong when the time runs out', async () => {

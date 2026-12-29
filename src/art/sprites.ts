@@ -15,7 +15,11 @@ const still = (render: () => Raster): Sprite => ({ frames: 1, render })
 const animated = (frames: number, render: (frame: number) => Raster): Sprite => ({ frames, render })
 
 // Trees and houses are arranged a little differently on every visit.
-const seed = Math.floor(Math.random() * 100000)
+let seed = Math.floor(Math.random() * 100000)
+
+/** Every thread that draws has to use the same arrangement. */
+export const arrangement = () => seed
+export const arrangeBy = (value: number) => { seed = value }
 
 /** Drawn separately for each day, in that day's colours, and named like `sky-3`. */
 const DAY_SPRITES: Record<string, (day: number) => Raster> = {

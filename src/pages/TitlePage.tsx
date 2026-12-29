@@ -5,7 +5,7 @@ import { useSong } from '../audio/music'
 import { MENU_SONG } from '../audio/songs'
 import { FOREGROUND } from '../game/layout'
 import { useGameProgress } from '../hooks/useGameProgress'
-import { highlightsChoices } from '../hooks/useMenuKeys'
+import { highlightsChoices, howToJump } from '../hooks/useMenuKeys'
 import { useDrawAhead } from '../hooks/useSpriteImage'
 import { getContinueLevel, isComplete, LEVEL_NAMES } from '../data/levels'
 import { ChannelButton } from '../components/ui/ChannelButton'
@@ -96,9 +96,9 @@ function CornerButtons({ onAddToHomeScreen }: { onAddToHomeScreen: () => void })
   )
 }
 
-function HowToPlay({ onClose }: { onClose: () => void }) {
+function HowToPlay({ onClose, onStartFresh }: { onClose: () => void; onStartFresh?: () => void }) {
   const steps = [
-    { sprite: 'willie-jump', text: 'Press Space, click or tap to jump over hydrants and water meters.' },
+    { sprite: 'willie-jump', text: `${howToJump()} over hydrants and water meters.` },
     { sprite: 'willie-hurt', text: 'Fill the gauge to reach the target. After a bump, carry on from the last valve you passed.' },
     { sprite: 'willie-professor', text: "Answer Willie's water question to open the next level." },
   ]
@@ -113,6 +113,23 @@ function HowToPlay({ onClose }: { onClose: () => void }) {
         ))}
       </ol>
       <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full">Got it</button>
+      {onStartFresh && (
+        <p className="mt-5 text-center">
+          <button onClick={onStartFresh} className="text-button">Start again from Day 1</button>
+        </p>
+      )}
+    </Sign>
+  )
+}
+
+function StartFresh({ onClose, onErase }: { onClose: () => void; onErase: () => void }) {
+  return (
+    <Sign title="Start again?">
+      <p className="mt-3 text-lg leading-snug">This erases every level cleared and every best score on this device. It can't be undone.</p>
+      <div className="mt-7 flex flex-wrap gap-4">
+        <button data-first data-back onClick={onClose} className="button button-primary flex-1">Keep them</button>
+        <button onClick={onErase} className="button flex-1">Erase</button>
+      </div>
     </Sign>
   )
 }
@@ -154,8 +171,8 @@ function About({ onClose }: { onClose: () => void }) {
 
 export function TitlePage() {
   useSong(MENU_SONG)
-  const { state } = useGameProgress()
-  const [sign, setSign] = useState<'how' | 'about' | 'home-screen' | null>(null)
+  const { state, eraseProgress } = useGameProgress()
+  const [sign, setSign] = useState<'how' | 'about' | 'home-screen' | 'start-fresh' | null>(null)
   const level = getContinueLevel(state.progress)
   useDrawAhead(level)
   const hasStarted = Object.keys(state.progress).length > 0
@@ -189,7 +206,8 @@ export function TitlePage() {
       </div>
       {isFinished && <div className="corner absolute left-0 top-0"><GoLink to="/ending" className="button">The ending</GoLink></div>}
       <CornerButtons onAddToHomeScreen={() => setSign('home-screen')} />
-      {sign === 'how' && <HowToPlay onClose={close} />}
+      {sign === 'how' && <HowToPlay onClose={close} onStartFresh={hasStarted ? () => setSign('start-fresh') : undefined} />}
+      {sign === 'start-fresh' && <StartFresh onClose={close} onErase={() => { eraseProgress(); close() }} />}
       {sign === 'about' && <About onClose={close} />}
       {sign === 'home-screen' && <AddToHomeScreen onClose={close} />}
     </main>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { GamePage } from '../../src/pages/GamePage'
 
@@ -213,7 +213,7 @@ describe('GamePage', () => {
     mocks.scoreState = { ...mocks.scoreState, score: 513, isDead: true, isRunning: false }
     renderGame(36)
     expect(screen.getByText('New best')).toBeInTheDocument()
-    expect(screen.getByRole('dialog')).toHaveTextContent('You scored 513, your best yet.')
+    expect(screen.getByRole('dialog')).toHaveTextContent('You scored 513. Your best was 512.')
   })
 
   it('explains when a level does not exist', () => {
@@ -232,6 +232,23 @@ describe('GamePage', () => {
     fireEvent.click(screen.getByText('Go back'))
     expect(mocks.emit).toHaveBeenLastCalledWith(mocks.GameEvents.RESTART)
     expect(screen.queryByText('Answer Correct')).not.toBeInTheDocument()
+  })
+
+  it('makes something of a new best on a bonus run', () => {
+    mocks.getProgress.mockReturnValue({ completed: false, triviaCorrect: false, bestScore: 520, attempts: 1 })
+    mocks.scoreState = { ...mocks.scoreState, score: 530, isDead: true, isRunning: false }
+    renderGame(16)
+    expect(screen.getByRole('heading', { name: 'New best!' })).toBeInTheDocument()
+    expect(screen.getByText(/Your best was 520/)).toBeInTheDocument()
+  })
+
+  it('introduces the day on its first level, and the level on the others', () => {
+    renderGame(21)
+    expect(screen.getByRole('heading', { name: 'Double Splash' })).toBeInTheDocument()
+    expect(screen.getByText('Day 2. Reach 400 to clear Drip Start')).toBeInTheDocument()
+    cleanup()
+    renderGame(22)
+    expect(screen.getByRole('heading', { name: 'Puddle Jump' })).toBeInTheDocument()
   })
 
   it('offers to carry on from a checkpoint after a bump', () => {

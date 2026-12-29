@@ -46,3 +46,6 @@ export function useMenuKeys() {
 
 /** Highlight the first choice for anyone with a mouse or keyboard, but not on a touch screen. */
 export const highlightsChoices = () => window.matchMedia?.('(hover: hover)').matches ?? false
+
+/** How to jump on this device. */
+export const howToJump = () => window.matchMedia?.('(pointer: coarse)').matches ? 'Tap to jump' : 'Press Space or click to jump'

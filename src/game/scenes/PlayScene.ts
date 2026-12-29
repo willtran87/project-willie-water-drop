@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import { Player } from '../objects/Player'
 import { ObstacleSpawner } from '../objects/ObstacleSpawner'
 import { gameEventEmitter, GameEvents, pendingLevelId, setPendingLevel } from '../events'
-import { levelSprites, prepareSprite } from '../textures'
+import { levelSprites, orderGameSheet, prepareSprite, trafficSprites } from '../textures'
 import { toReferenceFrames } from '../timing'
 import { FOREGROUND, LANDSCAPE, pictureSize, townLine } from '../layout'
 import { play } from '../../audio/effects'
@@ -32,6 +32,8 @@ const OVERSCAN = 16
 const RUN_OUT_MS = 1100
 // A run from a checkpoint sets off fast, so give the player a moment to settle in
 const HEAD_START_MS = 900
+// A jump asked for this soon before landing still counts
+const EARLY_JUMP_MS = 130
 // Where the truck's headlamp is in its picture
 const HEADLAMP = { x: 379, y: 178 }
 // Seconds between one vehicle leaving and the next arriving
@@ -78,6 +80,8 @@ export class PlayScene extends Phaser.Scene {
   private score = 0
   private isGameRunning = false
   private isDead = false
+  /** Milliseconds for which a jump asked for in mid-air is still remembered. */
+  private jumpWanted = 0
   /** Milliseconds since Willie reached his target, while he slows down. */
   private runOut: number | null = null
   private scoreTimer?: Phaser.Time.TimerEvent
@@ -143,10 +147,12 @@ export class PlayScene extends Phaser.Scene {
 
     // Input
     if (this.input.keyboard) {
-      this.input.keyboard.on('keydown-SPACE', (event: KeyboardEvent) => {
-        // Holding the key auto-repeats keydown; one press should be one jump
-        if (!event.repeat) this.handleJump()
-      })
+      for (const key of ['SPACE', 'UP', 'W']) {
+        this.input.keyboard.on(`keydown-${key}`, (event: KeyboardEvent) => {
+          // Holding the key auto-repeats keydown; one press should be one jump
+          if (!event.repeat) this.handleJump()
+        })
+      }
     }
     this.input.on('pointerdown', () => this.handleJump())
 
@@ -170,6 +176,30 @@ export class PlayScene extends Phaser.Scene {
       this.startLevel(pendingLevelId)
       setPendingLevel(null)
     }
+  }
+
+  /** Sends vehicles along the road, as soon as they have been drawn. */
+  private async bringTraffic(config: LevelConfig) {
+    const names = trafficSprites(config)
+    if (names.length > 0 && this.traffic.length === 0) {
+      const orders = names.map(name => orderGameSheet(name, this.density, false))
+      let hasLeft = false
+      this.events.once('destroy', () => {
+        hasLeft = true
+        orders.forEach(({ cancel }) => cancel())
+      })
+      await Promise.all(orders.map(({ ready }) => ready))
+      if (hasLeft) return
+      // The level may have been started again in the meantime
+      if (this.traffic.length === 0) {
+        names.forEach(name => prepareSprite(this, name))
+        this.traffic = this.createTraffic()
+      }
+    }
+    const vehicles = this.traffic.flatMap(({ vehicle, passing }) => passing ? [vehicle, passing] : [vehicle])
+    vehicles.forEach(vehicle => vehicle.setTint(DAY_INKS[config.day].ambient).setVisible(false))
+    this.trafficTurn = 0
+    this.trafficWait = 0.5
   }
 
   private createTraffic() {
@@ -196,6 +226,7 @@ export class PlayScene extends Phaser.Scene {
     this.score = from
     this.isGameRunning = true
     this.isDead = false
+    this.jumpWanted = 0
     this.runOut = null
     setMusicProgress(from / (config.objective ?? BONUS_BUILD_UP))
 
@@ -230,11 +261,7 @@ export class PlayScene extends Phaser.Scene {
     this.placeScenery(config)
 
     // Vehicles take on the colour of the day's light; obstacles stay bright so they stand out
-    if (config.playerType !== 'jet-willie' && this.traffic.length === 0) this.traffic = this.createTraffic()
-    const vehicles = this.traffic.flatMap(({ vehicle, passing }) => passing ? [vehicle, passing] : [vehicle])
-    vehicles.forEach(vehicle => vehicle.setTint(DAY_INKS[day].ambient).setVisible(false))
-    this.trafficTurn = 0
-    this.trafficWait = 0.5
+    void this.bringTraffic(config)
 
     // Apply per-day settings
     this.cameras.main.setBackgroundColor(config.backgroundColor)
@@ -379,6 +406,7 @@ export class PlayScene extends Phaser.Scene {
   private handleJump() {
     if (!this.isGameRunning || this.isDead) return
     const jumped = this.player.jump()
+    this.jumpWanted = jumped ? 0 : EARLY_JUMP_MS
     if (jumped) {
       // Emit particles near player feet
       const px = this.player.x + this.player.displayWidth / 2
@@ -486,6 +514,11 @@ export class PlayScene extends Phaser.Scene {
       return
     }
 
+    if (this.jumpWanted > 0) {
+      this.jumpWanted -= delta
+      if (this.player.onGround()) this.handleJump()
+    }
+
     const pace = this.runOut === null ? 1 : Math.max(0, 1 - this.runOut / RUN_OUT_MS)
     if (pace < 1) this.player.setPace(pace)
     const speed = this.gameSpeed * pace
@@ -533,6 +566,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private updateTraffic(seconds: number) {
+    if (this.traffic.length === 0) return
     const [canvasW, canvasH] = this.config.canvasSize
 
     for (const { passing } of this.traffic) {

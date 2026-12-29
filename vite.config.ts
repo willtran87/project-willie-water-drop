@@ -5,6 +5,11 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   base: '/project-willie-water-drop/',
   plugins: [react(), tailwindcss()],
+  build: {
+    // Phaser rarely changes, so returning players can keep their copy when the game is updated
+    rollupOptions: { output: { manualChunks: { phaser: ['phaser'] } } },
+    chunkSizeWarningLimit: 1600,
+  },
   test: {
     globals: true,
     environment: 'jsdom',
