@@ -252,6 +252,34 @@ describe('what goes on around Willie', () => {
     expect(played('honk')).toBe(0)
   })
 
+  it('says who has come into the picture, once and not before', () => {
+    startLevel(11)
+    restart()
+    scene.obstacleSpawner.update = () => {}
+    scene.updateTraffic = () => {}
+    scene.birdWait = Infinity
+    const seen: string[] = []
+    const onSeen = (name: string) => seen.push(name)
+    gameEventEmitter.on(GameEvents.CHARACTER_SEEN, onSeen)
+
+    const hydrant = hydrantAt(scene.view + 30)
+    step(60, 12)
+    expect(seen).toEqual([])
+    hydrant.x = scene.view - 60
+    step(60, 12)
+    expect(seen).toEqual(['obsticle-2'])
+    // Whatever it looks like in the middle of its fright
+    prepareSprite(scene, 'startled-obsticle-2')
+    hydrant.startle()
+    step(60, 12)
+
+    prepareSprite(scene, 'goose')
+    scene.bird.setPosition(scene.view / 2, 80).setVisible(true).play('goose')
+    step(60, 12)
+    expect(seen).toEqual(['obsticle-2', 'goose'])
+    gameEventEmitter.off(GameEvents.CHARACTER_SEEN, onSeen)
+  })
+
   it('has somebody look out of the creek, where there is one', () => {
     startLevel(31)
     prepareSprite(scene, 'periscope')

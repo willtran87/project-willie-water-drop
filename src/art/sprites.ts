@@ -179,6 +179,15 @@ export const SPRITES: Record<string, Sprite> = {
   ])),
 }
 
+/** What a single drawing of something that moves is called. It is done much sooner than all of them. */
+export const stillOf = (name: string, frame = 0) => `${name}#${frame}`
+
+/** The sprite with this name, or the drawing that stillOf() stands for. */
+export function getSprite(name: string): Sprite {
+  const [whole, frame] = name.split('#')
+  return frame === undefined ? SPRITES[whole] : still(() => SPRITES[whole].render(Number(frame)))
+}
+
 export const isDaySprite = (name: string) => {
   const plain = name.replace(/-[1-5]$/, '')
   return plain !== name && (plain in DAY_SPRITES || plain in MOVING_DAY_SPRITES)

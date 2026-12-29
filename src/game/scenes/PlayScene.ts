@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { Player, ROAD_SHADOW_TINT } from '../objects/Player'
-import type { Obstacle } from '../objects/Obstacle'
+import { Obstacle } from '../objects/Obstacle'
 import { ObstacleSpawner } from '../objects/ObstacleSpawner'
 import { gameEventEmitter, GameEvents, pendingLevelId, pendingScore, setPendingLevel } from '../events'
 import { RoadSigns } from '../objects/RoadSigns'
@@ -75,6 +75,9 @@ const PERISCOPE_GAP = [5, 26] as const
 // The score at which a runaway duck may turn up, and how much later it tries again. It has to arrive before the first target.
 const DUCK_DUE = [10, 30] as const
 const DUCK_AGAIN = 100
+// Seconds between one look at who is in the picture and the next, and how much of them has to be in it
+const LOOK_EVERY = 0.1
+const GLIMPSE = 20
 // The same for a leaky tap, and how much later there is another
 const TAP_DUE = [35, 80] as const
 const TAP_AGAIN = [110, 170] as const
@@ -182,6 +185,10 @@ export class PlayScene extends Phaser.Scene {
   private jumpParticles!: Phaser.GameObjects.Particles.ParticleEmitter
   private trailParticles!: Phaser.GameObjects.Particles.ParticleEmitter
   private puffs!: Phaser.GameObjects.Particles.ParticleEmitter
+
+  /** The sprites that have come into the picture so far. */
+  private readonly seen = new Set<string>()
+  private lookWait = 0
 
   constructor() {
     super('PlayScene')
@@ -940,6 +947,24 @@ export class PlayScene extends Phaser.Scene {
     this.duck.float(distance, seconds)
     if (this.duck.isCaughtBy(this.player)) this.catchDuck()
     if (this.tap.isLandedOnBy(this.player)) this.shutTap()
+    this.lookAround(seconds)
+  }
+
+  /** Says who has come into the picture, once for each of them. Whoever is always there goes without saying. */
+  private lookAround(seconds: number) {
+    this.lookWait -= seconds
+    if (this.lookWait > 0) return
+    this.lookWait = LOOK_EVERY
+    const obstacles = (this.data.get('obstacleGroup') as Phaser.Physics.Arcade.Group).getChildren() as Obstacle[]
+    const passing = [this.bird, this.periscope, this.duck, this.plow, ...this.traffic.flatMap(({ vehicle, passing }) => [vehicle, passing])]
+    for (const one of [...obstacles, ...passing]) {
+      if (!one?.visible) continue
+      const name = one instanceof Obstacle ? one.kind : one.texture.key
+      const { left, right } = one.getBounds()
+      if (this.seen.has(name) || left > this.view - GLIMPSE || right < GLIMPSE) continue
+      this.seen.add(name)
+      gameEventEmitter.emit(GameEvents.CHARACTER_SEEN, name)
+    }
   }
 
   /** What goes on whether or not Willie is running. `speed` is how fast the path goes by. */

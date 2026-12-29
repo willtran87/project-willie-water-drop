@@ -67,6 +67,8 @@ export interface GameState {
   facts: string[]
   /** The levels whose runaway rubber duck has been caught. */
   ducks: number[]
+  /** The characters who have turned up in a level, by their ids in the cast. */
+  met: string[]
   /** The score between Willie and each kind of obstacle that he has run into. */
   bumps: Record<string, Tally>
   /** How many leaky taps he has shut off. */

@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import type { GameState, LevelProgress, Tally } from '../types'
+import { CAST, metSoFar, newFaces } from '../data/cast'
 import { getLevelById, isUnlocked, levels } from '../data/levels'
 import { NO_BUMPS, RIVALS } from '../data/hydrants'
 import { getQuestions } from '../data/trivia'
@@ -9,7 +10,7 @@ const STORAGE_KEY = 'willie-water-drop'
 const HAS_DUCK = new Set(levels.filter(level => !level.isBonus).map(({ id }) => id))
 /** How many runaway rubber ducks there are. */
 export const DUCK_COUNT = HAS_DUCK.size
-const EMPTY_STATE: GameState = { progress: {}, totalJumps: 0, totalDeaths: 0, facts: [], ducks: [], bumps: {}, taps: 0 }
+const EMPTY_STATE: GameState = { progress: {}, totalJumps: 0, totalDeaths: 0, facts: [], ducks: [], met: [], bumps: {}, taps: 0 }
 
 function normalizeNumber(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0
@@ -42,6 +43,7 @@ function normalizeState(value: unknown): GameState {
   // There used to be one question for each level, so whoever has cleared a level has answered it
   const cleared = Object.keys(progress).filter(id => progress[Number(id)].triviaCorrect).flatMap(id => getQuestions(Number(id))[0]?.id ?? [])
   const ducks = Array.isArray(raw.ducks) ? raw.ducks.filter(id => HAS_DUCK.has(id)) : []
+  const met = Array.isArray(raw.met) ? raw.met.filter(id => CAST.some(member => member.id === id)) : []
   const bumps = Object.entries(raw.bumps ?? {}).filter(([kind]) => isRival(kind))
     .map(([kind, tally]) => [kind, { theirs: normalizeNumber(tally?.theirs), willies: normalizeNumber(tally?.willies) }])
   const saved = Array.isArray(raw.facts) ? raw.facts.filter(id => typeof id === 'string') : []
@@ -53,6 +55,8 @@ function normalizeState(value: unknown): GameState {
     // The latest one goes last
     facts: [...new Set([...saved, ...cleared])],
     ducks: [...new Set(ducks)],
+    // Nobody used to keep count of them
+    met: [...new Set([...met, ...metSoFar(progress, ducks)])],
     bumps: Object.fromEntries(bumps),
     taps: normalizeNumber(raw.taps),
   }
@@ -149,6 +153,11 @@ export function catchDuck(levelId: number) {
   if (!isDuckFound(levelId)) update(state => ({ ...state, ducks: [...state.ducks, levelId] }))
 }
 
+/** Adds whoever these sprites are to the cast, the first time that the player sees them. */
+export function meet(sprites: readonly string[]) {
+  if (newFaces(sprites, currentState().met).length > 0) update(state => ({ ...state, met: [...state.met, ...newFaces(sprites, state.met)] }))
+}
+
 export const countTaps = () => currentState().taps
 
 /** Counts leaky taps that have been shut off. */
@@ -178,5 +187,5 @@ export function useGameProgress() {
   }, [state])
   const getProgress = useCallback((levelId: number): LevelProgress | undefined => state.progress[levelId], [state])
 
-  return { state, isLevelUnlocked, getProgress, recordLevelAttempt, keepScore, completeLevel, catchDuck, fixTaps, addDeath, eraseProgress }
+  return { state, isLevelUnlocked, getProgress, recordLevelAttempt, keepScore, completeLevel, catchDuck, meet, fixTaps, addDeath, eraseProgress }
 }

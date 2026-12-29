@@ -13,6 +13,7 @@ import { PauseMenu } from '../components/game/PauseMenu'
 import { ResumeCountdown } from '../components/game/ResumeCountdown'
 import { useCastAhead } from '../components/ui/Scene'
 import { useGo, useWash } from '../components/ui/Water'
+import { useMeetings } from '../hooks/useMeetings'
 import { useScores } from '../hooks/useScores'
 import { useGameProgress } from '../hooks/useGameProgress'
 import { useScreenName } from '../hooks/useScreenName'
@@ -61,6 +62,8 @@ function LevelView({ level }: { level: LevelConfig }) {
   useRain(level.weather === 'rain')
   const { isDead, hitBy, objectiveReached, score, jumps, startedFrom, isRunning, duckAt, taps, tapAt, tapAheadAt } = useScores()
   const { completeLevel, recordLevelAttempt, keepScore, catchDuck, fixTaps, addDeath, getProgress, state } = useGameProgress()
+
+  useMeetings(level, isRunning)
 
   // Whoever may turn up on a sign during the level
   useCastAhead([...new Set([level.state ? `willie-${level.state}` : 'willie-idle', ...level.obstacleTypes.map(whoLaughs)])], isRunning)

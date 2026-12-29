@@ -127,6 +127,41 @@ describe('useGameProgress', () => {
     expect(result.current.state.ducks).toEqual([])
   })
 
+  it('remembers each character once, and forgets them all with the rest', () => {
+    const { result } = renderHook(() => useGameProgress())
+    act(() => {
+      result.current.meet(['obsticle-6'])
+      result.current.meet(['obsticle-4', 'meter-van'])
+      result.current.meet(['bench'])
+    })
+    expect(result.current.state.met).toEqual(['little-hydrant', 'tall-hydrant', 'meter-van'])
+    act(() => result.current.eraseProgress())
+    expect(result.current.state.met).toEqual([])
+  })
+
+  it('saves nothing for a character who has been met before', () => {
+    const { result } = renderHook(() => useGameProgress())
+    act(() => result.current.meet(['goose']))
+    const { state } = result.current
+    act(() => result.current.meet(['goose']))
+    expect(result.current.state).toBe(state)
+  })
+
+  it('introduces players to whoever they must have met before anybody kept count', () => {
+    const played = { completed: false, triviaCorrect: false, bestScore: 12, attempts: 1 }
+    const cleared = { completed: true, triviaCorrect: true, bestScore: 100, attempts: 1 }
+    const metAfter = (saved: object) => {
+      localStorage.setItem('willie-water-drop', JSON.stringify(saved))
+      return renderHook(() => useGameProgress()).result.current.state.met
+    }
+    // One look at a level is not enough to have seen everything in the way
+    expect(metAfter({ progress: { 11: played } }).sort()).toEqual(['clouds', 'sun', 'water-tower', 'willie'])
+    expect(metAfter({ progress: { 11: cleared } }).sort()).toEqual(['clouds', 'little-hydrant', 'sun', 'tall-hydrant', 'water-meter', 'water-tower', 'willie'])
+    expect(metAfter({ progress: { 16: played, 26: played } })).toEqual(expect.arrayContaining(['frozen-willie', 'steamy-willie']))
+    expect(metAfter({ progress: { 51: played } }).sort()).toEqual(['clouds', 'jet-willie', 'moon', 'water-tower'])
+    expect(metAfter({ ducks: [11], met: ['goose', 'nobody', 7] })).toEqual(['goose', 'rubber-duck'])
+  })
+
   it('keeps the score with whoever Willie runs into, until he gets the better of them', () => {
     const { result } = renderHook(() => useGameProgress())
     const bump = (level: number, kind?: string) => act(() => { result.current.addDeath(level, kind) })
