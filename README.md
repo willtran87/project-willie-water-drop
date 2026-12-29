@@ -130,10 +130,6 @@ public/
   icon-*.png               # Its icons
   apple-touch-icon.png     # Home screen icon on iPhones
   link-preview.png         # Picture shown when the site is shared
-  assets/
-    sprites/               # Character and obstacle spritesheets
-    environment/           # Ground, clouds, trees, etc.
-    ui/                    # Game over, restart, etc.
 ```
 
 ## Gameplay
