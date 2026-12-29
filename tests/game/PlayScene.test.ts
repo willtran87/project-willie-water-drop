@@ -285,6 +285,28 @@ describe('what goes on around Willie', () => {
     gameEventEmitter.off(GameEvents.CHARACTER_SEEN, onSeen)
   })
 
+  it.each([
+    ['after a bump', () => scene.onPlayerHit()],
+    ['behind the question', () => scene.finishRun()],
+  ])('still says who comes by %s', (_when, stop) => {
+    startLevel(11)
+    restart()
+    scene.updateTraffic = () => {}
+    scene.birdWait = Infinity
+    const seen: string[] = []
+    const onSeen = (name: string) => seen.push(name)
+    gameEventEmitter.on(GameEvents.CHARACTER_SEEN, onSeen)
+    stop()
+    step(60, 60)
+    expect(seen).not.toContain('goose')
+
+    prepareSprite(scene, 'goose')
+    scene.bird.setPosition(scene.view / 2, 80).setVisible(true).play('goose')
+    step(60, 12)
+    expect(seen.filter(name => name === 'goose')).toHaveLength(1)
+    gameEventEmitter.off(GameEvents.CHARACTER_SEEN, onSeen)
+  })
+
   it('has somebody look out of the creek, where there is one', () => {
     startLevel(31)
     prepareSprite(scene, 'periscope')

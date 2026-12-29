@@ -1028,7 +1028,6 @@ export class PlayScene extends Phaser.Scene {
     this.duck.float(distance, seconds)
     if (this.duck.isCaughtBy(this.player)) this.catchDuck()
     if (this.tap.isLandedOnBy(this.player)) this.shutTap()
-    this.lookAround(seconds)
     if (this.fight) this.standUpTo(this.fight, dt, distance)
   }
 
@@ -1082,6 +1081,8 @@ export class PlayScene extends Phaser.Scene {
       this.scroll(this.rain, RAINFALL * RAIN_SLANT * seconds)
       this.rain.tilePositionY -= RAINFALL * seconds * this.density
     }
+    // Somebody may well come by behind a sign
+    this.lookAround(seconds)
   }
 
   /** Trees, benches and the water tower bob to the music, like everything in an old cartoon. */
