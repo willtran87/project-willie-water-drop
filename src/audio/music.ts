@@ -64,8 +64,8 @@ export function isOnBeat(): boolean {
 /** How far the player is through the level, from 0 to 1. The music fills out and speeds up along the way. */
 export function setMusicProgress(value: number) { progress = Math.min(1, value) }
 
-/** The song for a screen. It carries on without a break when the next screen has the same one. */
-export function useSong(song: Song) {
+/** The song for a screen, if it has one. It carries on without a break when the next screen has the same one. */
+export function useSong(song: Song | undefined) {
   useEffect(() => {
     wanted = song
     progress = 0

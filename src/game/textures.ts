@@ -3,7 +3,7 @@ import { spriteSheet } from '../art/canvas'
 import { HYDRANTS, LAUGHING } from '../art/obstacles'
 import { orderSheet } from '../art/studio'
 import { PLACES } from '../art/places'
-import { daySprite, isDaySprite, SPRITES } from '../art/sprites'
+import { daySprite, FILM_SPRITES, isDaySprite, SPRITES } from '../art/sprites'
 import { WEATHER } from '../art/weather'
 import { rhymeOf, RHYMES, signName } from '../data/rhymes'
 import type { LevelConfig } from '../types'
@@ -42,7 +42,7 @@ const ANIMATIONS: Animation[] = [
 ]
 
 const DAYLIGHT_ONLY = ['water-fountain', 'traffic-cone', 'bird']
-const MENUS_ONLY = ['logo', 'town-wide', 'town-tall', 'flag', 'paper', 'grain', 'stars', 'hydrant-open', ...Object.keys(LAUGHING)]
+const MENUS_ONLY = ['logo', 'town-wide', 'town-tall', 'flag', 'paper', 'grain', 'stars', 'hydrant-open', ...Object.keys(LAUGHING), ...Object.keys(FILM_SPRITES)]
 // What may turn up once a level is under way
 const EXTRAS = /^(startled-|rhyme-|bloom-|(hydrant-lid|r(unaway|ubber)-duck|goose|periscope|snowplow)$)/
 const NIGHT_ONLY = ['street-lamp', 'headlights', 'firefly']

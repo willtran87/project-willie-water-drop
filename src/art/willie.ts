@@ -5,7 +5,7 @@ import { BOOT_HEIGHT, BOOT_SHAFT, glove, gritted, hose, INK, inked, limb, openMo
 // Where the path is in his own coordinates
 export const GROUND = 91
 
-export type Pose = 'idle' | 'run' | 'jump' | 'fall' | 'land' | 'spin' | 'hit' | 'hurt' | 'cool' | 'professor' | 'sobbing' | 'drive'
+export type Pose = 'idle' | 'run' | 'jump' | 'fall' | 'land' | 'spin' | 'hit' | 'hurt' | 'cool' | 'professor' | 'sobbing' | 'afraid' | 'resolved' | 'drive'
 
 /** Room around Willie for his arms, his tip and whatever flies off him. */
 export const WILLIE_MARGIN = 16
@@ -19,7 +19,7 @@ export const WILLIE_BODY = { left: WILLIE_MARGIN + 25, right: WILLIE_MARGIN + 72
 
 /** How many drawings each pose has. The jump and the fall go by his speed, and the rest by the clock. */
 export const WILLIE_FRAMES: Record<Exclude<Pose, 'drive'>, number> = {
-  idle: 16, run: 12, jump: 5, fall: 5, land: 4, spin: 8, hit: 4, hurt: 12, cool: 16, professor: 12, sobbing: 8,
+  idle: 16, run: 12, jump: 5, fall: 5, land: 4, spin: 8, hit: 4, hurt: 12, cool: 16, professor: 12, sobbing: 8, afraid: 6, resolved: 8,
 }
 
 // Built around #4b86e1, Willie's original blue.
@@ -66,6 +66,8 @@ export interface Drawing {
   lid: number
   /** The size of his eyes, which pop when he is surprised. */
   pop: number
+  /** How far his brows are knitted, up to 1. */
+  frown: number
   mouth: Mouth
   /** How far the mouth is open, in units. */
   open: number
@@ -81,7 +83,7 @@ export const STANDING: Drawing = {
   x: CX, y: 43, stretch: 1, lean: 1.5, tilt: 0,
   near: foot(-11), far: foot(9),
   nearHand: hand(-25, 13, 2.7, 'open', -5, 3), farHand: hand(25, 12, 0.35, 'open', 5, 4),
-  eyes: 'pie', lookX: 1.4, lookY: 0.4, lid: 0, pop: 1, mouth: 'grin', open: 4.5, blown: 0, hasBand: true,
+  eyes: 'pie', lookX: 1.4, lookY: 0.4, lid: 0, pop: 1, frown: 0, mouth: 'grin', open: 4.5, blown: 0, hasBand: true,
 }
 
 /** The drawing between two others. Whatever can't be blended changes over halfway. */
@@ -237,6 +239,28 @@ const drawings: Record<Pose, (phase: number) => Drawing> = {
       eyes: 'shut', mouth: 'wail', open: 8.5 + heave, hasBand: false,
     }
   },
+  // Knees knocking, with both hands up to his mouth
+  afraid: phase => {
+    const [shake, knock] = [Math.sin(2 * phase), Math.sin(phase)]
+    return {
+      ...STANDING,
+      x: CX + 0.7 * shake, y: 46.5 + 0.4 * knock, stretch: 0.9 + 0.015 * shake, tilt: -0.05, lean: -5 + 1.5 * shake,
+      near: foot(-7 + knock, 0, 0.12), far: foot(6 - knock, 0, -0.12),
+      nearHand: hand(-9 + 0.6 * shake, 19, -0.7, 'fist', -14, 2), farHand: hand(23 - 0.6 * shake, 18, -2.4, 'fist', 9, 2),
+      lookX: 0.6, lookY: -1.6, pop: 1.24, mouth: 'wobbly', open: phase, blown: 7,
+    }
+  },
+  // Fists clenched, with the wind in his headband
+  resolved: phase => {
+    const breath = Math.sin(phase)
+    return {
+      ...STANDING,
+      y: 42.3 - 0.8 * breath, stretch: 1.04 + 0.02 * breath, tilt: 0.03, lean: -9 + 2.5 * Math.sin(phase - 0.8),
+      near: foot(-14, 0, 0), far: foot(12, 0, 0),
+      nearHand: hand(-27, 14 - breath, 2.1, 'fist', -8, -1), farHand: hand(27, 13 - breath, 0.9, 'fist', 8, -1),
+      lookX: 1.9, lookY: 0.4, lid: 0.24, frown: 1, mouth: 'gritted', open: 3, blown: -5 + 2 * Math.sin(2 * phase),
+    }
+  },
   drive: phase => ({
     ...STANDING,
     y: 46 + 0.4 * Math.sin(phase), lean: -3 + 1.5 * Math.sin(phase),
@@ -322,11 +346,15 @@ export function headband(p: Painter, { shape, pin, r, at }: Body) {
 
 const [LEFT, RIGHT, EYES] = [-0.5, 11.2, -2.5]
 
-export function eyes(p: Painter, { pin, shape }: Body, { eyes, lookX, lookY, lid, pop }: Drawing) {
+export function eyes(p: Painter, { pin, shape }: Body, { eyes, lookX, lookY, lid, pop, frown }: Drawing) {
   const both = [LEFT, RIGHT]
   switch (eyes) {
     case 'pie':
       for (const x of both) pieEye(p, pin, x, EYES, { lookX, lookY, lid, rx: 5.1 * pop, ry: 8 * pop, pupil: pop > 1.2 ? 0.6 : 1, lidColors: WATER })
+      if (frown > 0) {
+        const middle = (LEFT + RIGHT) / 2
+        for (const side of [-1, 1]) stroke(p, pin, [[middle + side * 1.2, EYES - 6 + 3.4 * frown], [middle + side * 11.6, EYES - 6 - 3.4 * frown]], 1.5)
+      }
       break
     case 'crossed':
       for (const x of both) {

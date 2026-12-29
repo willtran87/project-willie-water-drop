@@ -30,6 +30,9 @@ export function keepSheet(name: string, density: number, { pixels, width, height
   return canvas
 }
 
+/** Forgets a sheet that nobody will ask for again. */
+export const dropSheet = (name: string, density: number) => { sheets.delete(sheetKey(name, density)) }
+
 /** A sprite's frames side by side, with `density` pixels per unit. Draws them on the spot if nobody has yet. */
 export function spriteSheet(name: string, density = 1): HTMLCanvasElement {
   return getSheet(name, density) ?? keepSheet(name, density, drawSheet(name, density))
