@@ -15,7 +15,8 @@ export function useMenuKeys() {
       // Alt and an arrow is the browser's own way back
       if (event.altKey || event.ctrlKey || event.metaKey) return
       // One press is one choice, even if whatever it opened has a button under the same finger
-      if (event.repeat && (event.key === 'Enter' || event.key === ' ') && !(document.activeElement?.matches('[data-scrolls]'))) {
+      const isChoice = event.key === 'Escape' || ((event.key === 'Enter' || event.key === ' ') && !document.activeElement?.matches('[data-scrolls]'))
+      if (event.repeat && isChoice) {
         event.preventDefault()
         return
       }

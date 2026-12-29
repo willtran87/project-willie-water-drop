@@ -69,6 +69,9 @@
     outline-offset: 0.35rem;
   }
 
+  /* Only for screen readers, which start there */
+  h1:focus, [role="dialog"]:focus { outline: none; }
+
   .screen.text-white, .screen:has(.map-title.text-white), .hud.text-white, .map-ground, .map-screen {
     --ring: var(--color-cream);
   }
@@ -321,6 +324,12 @@ a.icon-button:active {
   padding: max(0.9rem, env(safe-area-inset-top)) max(var(--margin), env(safe-area-inset-right)) 0 max(var(--margin), env(safe-area-inset-left));
 }
 
+/* On a phone on its side, a sign covers half of the score, so all of it makes way */
+@media (height < 520px) {
+  .hud { transition: opacity 0.2s; }
+  .screen:has([role="dialog"]) .hud { opacity: 0; }
+}
+
 .hint {
   bottom: max(1.1rem, env(safe-area-inset-bottom));
 }
@@ -513,6 +522,9 @@ a.icon-button:active {
   .title-menu { gap: 1rem 0.75rem; }
   .title-menu .button:not(.button-large) { padding-inline: 0.2rem; font-size: 1.2rem; }
   .sign-title { font-size: 2.1rem; }
+  .sign .button { padding-inline: 0.5rem; font-size: 1.3rem; }
+  .title-screen .corner { gap: 0.55rem; }
+  .title-screen .corner .button { padding-inline: 0.7rem; font-size: 1.2rem; }
 }
 
 @media (width < 640px) {
@@ -652,6 +664,125 @@ a.icon-button:active {
 
 :root:has(.water) .landscape {
   transition: none;
+}
+
+/* ---- Poking whoever is in the picture ---- */
+
+.title-screen .landscape, .title-screen .light { pointer-events: none; }
+.title-screen .logo { pointer-events: none; }
+
+.poke {
+  position: relative;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.poke-body { transform-origin: 50% 100%; }
+.poke-jiggle > .poke-body { animation: jiggle ease-out; }
+.poke-toot > .poke-body { animation: toot ease-out; }
+.poke-squirt > .poke-body { animation: toot ease-out; }
+.poke-sneeze > .poke-body { transform-origin: 50% 50%; animation: sneeze ease-in-out; }
+.poke-burp > .poke-body { animation: burp ease-in-out; }
+
+@keyframes jiggle {
+  12% { transform: scale(1.22, 0.72); }
+  28% { transform: scale(0.84, 1.2); }
+  44% { transform: scale(1.12, 0.88) rotate(4deg); }
+  60% { transform: scale(0.94, 1.07) rotate(-3deg); }
+  78% { transform: scale(1.03, 0.97) rotate(1deg); }
+}
+
+@keyframes toot {
+  20% { transform: scale(1.05, 0.9); }
+  50% { transform: scale(0.98, 1.05); }
+}
+
+/* Aah, aaah, choo */
+@keyframes sneeze {
+  16% { transform: scale(1.06) rotate(-5deg); }
+  24% { transform: scale(1.02) rotate(-3deg); }
+  44% { transform: scale(1.18) rotate(-12deg); }
+  50% { transform: scale(0.82) rotate(12deg) translateY(12%); }
+  62% { transform: scale(1.08) rotate(-3deg); }
+  76% { transform: scale(0.98) rotate(1deg); }
+}
+
+@keyframes burp {
+  26% { transform: scale(1.035, 0.975); }
+  34% { transform: scale(0.98, 1.03); }
+  40% { transform: scale(1.03, 0.98); }
+  46% { transform: scale(0.985, 1.02); }
+  52% { transform: scale(1.025, 0.985); }
+  64% { transform: scale(0.995, 1.01); }
+}
+
+/* The clouds get out of the way of a sneeze */
+.scene:has(.poke-sneeze) .clouds { animation: blown 1.5s ease-out; }
+
+@keyframes blown {
+  0%, 48% { transform: none; }
+  62% { transform: translateX(calc(var(--u) * 46)); }
+}
+
+/* Everything flies from the middle of whoever was poked: hydrants from their top, and the tower from its mouth */
+.poke-bits {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.poke-squirt .poke-bits { top: 22%; }
+.poke-burp .poke-bits { top: 26%; }
+.poke-jiggle .poke-bits { top: 40%; }
+.poke-toot .poke-bits { left: 5%; top: 78%; }
+
+.poke-bits > span {
+  position: absolute;
+  opacity: 0;
+  animation: fly-across 0.75s linear;
+}
+
+.poke-bits img {
+  max-width: none;
+  translate: -50% -50%;
+  animation: fly-up 0.75s both;
+}
+
+.poke-bits-float > span { animation: drift-off 0.85s ease-out; }
+.poke-bits-float img { animation: none; }
+
+@keyframes fly-across {
+  0%, 85% { opacity: 1; }
+  from { transform: none; }
+  to { transform: translateX(var(--x)); opacity: 0; }
+}
+
+@keyframes fly-up {
+  from { transform: none; animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1); }
+  45% { transform: translateY(var(--y)); animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33); }
+  to { transform: translateY(calc(var(--u) * 40)); }
+}
+
+@keyframes drift-off {
+  from { transform: scale(0.5); opacity: 1; }
+  to { transform: translate(var(--x), var(--y)) scale(1.5); opacity: 0; }
+}
+
+.poke-lid {
+  position: absolute;
+  max-width: none;
+  translate: -50% 0;
+  animation: pop-off 0.9s both;
+}
+
+@keyframes pop-off {
+  from { transform: none; animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1); }
+  50% { transform: translateY(calc(var(--u) * -120)) rotate(200deg); animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33); }
+  to { transform: rotate(360deg); }
 }
 
 /* ---- Weather, which changes gently on the level map ---- */
@@ -835,6 +966,37 @@ a.icon-button:active {
   35%, 66% { filter: brightness(0); }
 }
 
+/* ---- A page that isn't there ---- */
+
+/* The sun keeps clear of the words and the tree */
+.lost { --sun: 85%; }
+
+@media (width < 640px) {
+  .lost { --sun: 60%; }
+}
+
+@media (width < 640px) and (height < 700px) {
+  .lost { --sun: -50%; }
+}
+
+.lost-words {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 2rem;
+  padding: 14dvh 1.25rem 0;
+  text-align: center;
+}
+
+.lost-words h1 { max-width: 42rem; }
+
+@media (height < 520px) {
+  .lost-words { gap: 1.1rem; padding-top: 2.2rem; }
+  .lost-words h1 { max-width: none; font-size: 2.6rem; }
+}
+
 /* ---- The ending ---- */
 
 .ending {
@@ -845,7 +1007,8 @@ a.icon-button:active {
 
 /* Willie and the hydrants always fit side by side, and stand on the path at any size */
 .ending-cast {
-  --u: min(var(--scene-u), 100vw / 560);
+  /* The water stays below the buttons in a wide window */
+  --u: min(var(--scene-u), 100vw / 560, 100dvh / 640);
   position: absolute;
   inset: 0;
   bottom: calc((var(--scene-u) - var(--u)) * 60);
@@ -853,7 +1016,6 @@ a.icon-button:active {
 
 .ending-words {
   position: relative;
-  max-width: 46rem;
   margin: 0 auto;
   padding: max(6dvh, 1.2rem) 1.25rem 0;
   font-size: 1.25rem;
@@ -866,6 +1028,8 @@ a.icon-button:active {
   margin-bottom: 0.8rem;
 }
 
+.ending-words p { max-width: 38rem; margin-inline: auto; }
+
 .ending-tip { margin-top: 0.7rem; }
 
 /* Words and buttons take up most of an upright phone, so the sun and the tower are lower, out from behind them */
@@ -877,8 +1041,21 @@ a.icon-button:active {
   .ending-tower { translate: 0 calc(var(--u) * 88); }
 }
 
+/* Small phones: both buttons in a row, to leave the picture clear */
+@media (width < 640px) and (height < 700px) {
+  .ending-words { padding-top: 1rem; font-size: 1.05rem; }
+  .ending-words .button { padding-inline: 0.7rem; font-size: 1.2rem; }
+}
+
+/* The smallest only have room for the news */
+@media (width < 640px) and (height < 600px) {
+  .ending-tip { display: none; }
+}
+
 @media (height < 520px) {
-  .ending-words { max-width: none; padding-top: 0.8rem; font-size: 0.95rem; }
+  .ending-cast { --u: min(var(--scene-u), 100vw / 560); }
+  .ending-words { padding-top: 0.8rem; font-size: 0.95rem; }
+  .ending-words p { max-width: none; }
   .ending-words h1 { margin-bottom: 0.3rem; font-size: 1.9rem; }
   .ending-tip { display: none; }
 }
@@ -950,6 +1127,19 @@ a.icon-button:active {
 
 /* Over the valve, with only its foot hidden */
 .map-behind { translate: -50% calc(-100% - var(--valve) * 0.42); }
+
+/* A shadow at its foot, like the one that every tree on the map has */
+.map-grounded { isolation: isolate; }
+
+.map-grounded::before {
+  position: absolute;
+  inset: auto -5% calc(var(--u) * -5);
+  z-index: -1;
+  height: calc(var(--u) * 11);
+  border-radius: 50%;
+  background: rgb(20 30 40 / 0.24);
+  content: "";
+}
 
 /* He steps up onto a valve as he gets to it */
 .map-walker {
@@ -1078,6 +1268,15 @@ a.icon-button:active {
 
 .map-stop .valve { border-width: 0.22rem; }
 .map-stop .stop-done { top: -0.3rem; right: calc(50% - var(--valve) / 2 - 0.5rem); }
+
+/* The level's rubber duck, sitting on top of its valve */
+.stop-duck {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  translate: -50% -74%;
+  pointer-events: none;
+}
 
 .map-tag {
   display: block;
@@ -1326,19 +1525,13 @@ a:active > .valve { transform: scale(0.95); }
   from { transform: scale(0); }
 }
 
-/* The names only fit side by side on a wide screen, where they cover the sun. The one that is open is also written below. */
+/* The names only fit side by side on a wide screen. The one that is open is also written below. */
 .stop-tile-name { display: none; }
 
 @media (width >= 1180px) {
-  .facts-town { --sun: 130%; }
   .stop-tile-name { display: inline; }
   .stop-tile { gap: 0.5rem; padding: 0 0.8rem; }
   .stops-so-far .stop-tile { padding: 0; }
-}
-
-/* Taller than wide, such as a tablet held upright: keep the sun clear of the tower */
-@media (max-aspect-ratio: 1) and (width >= 640px) {
-  .map-town { --sun: 40%; }
 }
 
 @media (width < 640px) {
@@ -1361,6 +1554,9 @@ a:active > .valve { transform: scale(0.95); }
 
 .facts-town {
   --teacher: 9%;
+  /* Below the stops, between the landmark and Willie */
+  --sun: 76%;
+  --sun-up: 232;
   flex: 0 0 min(36dvh, 19rem);
 }
 
@@ -1468,7 +1664,7 @@ a:active > .valve { transform: scale(0.95); }
 
 /* Between the title and the stops */
 @media (height < 520px) and (width >= 640px) {
-  .facts-town { --sun: 52%; }
+  .facts-town { --sun: 52%; --sun-up: 300; }
 }
 
 @media (height < 520px) {
@@ -1498,30 +1694,40 @@ a:active > .valve { transform: scale(0.95); }
 
 .stop-picture {
   --u: 0.029rem;
-  /* Down into the picture, with room to wave its arms */
-  --sun-drop: 45;
+  /* Clear of the hills, with room to wave its arms */
+  --sun-up: 280;
   position: relative;
   height: 11rem;
   margin: 0.75rem 0.75rem 0;
   overflow: hidden;
 }
 
+.level-picture { --u: 0.035rem; height: 13rem; }
+
 @media (width >= 640px) {
-  .stop-picture { --u: 0.042rem; height: 14rem; }
+  .stop-picture { --u: 0.042rem; --sun-up: 252; height: 14rem; }
+  .level-picture { --u: 0.0375rem; --sun-up: 280; }
   .stops-so-far { gap: 0.75rem; }
 }
 
 /* Leave room for both buttons on a short phone */
 @media (width < 640px) and (height < 640px) {
-  .stop-picture { height: 7rem; }
+  .stop-picture { --u: 0.023rem; --sun-up: 232; height: 7rem; }
 }
 
 /* On a phone on its side, everything has to be smaller */
 @media (height < 520px) {
-  .stop-picture { --u: 0.02rem; --sun-drop: 95; height: 5.5rem; }
+  .stop-picture { --u: 0.018rem; --sun-up: 232; height: 5.5rem; }
+  .level-picture { --u: 0.023rem; height: 7rem; }
   .sign:has(.stop-picture) { max-width: 36rem; }
   .sign:has(.stop-picture) h2 { font-size: 2.1rem; line-height: 2.6rem; }
   .stops-so-far { margin-top: 0.5rem; }
+}
+
+/* The toolbar of a browser can leave even less, with no room for the sun. The map shows how far along the stops are as well. */
+@media (height < 360px) {
+  .stop-picture { --sun-up: 500; height: 4.6rem; }
+  .stops-so-far { display: none; }
 }
 
 /* ---- Water between screens ---- */

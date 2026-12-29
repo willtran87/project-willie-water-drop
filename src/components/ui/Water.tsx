@@ -72,6 +72,15 @@ export function WaterTransitions({ children }: { children: ReactNode }) {
     setState(state => state === 'rising' && !location.pathname.startsWith('/game/') ? 'full' : 'idle')
   }, [location, callOff])
 
+  // Where nothing is highlighted, such as on a touch screen, a screen reader goes on from the new heading
+  useEffect(() => {
+    const isFirstScreen = location.key === 'default'
+    if (isFirstScreen || document.activeElement !== document.body) return
+    const heading = document.querySelector<HTMLElement>('[data-menu] h1')
+    heading?.setAttribute('tabindex', '-1')
+    heading?.focus({ preventScroll: true })
+  }, [location])
+
   useEffect(() => {
     if (state !== 'full') return
     const since = performance.now()

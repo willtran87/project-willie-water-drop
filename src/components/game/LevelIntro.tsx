@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { SPRITES } from '../../art/sprites'
 import { orderSheet } from '../../art/studio'
 import { DAY_INFO } from '../../data/days'
+import { STATE_INFO } from '../../data/states'
 import { gameEventEmitter, GameEvents } from '../../game/events'
 import { LEVEL_NAMES } from '../../data/levels'
 import { levelDensity } from '../../game/layout'
@@ -19,6 +20,7 @@ const ARRIVAL_MS = 700
 interface LevelIntroProps {
   level: LevelConfig
   best: number
+  onlyQuestionLeft?: boolean
   started: boolean
 }
 
@@ -54,7 +56,7 @@ function Actor({ name, density, scale = 1 }: { name: string; density: number; sc
 
 /** Willie on his way along a pipe as it fills, to whatever is waiting for him at the other end. */
 function Approach({ level, progress }: { level: LevelConfig; progress: number }) {
-  const { day, levelInDay, playerType, obstacleTypes } = level
+  const { day, levelInDay, playerType, obstacleTypes, state } = level
   const isDriving = playerType === 'jet-willie'
   const [density] = useState(() => levelDensity(level))
   return (
@@ -62,7 +64,7 @@ function Approach({ level, progress }: { level: LevelConfig; progress: number })
       <div className="approach-cast running">
         <div className={`approach-track ${isDriving ? 'approach-truck' : ''}`}>
           <div className="approach-willie" style={{ '--progress': Math.min(progress, 1) } as CSSProperties}>
-            <Actor name={isDriving ? 'jet-willie' : 'willie'} density={density} scale={isDriving ? 0.62 : 1} />
+            <Actor name={isDriving ? 'jet-willie' : state ? `willie-${state}` : 'willie'} density={density} scale={isDriving ? 0.62 : 1} />
           </div>
         </div>
         <Actor name={obstacleTypes[(day + levelInDay - 2) % obstacleTypes.length]} density={density} />
@@ -73,7 +75,7 @@ function Approach({ level, progress }: { level: LevelConfig; progress: number })
 }
 
 /** Water with the level's name on it, which drains away once the picture behind it has been drawn. It is only for the way in. */
-export function LevelIntro({ level, best, started }: LevelIntroProps) {
+export function LevelIntro({ level, best, onlyQuestionLeft = false, started }: LevelIntroProps) {
   const [progress, setProgress] = useState(0)
   const [state, setState] = useState<'full' | 'draining' | 'gone'>('full')
   const openedAt = useRef(0)
@@ -96,10 +98,10 @@ export function LevelIntro({ level, best, started }: LevelIntroProps) {
 
   if (state === 'gone') return null
 
-  const { day, levelInDay, objective } = level
+  const { day, levelInDay, objective, state: water } = level
   const name = LEVEL_NAMES[levelInDay]
   const opensStop = levelInDay === 1
-  const goal = objective
+  const goal = onlyQuestionLeft ? 'One question to go' : objective
     ? `Reach ${objective} to clear ${opensStop ? name : 'it'}`
     : best > 0 ? `Your best is ${best}` : 'No target. See how far you get.'
 
@@ -110,6 +112,7 @@ export function LevelIntro({ level, best, started }: LevelIntroProps) {
         <div className="relative flex h-full flex-col items-center justify-center px-6 text-center text-cream">
           <div className="intro-valve"><Valve level={level} look="valve-next" /></div>
           <h1 className="headline intro-name">{opensStop ? DAY_INFO[day].title : name}</h1>
+          {water && <p className="intro-goal">{STATE_INFO[water].news}</p>}
           <p className="intro-goal">{goal}</p>
           <Approach level={level} progress={isReady ? 1 : progress} />
         </div>

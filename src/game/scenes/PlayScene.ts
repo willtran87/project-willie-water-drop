@@ -1,19 +1,24 @@
 import Phaser from 'phaser'
 import { Player, ROAD_SHADOW_TINT } from '../objects/Player'
+import type { Obstacle } from '../objects/Obstacle'
 import { ObstacleSpawner } from '../objects/ObstacleSpawner'
-import { gameEventEmitter, GameEvents, pendingLevelId, setPendingLevel } from '../events'
-import { finaleSprites, levelSprites, orderGameSheet, prepareSprite, trafficSprites } from '../textures'
+import { gameEventEmitter, GameEvents, pendingLevelId, pendingScore, setPendingLevel } from '../events'
+import { RoadSigns } from '../objects/RoadSigns'
+import { RunawayDuck } from '../objects/RunawayDuck'
+import { extraSprites, finaleSprites, levelSprites, orderGameSheet, prepareSprite, trafficSprites } from '../textures'
 import { clampFrameDelta, toReferenceFrames } from '../timing'
 import { FOREGROUND, LANDSCAPE, pictureSize, sharpness, sunPlace, TOWER, townLine, viewWidth } from '../layout'
 import { play } from '../../audio/effects'
-import { beatNow, setMusicProgress } from '../../audio/music'
+import { beatNow, isOnBeat, setMusicProgress } from '../../audio/music'
 import { FRINGE_HEIGHT, GROUND_HEIGHT, MEADOW_HEIGHT } from '../../art/backdrop'
+import { BLOOM_FRAMES, BLOOMS } from '../../art/critters'
 import { DAY_INKS } from '../../art/palette'
 import { PLACES } from '../../art/places'
 import { daySprite } from '../../art/sprites'
 import { TOWER_FACE_AT } from '../../art/sun'
 import { inLight, RAIN_SLANT, WEATHER } from '../../art/weather'
 import { DRAIN_MS, prefersStillness } from '../../components/ui/Water'
+import { isDuckFound } from '../../hooks/useGameProgress'
 import { getCheckpoint, getCheckpoints, getLevelById, getSpeed } from '../../data/levels'
 import type { LevelConfig } from '../../types'
 
@@ -29,6 +34,8 @@ const PACE = { fringe: 1.7, lawn: 0.45, road: 0.2, town: 0.05 }
 const DRIFT = 0.5
 // Scenery goes back to the start of its strip once it is this far out of view
 const OUT_OF_VIEW = 400
+// What a road sign can't be put up in front of
+const FURNITURE = /^(bench|signpost|water-fountain|traffic-cone|street-lamp)$/
 // The landscape reaches this far past the picture, so a shaking camera never sees its edge
 const OVERSCAN = 16
 // The most that plants along the bottom edge are enlarged, and how much path there is below Willie's feet
@@ -56,6 +63,19 @@ const PASSING_SPEED = 1600
 const CHEER_MS = 1800
 // Seconds between one bird and the next
 const BIRD_GAP = 9
+// How often it is a goose instead
+const GOOSE_ODDS = 0.2
+const HONK_EVERY = 280
+// How often a level has a snowplow among its traffic
+const PLOW_ODDS = 0.3
+// Seconds before somebody down in the creek has a look round, at the least and at the most
+const PERISCOPE_GAP = [5, 26] as const
+// The score at which a runaway duck may turn up, and how much later it tries again. It has to arrive before the first target.
+const DUCK_DUE = [10, 30] as const
+const DUCK_AGAIN = 100
+// How far ahead of Willie a flower comes up when he keeps time, and how many there is room for
+const FLOWER_AHEAD = [230, 480] as const
+const MOST_FLOWERS = 18
 // Bonus runs have no target, so the music has built up in full by this score
 const BONUS_BUILD_UP = 500
 
@@ -89,6 +109,13 @@ export class PlayScene extends Phaser.Scene {
   private bird!: Phaser.GameObjects.Sprite
   private birdWait = 3
   private ducks!: Phaser.GameObjects.Sprite
+  private periscope!: Phaser.GameObjects.Sprite
+  private periscopeWait = 0
+  /** Where a goose honks next. */
+  private honkAt = 0
+  private duck!: RunawayDuck
+  /** The score at which this level's rubber duck sets out. */
+  private duckDue = Infinity
   private fireflies!: Phaser.GameObjects.Particles.ParticleEmitter
   private hills!: Phaser.GameObjects.TileSprite
   private town!: Phaser.GameObjects.TileSprite
@@ -102,6 +129,7 @@ export class PlayScene extends Phaser.Scene {
   private clouds: Phaser.GameObjects.Image[] = []
   private waterTower!: Phaser.GameObjects.Image
   private strips: Strip[] = []
+  private roadSigns?: RoadSigns
   private puddles: Phaser.GameObjects.Image[] = []
   /** The puddle Willie is running through. */
   private wading?: Phaser.GameObjects.Image
@@ -115,6 +143,9 @@ export class PlayScene extends Phaser.Scene {
   private traffic: { vehicle: Phaser.GameObjects.Sprite; passing?: Phaser.GameObjects.Sprite }[] = []
   private trafficShadow!: Phaser.GameObjects.Image
   private trafficTurn = 0
+  private plow?: Phaser.GameObjects.Sprite
+  /** The vehicle that the snowplow goes in front of, on a level that has one. */
+  private plowTurn: number | null = null
   private trafficWait = 0
   private shadow!: Phaser.GameObjects.Image
   private headlights?: Phaser.GameObjects.Image
@@ -154,6 +185,8 @@ export class PlayScene extends Phaser.Scene {
     this.sunFace = this.add.sprite(0, 0, '__DEFAULT').setDepth(DEPTH.sun)
     this.bird = this.add.sprite(0, 0, '__DEFAULT').setDepth(DEPTH.birds).setVisible(false)
     this.ducks = this.add.sprite(0, 0, '__DEFAULT').setOrigin(0.5, 1).setDepth(DEPTH.ducks).setVisible(false)
+    this.periscope = this.add.sprite(0, 0, '__DEFAULT').setOrigin(0.5, 1).setDepth(DEPTH.ducks - 0.1).setVisible(false)
+      .on('animationcomplete', () => this.periscope.setVisible(false))
     // The second three only come out when it is overcast
     this.clouds = [500, 920, 250, 710, 60, 1080].map(x => this.add.image(x, 0, '__DEFAULT').setDepth(DEPTH.clouds))
     this.hills = layer(128, DEPTH.hills)
@@ -169,14 +202,18 @@ export class PlayScene extends Phaser.Scene {
     this.meadow = layer(MEADOW_HEIGHT, DEPTH.ground - 0.4)
     this.rain = this.add.tileSprite(0, 0, width, height, '__DEFAULT').setOrigin(0, 1).setDepth(DEPTH.rain).setVisible(false)
 
+    this.duck = new RunawayDuck(this)
+
     // Player — gravity and collideWorldBounds settle it on the path
     this.shadow = this.add.image(0, 0, 'shadow').setVisible(false)
     this.trafficShadow = this.add.image(0, 0, 'shadow').setDepth(DEPTH.traffic - 0.5).setTint(ROAD_SHADOW_TINT).setVisible(false)
     this.player = new Player(this, 50, height)
-    this.player.on('land', () => {
+    this.player.on('land', (isHard: boolean) => {
       this.jumpParticles.emitParticleAt(this.player.x + 48, this.player.y - 2, 3)
       this.puffs.emitParticleAt(this.player.getFooting(0).center, this.player.y - 4, 4)
-      play('land')
+      if (isHard) this.slam()
+      else if (this.config.state !== 'steam') play('land')
+      if (isOnBeat()) this.keepTime()
     })
 
     // Jump splash particles
@@ -270,7 +307,9 @@ export class PlayScene extends Phaser.Scene {
     this.data.set('obstacleGroup', this.physics.add.group())
 
     if (pendingLevelId !== null) {
-      this.startLevel(pendingLevelId)
+      this.startLevel(pendingLevelId, pendingScore)
+      // Nothing stands between Willie and a question he has already got to
+      if (pendingScore > 0) this.obstacleSpawner.stop()
       setPendingLevel(null)
     }
   }
@@ -297,11 +336,12 @@ export class PlayScene extends Phaser.Scene {
       // The level may have been started again in the meantime
       if (this.traffic.length === 0) this.traffic = this.createTraffic()
     }
-    const vehicles = this.traffic.flatMap(({ vehicle, passing }) => passing ? [vehicle, passing] : [vehicle])
+    const vehicles = [...this.traffic.flatMap(({ vehicle, passing }) => passing ? [vehicle, passing] : [vehicle]), ...this.plow ? [this.plow] : []]
     vehicles.forEach(vehicle => vehicle.setTint(inLight(DAY_INKS[config.day].ambient, WEATHER[config.weather].land)).setVisible(false))
     this.trafficShadow.setVisible(false)
     this.trafficTurn = 0
     this.trafficWait = 0.5
+    this.plowTurn = Math.random() < PLOW_ODDS ? Phaser.Math.Between(0, this.traffic.length - 1) : null
   }
 
   private createTraffic() {
@@ -372,6 +412,8 @@ export class PlayScene extends Phaser.Scene {
     this.birdWait = 3
     this.ducks.setVisible(Boolean(river)).setPosition(760, canvasH - LANDSCAPE.river - 9).setTint(light.land)
     if (river) this.ducks.play('ducks')
+    this.periscope.setVisible(false).setTint(light.land)
+    this.periscopeWait = Phaser.Math.FloatBetween(...PERISCOPE_GAP)
     if (prefersStillness()) this.ducks.stop()
     this.fitPicture()
     this.waterTower.x = this.waterTowerX
@@ -385,7 +427,7 @@ export class PlayScene extends Phaser.Scene {
 
     // Vehicles take on the colour of the day's light; obstacles stay bright so they stand out
     void this.bringTraffic(config)
-    void this.bring(finaleSprites(config).filter(name => !this.textures.exists(name)))
+    for (const names of [finaleSprites(config), ...extraSprites(config)]) void this.bring(names.filter(name => !this.textures.exists(name)))
 
     // Apply per-day settings
     this.cameras.main.setBackgroundColor(config.backgroundColor)
@@ -393,19 +435,23 @@ export class PlayScene extends Phaser.Scene {
       doubleJump: config.canDoubleJump,
       jumpVelocity: config.jumpVelocity,
       playerType: config.playerType,
+      state: config.state,
     })
 
     // Set up spawner — destroy the previous one so its obstacles don't pile up on restart
     const obstacleGroup = this.data.get('obstacleGroup') as Phaser.Physics.Arcade.Group
     this.obstacleSpawner?.destroy()
     this.obstacleSpawner = new ObstacleSpawner(this, config, obstacleGroup, from > 0 ? HEAD_START_MS : 0)
+    this.obstacleSpawner.standIn = x => this.releaseDuck(x)
+    this.duck.putAway()
+    this.duckDue = config.isBonus || isDuckFound(levelId) ? Infinity : from + Phaser.Math.Between(...DUCK_DUE)
 
     // Collision — destroy previous collider to avoid accumulation on restart
     this.collider?.destroy()
     this.collider = this.physics.add.collider(
       this.player,
       obstacleGroup,
-      (_player, obstacle) => this.onPlayerHit(obstacle as Phaser.Physics.Arcade.Sprite),
+      (_player, obstacle) => this.onPlayerHit(obstacle as Obstacle),
       // processCallback: for Day 5, only collide if player and obstacle are in the same lane
       (_player, obstacle) => {
         if (config.playerType === 'jet-willie') {
@@ -423,9 +469,14 @@ export class PlayScene extends Phaser.Scene {
     // Position player at ground level
     const playerX = config.playerType === 'jet-willie' ? 150 : 50
     this.player.setPosition(playerX, canvasH)
+    // He may have been in the middle of a jump
+    this.player.setVelocity(0, 0)
     // Spray comes from Willie's heels, or from the truck's back wheel
     if (config.playerType === 'jet-willie') this.trailParticles.followOffset.set(90, 230)
     else this.trailParticles.followOffset.set(26, -8)
+    const isSteam = config.state === 'steam'
+    this.trailParticles.setTexture(isSteam ? 'puff' : 'droplet')
+    this.trailParticles.setParticleGravity(0, isSteam ? -120 : 400)
     this.trailParticles.stop()
     this.player.resetJumpCount()
 
@@ -529,7 +580,8 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /** Sets out everything that stands beside the road. */
-  private placeScenery({ canvasSize: [, canvasH], day, playerType, weather }: LevelConfig) {
+  private placeScenery(config: LevelConfig) {
+    const { canvasSize: [, canvasH], day, playerType, weather } = config
     const { land, wet } = WEATHER[weather]
     this.strips.forEach(strip => strip.items.forEach(({ object }) => object.destroy()))
 
@@ -551,6 +603,12 @@ export class PlayScene extends Phaser.Scene {
       item.object.setTint(inLight(DAY_INKS[day].ambient, land))
       return dancer(item, 0)
     }
+
+    this.roadSigns?.destroy()
+    this.roadSigns = new RoadSigns(this, config, {
+      ...playerType === 'jet-willie' ? { above: LANDSCAPE.roadside, depth: DEPTH.roadside + 0.1 } : { above: LANDSCAPE.furniture, depth: DEPTH.lawnFurniture + 0.1 },
+      tint: inLight(DAY_INKS[day].ambient, land),
+    })
 
     const landmark = stand(daySprite('landmark', day), 250, LANDSCAPE.landmark, distantLandmark ? DEPTH.distantLandmark : DEPTH.landmark)
     const farTrees = [farTree(far, 150, 0.6), farTree(first, 940, 0.52), farTree(far, 1260, 0.58)]
@@ -594,6 +652,40 @@ export class PlayScene extends Phaser.Scene {
     this.strips.unshift(onPath)
   }
 
+  /** Lets a rubber duck go where an obstacle would have been, so that nobody who jumps for it lands on anything. */
+  private releaseDuck(x: number): boolean {
+    if (this.score < this.duckDue || !this.anims.exists('runaway-duck')) return false
+    this.duckDue = this.score + DUCK_AGAIN
+    const lane = this.config.playerType !== 'jet-willie' ? undefined : Math.random() < 0.5 ? 'near' : 'far'
+    this.duck.release(x, this.config.canvasSize[1], lane)
+    return true
+  }
+
+  private catchDuck() {
+    this.duckDue = Infinity
+    this.jumpParticles.emitParticleAt(this.duck.x, this.duck.y, 12)
+    this.duck.pop()
+    gameEventEmitter.emit(GameEvents.DUCK_CAUGHT, { levelId: this.config.id })
+  }
+
+  /** Willie landed right on the beat, so a flower comes up ahead of him. It stays there, so the town fills up with them. */
+  private keepTime() {
+    play('cymbal')
+    const lawn = this.strips[this.strips.length - 1]
+    const flowers = lawn.items.filter(({ object }) => object.texture.key.startsWith('bloom-'))
+    const kind = `bloom-${flowers.length % BLOOMS}`
+    if (this.config.playerType === 'jet-willie' || flowers.length >= MOST_FLOWERS || !this.anims.exists(kind)) return
+    const ahead = [0, 1, 2, 3].map(() => this.player.x + Phaser.Math.Between(...FLOWER_AHEAD))
+    // Wherever there is the most room for it
+    const room = (x: number) => Math.min(...lawn.items.map(({ object }) => Math.abs(object.x - x)))
+    const x = ahead.reduce((best, x) => room(x) > room(best) ? x : best)
+    const y = this.config.canvasSize[1] - LANDSCAPE.lawn - 4
+    const flower = this.add.sprite(x, y, kind).setOrigin(0.5, 1).setDepth(DEPTH.lawnFurniture + 0.2).play(kind)
+    if (prefersStillness()) flower.stop().setFrame(BLOOM_FRAMES - 1)
+    this.jumpParticles.emitParticleAt(x, y, 3)
+    lawn.items.push({ object: flower, x: x + lawn.travelled, dances: { size: 1, sway: 0.09 } })
+  }
+
   /** Goes back to the last checkpoint, or all the way to the start. */
   private restartLevel(fromStart = false) {
     if (!this.config) return
@@ -605,6 +697,10 @@ export class PlayScene extends Phaser.Scene {
 
   private handleJump() {
     if (!this.isGameRunning || this.isDead) return
+    if (this.player.drop()) {
+      this.jumpWanted = 0
+      return
+    }
     const jumped = this.player.jump()
     this.jumpWanted = jumped ? 0 : EARLY_JUMP_MS
     if (jumped) {
@@ -613,8 +709,17 @@ export class PlayScene extends Phaser.Scene {
       const py = this.config.playerType === 'jet-willie'
         ? this.player.y + 225
         : this.player.y
-      this.jumpParticles.emitParticleAt(px, py)
+      if (this.config.state === 'steam') this.puffs.emitParticleAt(px, py - 16, 5)
+      else this.jumpParticles.emitParticleAt(px, py)
+      this.obstacleSpawner.startleNext(this.player.x + 21, this.player.airTime * 60 * this.gameSpeed)
     }
+  }
+
+  /** A block of ice comes down hard. */
+  private slam() {
+    play('slam')
+    this.jumpParticles.emitParticleAt(this.player.getFooting(0).center, this.player.y - 4, 9)
+    if (!prefersStillness()) this.cameras.main.shake(90, 0.0025)
   }
 
   private incrementScore() {
@@ -648,6 +753,7 @@ export class PlayScene extends Phaser.Scene {
     this.runOut = 0
     if (this.collider) this.collider.active = false
     this.obstacleSpawner.stop()
+    this.duck.leave()
     this.trailParticles.stop()
     this.setSunMood('cheering', CHEER_MS)
     play('goal')
@@ -665,7 +771,7 @@ export class PlayScene extends Phaser.Scene {
     })
   }
 
-  private onPlayerHit(obstacle?: Phaser.Physics.Arcade.Sprite) {
+  private onPlayerHit(obstacle?: Obstacle) {
     if (this.isDead) return
     this.isDead = true
     this.isGameRunning = false
@@ -675,6 +781,7 @@ export class PlayScene extends Phaser.Scene {
     this.player.hurt()
     this.trailParticles.stop()
     this.obstacleSpawner.halt()
+    obstacle?.settle()
     // He is a drop of water, after all
     this.splash(16)
     play('hit')
@@ -690,7 +797,7 @@ export class PlayScene extends Phaser.Scene {
       score: this.score,
       jumps: this.player.getJumpCount(),
       levelId: this.config.id,
-      hitBy: obstacle?.texture.key,
+      hitBy: obstacle?.kind,
     })
   }
 
@@ -764,6 +871,10 @@ export class PlayScene extends Phaser.Scene {
       }
     }
 
+    // Rhymes wait for a gap between the benches, which are on the same strip of ground
+    const roadside = this.strips[this.strips.length - 1]
+    this.roadSigns?.update(speed * roadside.pace, dt, this.view, x => roadside.items.some(({ object }) => FURNITURE.test(object.texture.key) && Math.abs(object.x - x) < 110))
+
     this.passTime(speed, dt)
     this.placeShadow()
     this.placeHeadlights()
@@ -772,6 +883,8 @@ export class PlayScene extends Phaser.Scene {
 
     // Update obstacles (pass clamped delta for timer-based spawning)
     this.obstacleSpawner.update(speed, dt)
+    this.duck.float(distance, seconds)
+    if (this.duck.isCaughtBy(this.player)) this.catchDuck()
   }
 
   /** What goes on whether or not Willie is running. `speed` is how fast the path goes by. */
@@ -793,6 +906,7 @@ export class PlayScene extends Phaser.Scene {
       this.updateTraffic(speed, seconds)
       this.updateBird(speed, seconds)
     }
+    this.updatePeriscope(speed, seconds)
     // The ducks swim against the creek, so they fall behind slowly
     this.ducks.x = Phaser.Math.Wrap(this.ducks.x - (speed * toReferenceFrames(dt) * PACE.town + 5 * seconds), -OUT_OF_VIEW / 2, 1700)
 
@@ -844,14 +958,34 @@ export class PlayScene extends Phaser.Scene {
     if (!bird.visible) {
       this.birdWait -= seconds
       if (this.birdWait > 0 || this.config.weather === 'rain' || prefersStillness()) return
-      bird.setPosition(this.view + 40, Phaser.Math.Between(40, 120)).setTint(WEATHER[this.config.weather].land).setVisible(true).play('bird')
+      const isGoose = Math.random() < GOOSE_ODDS && this.anims.exists('goose')
+      bird.setPosition(this.view + 40, Phaser.Math.Between(40, 120)).setTint(WEATHER[this.config.weather].land).setVisible(true).play(isGoose ? 'goose' : 'bird')
+      this.honkAt = isGoose ? this.view - 60 : -Infinity
       return
+    }
+    if (bird.x < this.honkAt) {
+      this.honkAt -= HONK_EVERY
+      play('honk')
     }
     bird.x -= (95 + 4 * speed) * seconds
     bird.y += 9 * Math.sin(bird.x / 45) * seconds
-    if (bird.x > -40) return
+    if (bird.x > -bird.width / 2) return
     bird.setVisible(false)
     this.birdWait = BIRD_GAP
+  }
+
+  /** Now and then there is somebody in the creek. */
+  private updatePeriscope(speed: number, seconds: number) {
+    const { periscope, ducks } = this
+    periscope.x -= speed * 60 * PACE.town * seconds
+    if (!ducks.visible || periscope.visible || prefersStillness() || !this.anims.exists('periscope')) return
+    this.periscopeWait -= seconds
+    if (this.periscopeWait > 0) return
+    // Not right on top of the ducks
+    const x = Phaser.Math.Between(120, this.view - 60)
+    if (Math.abs(x - ducks.x) < 90) return
+    periscope.setPosition(x, ducks.y + 5).setVisible(true).play('periscope')
+    this.periscopeWait = Phaser.Math.FloatBetween(...PERISCOPE_GAP)
   }
 
   /** Canvas pixels per game unit. */
@@ -866,7 +1000,8 @@ export class PlayScene extends Phaser.Scene {
   private wade() {
     const [, canvasH] = this.config.canvasSize
     const { center, height } = this.player.getFooting(canvasH)
-    const under = height < 4 && !this.player.isInBackground()
+    // Steam stays above the water
+    const under = height < 4 && this.config.state !== 'steam' && !this.player.isInBackground()
       ? this.puddles.find(({ x, displayWidth }) => center > x + 12 && center < x + displayWidth - 12)
       : undefined
     if (under && under !== this.wading) {
@@ -886,7 +1021,11 @@ export class PlayScene extends Phaser.Scene {
       if (passing.x < -passing.width) passing.setVisible(false)
     }
 
-    const { vehicle, passing } = this.traffic[this.trafficTurn]
+    if (!this.plow && this.anims.exists('anim-snowplow')) {
+      this.plow = this.add.sprite(0, 0, 'snowplow').setOrigin(0, 1).setDepth(DEPTH.traffic).setTint(this.traffic[0].vehicle.tintTopLeft).setVisible(false).play('anim-snowplow')
+    }
+    const isPlowing = this.plow !== undefined && this.plowTurn === this.trafficTurn && !this.traffic[this.trafficTurn].vehicle.visible
+    const { vehicle, passing } = isPlowing ? { vehicle: this.plow!, passing: undefined } : this.traffic[this.trafficTurn]
     if (!vehicle.visible) {
       this.trafficWait -= seconds
       if (this.trafficWait <= 0) vehicle.setPosition(-vehicle.width, canvasH - LANDSCAPE.traffic).setVisible(true)
@@ -907,7 +1046,8 @@ export class PlayScene extends Phaser.Scene {
       passing.setPosition(canvasW + 400, canvasH + FOREGROUND + 25).setVisible(true)
       play('pass')
     }
-    this.trafficTurn = (this.trafficTurn + 1) % this.traffic.length
+    if (isPlowing) this.plowTurn = null
+    else this.trafficTurn = (this.trafficTurn + 1) % this.traffic.length
     this.trafficWait = TRAFFIC_GAP
   }
 

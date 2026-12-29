@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { play } from '../../audio/effects'
 import { DAY_INFO } from '../../data/days'
+import { STATE_INFO } from '../../data/states'
 import { getCheckpoint, getCheckpoints, LEVEL_NAMES } from '../../data/levels'
 import { howToJump } from '../../hooks/useMenuKeys'
 import type { LevelConfig } from '../../types'
@@ -8,16 +9,19 @@ import { Gauge } from '../ui/Gauge'
 import { PauseIcon } from '../ui/icons'
 import { hasDarkSky } from '../../art/weather'
 
-// How far into a day's first level its new move stays on screen
+// How far into a level a new move stays on screen
 const HINT_UNTIL = 70
 // How far past a checkpoint its name stays up
 const CHECKPOINT_SHOWN_FOR = 18
+const DUCK_SHOWN_FOR = 24
 
 interface HudOverlayProps {
   level: LevelConfig
   score: number
   /** The checkpoint this run set off from, or 0. */
   startedFrom?: number
+  /** The score at which this run caught the level's rubber duck. */
+  duckAt?: number
   /** The best score before this run, which is what bonus runs try to beat. */
   best: number
   /** Missing when there is nothing to pause. */
@@ -25,8 +29,9 @@ interface HudOverlayProps {
 }
 
 /** Lies over the sky while a level is played. */
-export function HudOverlay({ level, score, startedFrom = 0, best, onPause }: HudOverlayProps) {
-  const { day, levelInDay, objective, isBonus, weather } = level
+export function HudOverlay({ level, score, startedFrom = 0, duckAt, best, onPause }: HudOverlayProps) {
+  const { day, levelInDay, objective, isBonus, weather, state } = level
+  const tip = state ? STATE_INFO[state].tip : levelInDay === 1 ? DAY_INFO[day].tip ?? howToJump() : undefined
   const goal = objective ?? best
   const isRecord = isBonus && best > 0 && score > best
   const checkpoint = getCheckpoint(level, score)
@@ -57,12 +62,14 @@ export function HudOverlay({ level, score, startedFrom = 0, best, onPause }: Hud
           {/* A first bonus run has nothing to measure up to */}
           {goal > 0 && <Gauge level={score / goal} valves={getCheckpoints(level).map(valve => valve / goal)} golden={isRecord} />}
           <p aria-live="polite" className="hud-words absolute left-0 top-full mt-3 text-[1.25rem] sm:text-[1.6rem]">
-            {checkpoint > startedFrom && score - checkpoint < CHECKPOINT_SHOWN_FOR && <span className="checkpoint">Checkpoint</span>}
+            {duckAt !== undefined && score - duckAt < DUCK_SHOWN_FOR
+              ? <span key="duck" className="checkpoint">Rubber duck caught</span>
+              : checkpoint > startedFrom && score - checkpoint < CHECKPOINT_SHOWN_FOR && <span className="checkpoint">Checkpoint</span>}
           </p>
         </div>
         <ScoreMeter score={score} />
       </div>
-      {levelInDay === 1 && <Hint shown={score < HINT_UNTIL}>{DAY_INFO[day].tip ?? howToJump()}</Hint>}
+      {tip && <Hint shown={score < HINT_UNTIL}>{tip}</Hint>}
     </>
   )
 }

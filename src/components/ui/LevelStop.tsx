@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { howToUnlock, isCleared, LEVEL_NAMES } from '../../data/levels'
+import { howToUnlock, isCleared, isOnlyQuestionLeft, LEVEL_NAMES } from '../../data/levels'
 import type { LevelConfig, LevelProgress } from '../../types'
 import { LockIcon } from './icons'
 import { Sprite } from './Sprite'
@@ -19,6 +19,8 @@ interface LevelStopProps {
   /** Whether this is the next one to clear. */
   current?: boolean
   onSelect?: () => void
+  /** Whether its runaway rubber duck has been caught. */
+  hasDuck?: boolean
   /** Said under the name of an open level, instead of its best score. */
   note?: string
   /** Where it is on a map, instead of in a row along the pipe. */
@@ -28,7 +30,7 @@ interface LevelStopProps {
 }
 
 /** One valve on the day's water main. Clearing a level lets the water through to the next. */
-export function LevelStop({ level, progress, unlocked, supplied = false, current = false, onSelect, note, place, children }: LevelStopProps) {
+export function LevelStop({ level, progress, unlocked, supplied = false, current = false, hasDuck = false, onSelect, note, place, children }: LevelStopProps) {
   const { levelInDay, objective } = level
   const cleared = isCleared(progress)
   // Targets used to be higher, so a score saved back then can be past what the level now asks for
@@ -38,7 +40,7 @@ export function LevelStop({ level, progress, unlocked, supplied = false, current
   const look = !unlocked ? 'valve-shut' : cleared ? 'valve-open' : current ? 'valve-next' : ''
   const standing = !unlocked
     ? howToUnlock(level)
-    : note ?? (!cleared && objective && bestScore === objective ? 'Question to answer' : hasBestScore
+    : note ?? (isOnlyQuestionLeft(level, progress) ? 'Question to answer' : hasBestScore
       ? <><span>Best: {bestScore}</span>{!cleared && objective && <span> of {objective}</span>}</>
       : objective ? `Reach ${objective}` : 'Bonus run')
   const valve = <Valve level={level} look={look} locked={!unlocked} />
@@ -50,6 +52,7 @@ export function LevelStop({ level, progress, unlocked, supplied = false, current
         {/* The lock says as much to anyone who can see it */}
         <span className={unlocked ? 'map-note' : 'sr-only'}>{standing}</span>
       </span>
+      {hasDuck && <span className="stop-duck"><Sprite name="rubber-duck" scale={0.62} /><span className="sr-only">Rubber duck caught</span></span>}
     </>
   ) : (
     <>

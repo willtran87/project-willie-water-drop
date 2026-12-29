@@ -11,6 +11,7 @@ import { DAY_INFO, DAYS } from '../data/days'
 import { getContinueLevel, getLevelsByDay, howToUnlock, isCleared, isComplete, isUnlocked } from '../data/levels'
 import { useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices } from '../hooks/useMenuKeys'
+import { useScreenName } from '../hooks/useScreenName'
 import { useDrawAhead } from '../hooks/useSpriteImage'
 
 /** Starts a menu at the next thing to do, for anyone with a mouse or keyboard. */
@@ -23,6 +24,7 @@ function useStartAtCurrent() {
 }
 
 function MapHeader({ title, back, backTo }: { title: string; back: string; backTo: string }) {
+  useScreenName(title)
   return (
     <header className="map-head">
       <BackLink to={backTo}>{back}</BackLink>
@@ -99,7 +101,7 @@ function TownMap() {
 
 /** One stop's part of town, with a valve for every level. */
 function DayMap({ day }: { day: number }) {
-  const { isLevelUnlocked, getProgress } = useGameProgress()
+  const { state: { ducks }, isLevelUnlocked, getProgress } = useGameProgress()
   const levels = getLevelsByDay(day)
   const cleared = levels.map(level => isCleared(getProgress(level.id)))
   const next = cleared.findIndex((done, i) => !done && isLevelUnlocked(levels[i].id))
@@ -129,6 +131,7 @@ function DayMap({ day }: { day: number }) {
               progress={getProgress(level.id)}
               unlocked={isLevelUnlocked(level.id)}
               current={i === current}
+              hasDuck={ducks.includes(level.id)}
               onSelect={() => setStop(i)}
             />
           ))}

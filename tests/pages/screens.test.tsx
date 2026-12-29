@@ -2,7 +2,7 @@ import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { WaterTransitions } from '../../src/components/ui/Water'
+import { GoLink, WaterTransitions } from '../../src/components/ui/Water'
 import { levels } from '../../src/data/levels'
 import { EndingPage } from '../../src/pages/EndingPage'
 import { FactsPage } from '../../src/pages/FactsPage'
@@ -104,6 +104,7 @@ describe('title screen and maps', () => {
       open('/ending')
       expect(screen.getByRole('heading', { name: 'The water is flowing' })).toBeInTheDocument()
       expect(screen.getByText(/25 questions answered, 1,204 jumps and 1 bump\./)).toBeInTheDocument()
+      expect(screen.getByText(/None of the 25 runaway rubber ducks came along\./)).toBeInTheDocument()
     })
 
     it('marks every stop on the map as complete', () => {
@@ -163,6 +164,35 @@ describe('title screen and maps', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Erase it' }))
     expect(JSON.parse(localStorage.getItem('willie-water-drop')!).progress).toEqual({})
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('names each screen for the tab, and starts a screen reader at its heading where nothing is highlighted', () => {
+    const touchScreen = vi.spyOn(window, 'matchMedia').mockReturnValue(Object.assign(new EventTarget(), { matches: false }) as MediaQueryList)
+    open()
+    expect(document.title).toBe('Willie Water Drop')
+    expect(document.body).toHaveFocus()
+    cleanup()
+
+    render(<MemoryRouter initialEntries={['/']}><WaterTransitions><Routes>
+      <Route path="/" element={<GoLink to="/levels">On</GoLink>} />
+      <Route path="/levels" element={<LevelSelectPage />} />
+    </Routes></WaterTransitions></MemoryRouter>)
+    vi.useFakeTimers()
+    fireEvent.click(screen.getByText('On'))
+    act(() => { vi.advanceTimersByTime(500) })
+    vi.useRealTimers()
+    expect(document.title).toBe('Bloomington | Willie Water Drop')
+    expect(screen.getByRole('heading', { name: 'Bloomington' })).toHaveFocus()
+    touchScreen.mockRestore()
+  })
+
+  it('goes along with a switch made in another tab', () => {
+    open()
+    expect(screen.getByRole('button', { name: 'Turn sound off' })).toBeInTheDocument()
+    localStorage.setItem('willie-water-drop-muted', 'yes')
+    fireEvent(window, new Event('storage'))
+    expect(screen.getByRole('button', { name: 'Turn sound on' })).toBeInTheDocument()
+    localStorage.removeItem('willie-water-drop-muted')
   })
 
   it('keeps the ending for those who have earned it', () => {

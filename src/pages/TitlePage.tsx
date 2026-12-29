@@ -7,12 +7,14 @@ import { MENU_SONG } from '../audio/songs'
 import { FAR_LANE_TINT, FOREGROUND, LANDSCAPE } from '../game/layout'
 import { useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices, howToJump } from '../hooks/useMenuKeys'
+import { useScreenName } from '../hooks/useScreenName'
 import { useDrawAhead } from '../hooks/useSpriteImage'
 import { getContinueLevel, isComplete } from '../data/levels'
 import { Logo } from '../components/ui/Logo'
 import { SettingButton } from '../components/ui/SettingButton'
 import { FullScreenIcon, LeaveFullScreenIcon } from '../components/ui/icons'
 import { Character, css, Prop, Scene, Strip, units } from '../components/ui/Scene'
+import { Poke } from '../components/ui/Poke'
 import { Sign } from '../components/ui/Sign'
 import { Sprite } from '../components/ui/Sprite'
 import { useMapAhead } from '../components/ui/MapSheet'
@@ -36,11 +38,12 @@ function RunningScene({ level: { day, weather, playerType } }: { level: LevelCon
       weather={weather}
       clouds
       moving
+      pokeable
       // Just clear of the menu, whatever the size of the window
       sunLeft={`max(11%, ${units(60)})`}
       landmark={units(420)}
       distant={
-        <Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="var(--tower)" above={-90} className="title-tower" />
+        <Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="var(--tower)" above={-90} className="title-tower" pokeable />
       }
       roadside={isDriving && (
         <Strip span={2250}>
@@ -65,23 +68,35 @@ function RunningScene({ level: { day, weather, playerType } }: { level: LevelCon
           <svg width="0" height="0" className="absolute"><filter id="far-lane" colorInterpolationFilters="sRGB"><feColorMatrix values={FAR_COLOURS} /></filter></svg>
           {/* There is some room under the wheels in the picture */}
           <div className="running relative" style={{ marginBottom: units(-18 * 0.6) }}>
-            <Character name="jet-willie" scale={0.6} />
-            <div className="lane-far absolute inset-0" style={{ filter: 'url(#far-lane)' }}><Character name="jet-willie" scale={0.6} /></div>
+            <Poke trick="toot">
+              {() => (
+                <>
+                  <Character name="jet-willie" scale={0.6} />
+                  <div className="lane-far absolute inset-0" style={{ filter: 'url(#far-lane)' }}><Character name="jet-willie" scale={0.6} /></div>
+                </>
+              )}
+            </Poke>
           </div>
         </div>
       ) : (
         <div className="absolute" style={{ left: units(86), bottom: units(FOREGROUND) }}>
           <div className="ground-shadow hop-shadow absolute bottom-0" style={{ insetInline: units(26) }} />
           <div className="hop relative">
-            <Character name="willie" scale={1.5} className="hop-run running" />
-            <Character name="willie-jump" scale={1.5} className="hop-up absolute inset-0" />
-            <Character name="willie-fall" scale={1.5} className="hop-down absolute inset-0" />
-            <Character name="willie-land" scale={1.5} className="hop-land absolute inset-0" />
+            <Poke trick="jiggle">
+              {() => (
+                <>
+                  <Character name="willie" scale={1.5} className="hop-run running" />
+                  <Character name="willie-jump" scale={1.5} className="hop-up absolute inset-0" />
+                  <Character name="willie-fall" scale={1.5} className="hop-down absolute inset-0" />
+                  <Character name="willie-land" scale={1.5} className="hop-land absolute inset-0" />
+                </>
+              )}
+            </Poke>
           </div>
         </div>
       )}
       <Strip span={HYDRANT_SPAN}>
-        <Prop name="obsticle-1" left={units(735)} scale={1.15} shadow />
+        <Prop name="obsticle-1" left={units(735)} scale={1.15} shadow pokeable />
       </Strip>
     </Scene>
   )
@@ -152,7 +167,7 @@ function StartFresh({ onClose, onErase }: { onClose: () => void; onErase: () => 
   )
 }
 
-function AddToHomeScreen({ onClose }: { onClose: () => void }) {
+function AddToHomeScreen({ onClose, hasStarted }: { onClose: () => void; hasStarted: boolean }) {
   return (
     <Sign title="Play full screen">
       <ol className="mt-4 list-decimal space-y-2 pl-6 text-lg leading-snug">
@@ -160,6 +175,7 @@ function AddToHomeScreen({ onClose }: { onClose: () => void }) {
         <li>Choose Add to Home Screen.</li>
         <li>Open Willie from your home screen.</li>
       </ol>
+      {hasStarted && <p className="mt-4 leading-snug">Levels you cleared here may not show up there.</p>}
       <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full">Got it</button>
     </Sign>
   )
@@ -190,6 +206,7 @@ function About({ onClose }: { onClose: () => void }) {
 export function TitlePage() {
   useMapAhead(0)
   useSong(MENU_SONG)
+  useScreenName()
   const { state, eraseProgress } = useGameProgress()
   const [sign, setSign] = useState<'how' | 'about' | 'home-screen' | 'start-fresh' | null>(null)
   const level = getContinueLevel(state.progress)
@@ -204,7 +221,8 @@ export function TitlePage() {
   return (
     <main data-menu className={`screen title-screen ${hasDarkSky(level.day, level.weather) ? 'text-white' : 'text-ink'}`}>
       <RunningScene level={level} />
-      <div className="relative flex h-full flex-col items-center px-5 text-center">
+      {/* Whatever isn't covered by a button can be poked */}
+      <div className="pointer-events-none relative flex h-full flex-col items-center px-5 text-center *:pointer-events-auto">
         <Logo />
         <div className={`title-menu ${hasFacts ? 'title-menu-full' : ''}`}>
           <GoLink to="/levels" ref={play} className="button button-primary button-large col-span-2">Play</GoLink>
@@ -221,7 +239,7 @@ export function TitlePage() {
       {sign === 'how' && <HowToPlay onClose={close} onStartFresh={hasStarted ? () => setSign('start-fresh') : undefined} />}
       {sign === 'start-fresh' && <StartFresh onClose={close} onErase={() => { eraseProgress(); close() }} />}
       {sign === 'about' && <About onClose={close} />}
-      {sign === 'home-screen' && <AddToHomeScreen onClose={close} />}
+      {sign === 'home-screen' && <AddToHomeScreen onClose={close} hasStarted={hasStarted} />}
     </main>
   )
 }

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { DAY_INKS } from '../../art/palette'
-import { LAUGHING } from '../../art/obstacles'
+import { LAUGHING, LIDS } from '../../art/obstacles'
 import { PLACES } from '../../art/places'
 import { daySprite, isDaySprite, SPRITES } from '../../art/sprites'
 import { orderSpriteImage } from '../../art/studio'
@@ -10,6 +10,7 @@ import { WILLIE_BODY } from '../../art/willie'
 import type { RGB } from '../../art/raster'
 import { FOREGROUND, LANDSCAPE, townLine } from '../../game/layout'
 import { useSpriteImage } from '../../hooks/useSpriteImage'
+import { Poke, type Trick } from './Poke'
 import type { Weather } from '../../types'
 
 // Scenes are laid out in the game's own units, measured up from the bottom edge.
@@ -140,14 +141,16 @@ interface PropProps {
   scale?: number
   /** A shadow at its feet, or how wide to make it compared with the picture. */
   shadow?: boolean | number
+  /** Whether it does something silly when it is poked. */
+  pokeable?: boolean
   className?: string
 }
 
 // Everything along the road bobs to the music
-const DANCERS = /^(tree-|obsticle-|bench|signpost|water-fountain|hydrant)/
+const DANCERS = /^(tree-|obsticle-|bench|signpost|water-fountain|hydrant|rubber-duck)/
 
 /** Something standing in a scene. Day-coloured sprites pick up the scene's own day, and Willie never keeps still. */
-export function Prop({ name, left, right, above = 0, scale = 1, shadow = false, className = '' }: PropProps) {
+export function Prop({ name, left, right, above = 0, scale = 1, shadow = false, pokeable = false, className = '' }: PropProps) {
   const isWillie = name.startsWith('willie')
   const isLaughing = name in LAUGHING
   const image = useSceneImage(name, isWillie || isLaughing)
@@ -176,12 +179,18 @@ export function Prop({ name, left, right, above = 0, scale = 1, shadow = false, 
       ) : isLaughing ? (
         <div className={`running absolute ${className}`} style={{ ...place, bottom: units(FOREGROUND + above) }}><Character name={name} scale={scale} /></div>
       ) : name in TOWER_FACE_AT ? (
-        <div className={`dances-slowly absolute ${className}`} style={{ ...place, bottom: units(FOREGROUND + above) }}>
-          <img src={image.url} alt="" className="block w-full max-w-none" />
-          <div className="running absolute left-1/2 -translate-x-1/2 translate-y-1/2" style={{ bottom: units((400 - TOWER_FACE_AT[name]) * scale) }}>
-            <Character name="tower-face" scale={scale} />
-          </div>
+        <div className={`absolute ${className}`} style={{ ...place, bottom: units(FOREGROUND + above) }}>
+          <Pokeable trick={pokeable && 'burp'}>
+            <div className="dances-slowly">
+              <img src={image.url} alt="" className="block w-full max-w-none" />
+              <div className="running absolute left-1/2 -translate-x-1/2 translate-y-1/2" style={{ bottom: units((400 - TOWER_FACE_AT[name]) * scale) }}>
+                <Character name="tower-face" scale={scale} />
+              </div>
+            </div>
+          </Pokeable>
         </div>
+      ) : pokeable ? (
+        <PokeableHydrant name={name} scale={scale} place={{ ...place, bottom: units(FOREGROUND + above) }} />
       ) : (
         <img
           src={image.url}
@@ -194,15 +203,56 @@ export function Prop({ name, left, right, above = 0, scale = 1, shadow = false, 
   )
 }
 
-/** How far up the sun is. A screen with something in the way can lower it. */
-const sunHeight = (day: number) => `calc(var(--u) * (${400 - DAY_INKS[day].sun.y} - var(--sun-drop, 0)))`
+function Stars() {
+  const image = useSceneImage('stars')
+  return image && <div className="absolute inset-x-0 top-0" style={{ height: units(image.height), background: `url(${image.url}) 0 0 / ${units(image.width)} 100% repeat-x` }} />
+}
+
+/** Anybody who may or may not have a trick to do. */
+function Pokeable({ trick, children }: { trick: Trick | false; children: ReactNode }) {
+  return trick ? <Poke trick={trick}>{() => children}</Poke> : children
+}
+
+/** A hydrant that is more easily startled than it looks. */
+function PokeableHydrant({ name, scale, place }: { name: string; scale: number; place: CSSProperties }) {
+  const image = useSceneImage(name)
+  const lid = useSceneImage('hydrant-lid')
+  if (!image || !lid) return null
+  const [{ x, above, size }] = LIDS[name]
+  return (
+    <div className="absolute" style={place}>
+      <Poke trick="squirt" className="running">
+        {isBusy => (
+          <>
+            <img src={image.url} alt="" className={`dances block w-full max-w-none ${isBusy ? 'opacity-0' : ''}`} />
+            <div className={`absolute bottom-0 left-0 ${isBusy ? '' : 'opacity-0'}`}><Character name={`startled-${name}`} scale={scale} /></div>
+            {isBusy && <img src={lid.url} alt="" className="poke-lid" style={{ width: units(lid.width * size * scale), left: units(x * scale), bottom: units(above * scale) }} />}
+          </>
+        )}
+      </Poke>
+    </div>
+  )
+}
+
+/** How far up the sun is, which is different every day. A screen with something in the way can lower it, or say where it goes. */
+const sunHeight = (day: number) => `calc(var(--u) * (var(--sun-up, ${400 - DAY_INKS[day].sun.y}) - var(--sun-drop, 0)))`
 
 /** The sun, or the moon on Day 5, with its face. */
-function Sun({ left, light, isCheering }: { left: string; light: number; isCheering: boolean }) {
+function Sun({ left, light, isCheering, pokeable }: { left: string; light: number; isCheering: boolean; pokeable: boolean }) {
   const { day } = useContext(SceneContext)
+  const calm = <Character name={isCheering ? 'sun-cheering' : 'sun-face'} />
   return (
     <div className="fades running absolute -translate-x-1/2 translate-y-1/2" style={{ opacity: Math.min(1, light * 2.5), left, bottom: sunHeight(day) }}>
-      <Character name={isCheering ? 'sun-cheering' : 'sun-face'} />
+      {pokeable && light > 0 ? (
+        <Poke trick="sneeze">
+          {isBusy => (
+            <>
+              <div className={isBusy ? 'opacity-0' : ''}>{calm}</div>
+              <div className={`absolute inset-0 ${isBusy ? '' : 'opacity-0'}`}><Character name="sun-shocked" /></div>
+            </>
+          )}
+        </Poke>
+      ) : calm}
     </div>
   )
 }
@@ -297,6 +347,8 @@ interface SceneProps {
   landmark?: string
   /** Whether the landscape goes by, as it does in the game. */
   moving?: boolean
+  /** Whether the sun sneezes when it is poked. */
+  pokeable?: boolean
   /** Whether there is something for the sun to cheer about. */
   cheering?: boolean
   /** Stands behind the edge of town, like the water towers. */
@@ -310,9 +362,11 @@ interface SceneProps {
 }
 
 /** A view of Bloomington on one of the game's five days. Decorative, so hidden from screen readers. */
-export function Scene({ day, weather = 'clear', sunLeft = '24%', density = SHARP, className = '', clouds = false, landmark, moving = false, cheering = false, distant, lawn, roadside, children }: SceneProps) {
+export function Scene({ day, weather = 'clear', sunLeft = '24%', density = SHARP, className = '', clouds = false, landmark, moving = false, pokeable = false, cheering = false, distant, lawn, roadside, children }: SceneProps) {
   const { context, isDrawn } = useNewScene(day, density)
   const { river, distantLandmark } = PLACES[day]
+  // Now and then it is a goose
+  const [flier] = useState(() => Math.random() < 0.2 ? 'goose' : 'bird')
   const { sun, overcast, wet } = WEATHER[weather]
   // A moving scene keeps the same weather, so it only needs what it starts with
   const mayHave = (feature: boolean) => feature || !moving
@@ -321,12 +375,13 @@ export function Scene({ day, weather = 'clear', sunLeft = '24%', density = SHARP
   const building = moving ? <Strip span={1900} pace={0.05}>{standing}</Strip> : standing
   return (
     <SceneContext value={context}>
-      <div aria-hidden="true" className={`absolute inset-0 isolate overflow-hidden ${className}`}>
+      <div aria-hidden="true" className={`scene absolute inset-0 isolate overflow-hidden ${className}`}>
         <Sky day={day} sunLeft={sunLeft} sunlight={sun} />
         <div className={layer}>
-          <Sun left={sunLeft} light={sun} isCheering={cheering} />
+          {DAY_INKS[day].stars && <Stars />}
+          <Sun left={sunLeft} light={sun} isCheering={cheering} pokeable={pokeable} />
           {clouds && <Clouds kind="fair" moving={moving} />}
-          {clouds && moving && day < 5 && weather !== 'rain' && <div className="bird running"><Character name="bird" /></div>}
+          {clouds && moving && day < 5 && weather !== 'rain' && <div className="bird running"><Character name={flier} /></div>}
           {mayHave(overcast) && <Clouds kind="overcast" shown={overcast} moving={moving} />}
           <Layer name="hills" bottom={FOREGROUND + LANDSCAPE.hills} pace={0.01} />
           {distant}

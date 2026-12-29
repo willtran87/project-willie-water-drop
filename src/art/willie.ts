@@ -3,7 +3,7 @@ import { flat, paintSprite, ramp, rounded, type Painter, type Raster, type Shade
 import { BOOT_HEIGHT, BOOT_SHAFT, glove, gritted, hose, INK, inked, limb, openMouth, pieEye, place, star, stroke, turned, wellie, type Grip, type Pin } from './toon'
 
 // Where the path is in his own coordinates
-const GROUND = 91
+export const GROUND = 91
 
 export type Pose = 'idle' | 'run' | 'jump' | 'fall' | 'land' | 'spin' | 'hit' | 'hurt' | 'cool' | 'professor' | 'sobbing' | 'afraid' | 'resolved' | 'drive'
 
@@ -32,7 +32,7 @@ const TEAR = ramp('#8fcdf2', '#d8f0fc')
 const STAR = ramp('#f0a92f', '#ffd95e')
 
 const TAU = Math.PI * 2
-const CX = 48
+export const CX = 48
 const R = 21.5
 /** From his middle to his tip. */
 const TIP = 41
@@ -48,7 +48,7 @@ type Eyes = 'pie' | 'crossed' | 'shades' | 'glasses' | 'shut' | 'squeezed'
 type Mouth = 'grin' | 'oh' | 'gritted' | 'wobbly' | 'wail'
 
 /** One drawing of Willie. Everything that is a number can be tweened. */
-interface Drawing {
+export interface Drawing {
   x: number
   y: number
   /** Taller and thinner above 1, shorter and fatter below it, with the same amount of water in him. */
@@ -76,10 +76,10 @@ interface Drawing {
   hasBand: boolean
 }
 
-const foot = (x: number, h = 0, turn = 0): Foot => ({ x, h, turn })
-const hand = (x: number, y: number, turn: number, grip: Grip, elbowX: number, elbowY: number): Hand => ({ x, y, turn, grip, elbowX, elbowY })
+export const foot = (x: number, h = 0, turn = 0): Foot => ({ x, h, turn })
+export const hand = (x: number, y: number, turn: number, grip: Grip, elbowX: number, elbowY: number): Hand => ({ x, y, turn, grip, elbowX, elbowY })
 
-const STANDING: Drawing = {
+export const STANDING: Drawing = {
   x: CX, y: 43, stretch: 1, lean: 1.5, tilt: 0,
   near: foot(-11), far: foot(9),
   nearHand: hand(-25, 13, 2.7, 'open', -5, 3), farHand: hand(25, 12, 0.35, 'open', 5, 4),
@@ -278,9 +278,9 @@ function glint(cx: number, cy: number, r: number, thickness: number, from = 0.98
 }
 
 /** Where a sprite's own shapes, drawn around the middle of his body, end up. */
-interface Body { x: number; y: number; r: number; shape: Shape; pin: Pin; at(x: number, y: number): Point; water: Shade }
+export interface Body { x: number; y: number; r: number; shape: Shape; pin: Pin; at(x: number, y: number): Point; water: Shade }
 
-function bodyOf({ x, y, stretch, lean, tilt }: Drawing): Body {
+export function bodyOf({ x, y, stretch, lean, tilt }: Drawing): Body {
   const r = R * stretch ** -0.55
   const pin: Pin = shape => place(shape, x, y, tilt)
   return {
@@ -296,13 +296,13 @@ function bodyOf({ x, y, stretch, lean, tilt }: Drawing): Body {
   }
 }
 
-function body(p: Painter, { x, y, r, shape, water }: Body) {
+export function body(p: Painter, { x, y, r, shape, water }: Body) {
   inked(p, shape, WATER, water, 1.6)
   p.paint(glint(x, y, r * 0.76, 1.9, 1, 0.24), WHITE, flat(0), { alpha: 0.92 })
   p.paint(circle(x - r * 0.72, y + r * 0.2, 1.3), WHITE, flat(0), { alpha: 0.92 })
 }
 
-function leg(p: Painter, { x, h, turn }: Foot, hip: Point, isFar: boolean) {
+export function leg(p: Painter, { x, h, turn }: Foot, hip: Point, isFar: boolean) {
   // Tilted boots stand on their toe or their heel, so the ankle comes up
   const ankle: Point = [CX + x, GROUND - BOOT_HEIGHT - h - Math.max(0, 9 * Math.sin(turn), -4 * Math.sin(turn))]
   // Whichever way the boot points, the leg comes straight down into the top of it
@@ -316,14 +316,14 @@ function leg(p: Painter, { x, h, turn }: Foot, hip: Point, isFar: boolean) {
   wellie(p, ankle[0], ankle[1], turn, isFar)
 }
 
-function arm(p: Painter, { x, y, turn, elbowX, elbowY, grip }: Hand, shoulder: Point, { x: cx, y: cy }: Body, isFar: boolean) {
+export function arm(p: Painter, { x, y, turn, elbowX, elbowY, grip }: Hand, shoulder: Point, { x: cx, y: cy }: Body, isFar: boolean) {
   const wrist: Point = [cx + x, cy + y]
   const pull: Point = [(shoulder[0] + wrist[0]) / 2 + elbowX * 1.6, (shoulder[1] + wrist[1]) / 2 + elbowY * 1.6]
   inked(p, limb(shoulder, pull, wrist, [-4 * Math.cos(turn), -4 * Math.sin(turn)], 2), isFar ? LIMB_FAR : LIMB)
   glove(p, wrist[0], wrist[1], turn, grip, isFar)
 }
 
-function headbandTails(p: Painter, { at, r }: Body, phase: number, blown: number) {
+export function headbandTails(p: Painter, { at, r }: Body, phase: number, blown: number) {
   const [x, y] = at(-r * 0.78, -13)
   const tail = (reach: number, rise: number, offset: number) => {
     const wave = Math.sin(phase + offset) * 3.5
@@ -333,7 +333,7 @@ function headbandTails(p: Painter, { at, r }: Body, phase: number, blown: number
   inked(p, tail(17, -3, 0), BAND, flat(0.5), 1.05)
 }
 
-function headband(p: Painter, { shape, pin, r, at }: Body) {
+export function headband(p: Painter, { shape, pin, r, at }: Body) {
   // The band curves around the head, so its middle sits lower than its ends
   const center = (x: number) => -14.6 + 2.8 * (1 - (x / 18) ** 2)
   const below = (x: number, y: number) => y - center(x)
@@ -346,7 +346,7 @@ function headband(p: Painter, { shape, pin, r, at }: Body) {
 
 const [LEFT, RIGHT, EYES] = [-0.5, 11.2, -2.5]
 
-function eyes(p: Painter, { pin, shape }: Body, { eyes, lookX, lookY, lid, pop, frown }: Drawing) {
+export function eyes(p: Painter, { pin, shape }: Body, { eyes, lookX, lookY, lid, pop, frown }: Drawing) {
   const both = [LEFT, RIGHT]
   switch (eyes) {
     case 'pie':
@@ -394,7 +394,7 @@ function eyes(p: Painter, { pin, shape }: Body, { eyes, lookX, lookY, lid, pop, 
   }
 }
 
-function mouth(p: Painter, { pin }: Body, { mouth, open }: Drawing) {
+export function mouth(p: Painter, { pin }: Body, { mouth, open }: Drawing) {
   const [x, y] = [6, 9]
   switch (mouth) {
     case 'grin': return openMouth(p, pin, x, y - 0.5, 7, open)
@@ -406,7 +406,7 @@ function mouth(p: Painter, { pin }: Body, { mouth, open }: Drawing) {
 }
 
 /** Stars going round his head. Half of them are behind it at any time. */
-function stars(p: Painter, { pin }: Body, phase: number, inFront: boolean) {
+export function stars(p: Painter, { pin }: Body, phase: number, inFront: boolean) {
   for (let i = 0; i < 4; i++) {
     const angle = (phase + i * TAU) / 4
     if (Math.sin(angle) > 0 !== inFront) continue

@@ -54,13 +54,16 @@ src/
     palette.ts             # The muted inks each stop's landscape is printed in
     noise.ts               # Seeded randomness
     willie.ts              # Willie's poses and run cycle
-    vehicles.ts            # Jet truck, vans and pickup, each with a face and a bounce
-    obstacles.ts           # Hydrants, water meters, root ball, traffic cone
+    states.ts              # Willie as a block of ice and as a cloud of steam
+    vehicles.ts            # Jet truck, vans, pickup and snowplow, each with a face and a bounce
+    obstacles.ts           # Hydrants, brave and startled, water meters, root ball, traffic cone
+    alphabet.ts            # The game's own letters, for the font and for the road signs
+    signs.ts               # Boards beside the road
     scenery.ts             # Trees, clouds, water towers, street furniture
     landmarks.ts           # Each stop's landmark, street lamps and headlights
     places.ts              # Which trees, buildings and hills each stop has
     sun.ts                 # Faces and moods of the sun, the moon and the water towers
-    critters.ts            # Birds, ducks, fireflies and puffs of dust
+    critters.ts            # Birds, ducks, a goose, a periscope, flowers, fireflies and puffs of dust
     maps.ts                # The map of the town, one of each stop, and the way through them
     backdrop.ts            # Sky, hills, town, river, road, ground, puddles and rain for each stop
     weather.ts             # How each kind of weather changes the light
@@ -99,6 +102,8 @@ src/
       Player.ts            # Willie / Jet-Willie sprite and physics
       Obstacle.ts          # Pooled obstacle sprites
       ObstacleSpawner.ts   # Spawn timing and placement logic
+      RoadSigns.ts         # A rhyme beside the road, one sign at a time
+      RunawayDuck.ts       # The rubber duck hidden in every level with a target
   components/
     game/
       PhaserGame.tsx       # Phaser lifecycle wrapper
@@ -124,6 +129,7 @@ src/
       BackLink.tsx         # The way back up, from a level's map to the town to the title screen
       Sprite.tsx           # Generated sprite as an image
       Scene.tsx            # A stop's landscape for the menus in any weather, still or moving
+      Poke.tsx             # What the characters on the title screen do when they are poked
       whenDrawn.ts         # Waits until the screen's pictures are complete
   pages/
     Guard.tsx              # Asks whether to play the opening or skip it, every time the game is loaded
@@ -139,11 +145,14 @@ src/
     days.ts                # Name, story and tips for each stop
     levels.ts              # 30 level configurations
     trivia.ts              # Three trivia questions per level
+    rhymes.ts              # The rhymes on the road signs, each with the fact it goes by
+    states.ts              # What the bonus runs say about ice and steam
   hooks/
     useGameProgress.ts     # localStorage persistence
     useScores.ts           # Session scoring state
     useSpriteImage.ts      # Loads generated sprites for the menus
     useMenuKeys.ts         # Arrow keys, Space and Escape in the menus
+    useScreenName.ts       # Names the browser tab after the screen
     useMenuSounds.ts       # Clicks for buttons and links
   settings.ts              # Whether sound and music are on
   types/
@@ -151,7 +160,7 @@ src/
   assets/
     lettering.woff         # The game's own alphabet, made by the script below
 lettering/
-  make.mjs                 # Draws the alphabet: node lettering/make.mjs
+  make.mjs                 # Makes a font of src/art/alphabet.ts: node lettering/make.mjs
 offline/
   plugin.ts                # Adds the worker below to the build, with a list of files to save
   sw.js                    # Saves the game in the browser, so that it opens without a connection
@@ -173,7 +182,7 @@ Every time the game is loaded, it first asks whether to play a 90-second film or
 
 - **Keyboard:** Press `SPACE`, `W` or the up arrow to jump
 - **Mouse/Touch:** Click or tap to jump
-- **Pause:** Press `Esc`, or use the button at the top left. The game also pauses when you switch tabs.
+- **Pause:** Press `Esc`, or use the button at the top left. The game also pauses when you switch tabs or windows, or leave full screen.
 - **Menus:** Arrow keys move between choices, `Enter` or `SPACE` picks one, `Esc` goes back
 - **Questions:** `A` to `D`, or `1` to `4`, pick an answer
 
@@ -212,6 +221,31 @@ The weather builds up through each stop, and every level has its own mix of obst
 
 The table of characters at the top of `src/data/levels.ts` sets all of this. The title screen and the maps of the stops have the same weather as the level the player has reached or is choosing. The rain isn't drawn for players who have asked their device for less motion.
 
+### Bonus Runs
+
+Two of the bonus runs change what Willie is made of. None of this happens on levels with a target.
+
+- **Drip Training:** he is frozen in a block of ice. Pressing jump in mid-air drops him straight back down.
+- **Double Splash:** he has turned to steam. He floats, with up to three extra puffs in mid-air, which he gets back when he lands.
+
+`STATES` in `src/game/objects/Player.ts` sets how he moves. A single jump still has to clear the widest row of hydrants, so run the tests after changing it.
+
+### Runaway Rubber Ducks
+
+Every level with a target hides one rubber duck in a soap bubble, 25 in all. Willie catches it by jumping at it, or by driving into it in the right lane at Jet-Willie. It is saved at once, whatever becomes of the run, and never comes back to that level. A duck he misses tries again 100 points later. Caught ducks sit on their level's valve on the map, and line up at the ending.
+
+A duck always takes the place of an obstacle, so jumping at one never lands Willie on anything.
+
+### Small Surprises
+
+- Hydrants look fierce, but gulp and lose their lids when Willie jumps over them.
+- Four signs along the road spell out a rhyme. Each rhyme says the same as one of the trivia facts, noted in `src/data/rhymes.ts`.
+- Every jump plays a note of the chord the band is playing. Landing right on the beat gets a cymbal, and a flower comes up beside the path.
+- Now and then the bird is a goose, a periscope comes up in the creek, or a snowplow goes by.
+- Willie, the sun, the water tower and the hydrant on the title screen can be poked.
+
+They are drawn after a level has started, so that it doesn't take longer to load. Until one is ready it doesn't turn up. Lids, periscopes and birds stay away for players who have asked their device for less motion.
+
 ### Speed and Checkpoints
 
 Levels speed up as the score rises, up to a top speed set for each stop. The settings in `src/data/levels.ts` were tuned in a simulation so that every stop can be cleared with some room for error, so check any change to them by playing the later levels.
@@ -220,7 +254,7 @@ Levels with a target above 100 have a checkpoint every 100 points, shown as valv
 
 ### Trivia
 
-When Willie reaches a level's score target he runs to a stop and asks a water trivia question. Players can take as long and guess as often as they like. A wrong guess is crossed off, and the right one clears the level, unlocks the next one and comes with a short explanation. `src/data/trivia.ts` lists where the answers were checked.
+When Willie reaches a level's score target he runs to a stop and asks a water trivia question. Players can take as long and guess as often as they like. A wrong guess is crossed off, and the right one clears the level, unlocks the next one and comes with a short explanation. Anyone who leaves before answering comes back to the question, not to the start of the level. `src/data/trivia.ts` lists where the answers were checked.
 
 Every level has three questions, 75 in all. Playing a cleared level again asks one the player hasn't answered yet. The answers collect on the **Water facts** page, which opens from the title screen once there is one to show.
 
@@ -242,7 +276,7 @@ The game uses a hybrid React + Phaser architecture:
 
 - **React** handles routing, UI overlays (HUD, game over, trivia), and state persistence
 - **Phaser** handles rendering, physics, input, and gameplay logic
-- **Event bridge** (`gameEventEmitter`) connects the two — React emits `RESTART`, `PAUSE`, `RESUME`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `GAME_STARTED`, `SCORE_CHANGED`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
+- **Event bridge** (`gameEventEmitter`) connects the two — React emits `RESTART`, `PAUSE`, `RESUME`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `GAME_STARTED`, `SCORE_CHANGED`, `DUCK_CAUGHT`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
 - **`pendingLevelId`** tells each new game which level to start with. Every level gets a game of its own
 
 ### Sound and Music

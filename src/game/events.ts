@@ -7,6 +7,7 @@ export const GameEvents = {
   OBJECTIVE_REACHED: 'objective-reached',
   PLAYER_DIED: 'player-died',
   GAME_STARTED: 'game-started',
+  DUCK_CAUGHT: 'duck-caught',
 
   // React -> Phaser
   RESTART: 'restart',
@@ -20,4 +21,9 @@ export const gameEventEmitter = new Phaser.Events.EventEmitter()
 // The level that the next game to be created starts with. There is no event for this,
 // because the game of the level before is still there to hear it.
 export let pendingLevelId: number | null = null
-export function setPendingLevel(id: number | null) { pendingLevelId = id }
+/** The score it starts from. */
+export let pendingScore = 0
+export function setPendingLevel(id: number | null, score = 0) {
+  pendingLevelId = id
+  pendingScore = score
+}

@@ -11,6 +11,8 @@ interface ScoreState {
   /** The obstacle that ended the run. */
   hitBy?: string
   objectiveReached: boolean
+  /** The score at which this run caught the level's rubber duck. */
+  duckAt?: number
 }
 
 export function useScores() {
@@ -64,16 +66,20 @@ export function useScores() {
       }))
     }
 
+    const onDuckCaught = () => setState(prev => ({ ...prev, duckAt: prev.score }))
+
     gameEventEmitter.on(GameEvents.SCORE_CHANGED, onScoreChanged)
     gameEventEmitter.on(GameEvents.GAME_STARTED, onGameStarted)
     gameEventEmitter.on(GameEvents.PLAYER_DIED, onPlayerDied)
     gameEventEmitter.on(GameEvents.OBJECTIVE_REACHED, onObjectiveReached)
+    gameEventEmitter.on(GameEvents.DUCK_CAUGHT, onDuckCaught)
 
     return () => {
       gameEventEmitter.off(GameEvents.SCORE_CHANGED, onScoreChanged)
       gameEventEmitter.off(GameEvents.GAME_STARTED, onGameStarted)
       gameEventEmitter.off(GameEvents.PLAYER_DIED, onPlayerDied)
       gameEventEmitter.off(GameEvents.OBJECTIVE_REACHED, onObjectiveReached)
+      gameEventEmitter.off(GameEvents.DUCK_CAUGHT, onDuckCaught)
     }
   }, [])
 

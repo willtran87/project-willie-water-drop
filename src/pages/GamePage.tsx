@@ -15,8 +15,10 @@ import { useCastAhead } from '../components/ui/Scene'
 import { useGo, useWash } from '../components/ui/Water'
 import { useScores } from '../hooks/useScores'
 import { useGameProgress } from '../hooks/useGameProgress'
+import { useScreenName } from '../hooks/useScreenName'
 import { gameEventEmitter, GameEvents, setPendingLevel } from '../game/events'
-import { getLevelById, getLevelsByDay, howToUnlock, isComplete } from '../data/levels'
+import { DAY_INFO } from '../data/days'
+import { getLevelById, getLevelsByDay, howToUnlock, isComplete, isOnlyQuestionLeft, LEVEL_NAMES } from '../data/levels'
 import { pickQuestion } from '../data/trivia'
 import type { LevelConfig } from '../types'
 import { NotFoundPage } from './NotFoundPage'
@@ -28,6 +30,9 @@ export function GamePage() {
   // Each level starts afresh, with its own title card while it is drawn
   return <LevelGate key={level.id} level={level} />
 }
+
+// Long enough to see Willie run up to the target before his question
+const LAST_STRETCH = 20
 
 const mapOf = (day: number) => `/levels?stop=${day}`
 
@@ -52,9 +57,10 @@ function LevelView({ level }: { level: LevelConfig }) {
   const go = useGo()
   const wash = useWash()
   useSong(DAY_SONGS[level.day])
+  useScreenName(`${DAY_INFO[level.day].title}: ${LEVEL_NAMES[level.levelInDay]}`)
   useRain(level.weather === 'rain')
-  const { isDead, hitBy, objectiveReached, score, jumps, startedFrom, isRunning } = useScores()
-  const { completeLevel, recordLevelAttempt, keepScore, addDeath, getProgress, state } = useGameProgress()
+  const { isDead, hitBy, objectiveReached, score, jumps, startedFrom, isRunning, duckAt } = useScores()
+  const { completeLevel, recordLevelAttempt, keepScore, catchDuck, addDeath, getProgress, state } = useGameProgress()
 
   // Whoever may turn up on a sign during the level
   useCastAhead([...new Set(['willie-idle', ...level.obstacleTypes.map(whoLaughs)])], isRunning)
@@ -64,6 +70,7 @@ function LevelView({ level }: { level: LevelConfig }) {
   const [pause, setPause] = useState<'none' | 'paused' | 'counting-in'>('none')
   // Kept from before the run, so a new best can be told apart
   const [best, setBest] = useState(() => getProgress(level.id)?.bestScore ?? 0)
+  const [onlyQuestionLeft] = useState(() => isOnlyQuestionLeft(level, getProgress(level.id)))
   const [wasComplete] = useState(() => ({ stop: isComplete(state.progress, level.day), game: isComplete(state.progress) }))
   const isStopDone = !wasComplete.stop && isComplete(state.progress, level.day)
   const attemptRecordedRef = useRef(false)
@@ -77,11 +84,11 @@ function LevelView({ level }: { level: LevelConfig }) {
   const levelMap = mapOf(level.day)
 
   useEffect(() => {
-    setPendingLevel(level.id)
+    setPendingLevel(level.id, onlyQuestionLeft ? level.objective! - LAST_STRETCH : 0)
     return () => {
       setPendingLevel(null)
     }
-  }, [level])
+  }, [level, onlyQuestionLeft])
 
   useEffect(() => {
     if (isRunning) {
@@ -133,6 +140,9 @@ function LevelView({ level }: { level: LevelConfig }) {
     }
   }, [isDead, level, score, jumps, recordLevelAttempt, addDeath])
 
+  const hasDuck = duckAt !== undefined
+  useEffect(() => { if (hasDuck) catchDuck(level.id) }, [hasDuck, level, catchDuck])
+
   const handleTriviaAnswer = useCallback((correct: boolean) => {
     gameEventEmitter.emit(GameEvents.TRIVIA_ANSWERED, correct)
     // There is no limit to the guesses, and only the right one counts
@@ -179,8 +189,16 @@ function LevelView({ level }: { level: LevelConfig }) {
     const onVisibilityChange = () => { if (document.hidden) handlePause() }
     // He may have set off after they left
     onVisibilityChange()
+    // Escape only leaves full screen, and the browser keeps it to itself
+    const onFullScreenChange = () => { if (!document.fullscreenElement) handlePause() }
     document.addEventListener('visibilitychange', onVisibilityChange)
-    return () => document.removeEventListener('visibilitychange', onVisibilityChange)
+    document.addEventListener('fullscreenchange', onFullScreenChange)
+    window.addEventListener('blur', handlePause)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      document.removeEventListener('fullscreenchange', onFullScreenChange)
+      window.removeEventListener('blur', handlePause)
+    }
   }, [isRunning, handlePause])
 
   const handleExit = useCallback(() => {
@@ -191,10 +209,11 @@ function LevelView({ level }: { level: LevelConfig }) {
   return (
     <main className="screen">
       <PhaserGame className="h-full w-full" />
-      <HudOverlay level={level} score={score} startedFrom={startedFrom} best={best} onPause={isRunning && pause !== 'paused' ? handlePause : undefined} />
-      <LevelIntro level={level} best={best} started={isRunning} />
+      <HudOverlay level={level} score={score} startedFrom={startedFrom} duckAt={duckAt} best={best} onPause={isRunning && pause !== 'paused' ? handlePause : undefined} />
+      <LevelIntro level={level} best={best} onlyQuestionLeft={onlyQuestionLeft} started={isRunning} />
       {pause === 'counting-in' && <ResumeCountdown onDone={handleResume} />}
-      {pause === 'paused' && (
+      {/* A run can end in the same moment as it is paused */}
+      {pause === 'paused' && isRunning && (
         <PauseMenu onResume={() => setPause('counting-in')} onRestart={handleStartOver} onExit={handleExit} />
       )}
       {showTrivia && triviaQuestion && (

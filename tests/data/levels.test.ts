@@ -141,6 +141,10 @@ describe('levels', () => {
     })
   })
 
+  it('only freezes or boils Willie on bonus runs', () => {
+    expect(levels.filter(level => level.state).map(({ id, state }) => [id, state])).toEqual([[16, 'ice'], [26, 'steam']])
+  })
+
   it('has increasing objectives within each day (non-bonus)', () => {
     for (let day = 1; day <= 5; day++) {
       const dayLevels = levels
