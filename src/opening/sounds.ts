@@ -3,22 +3,22 @@ import { CUES, LIGHTNING } from './script'
 
 // Everything that can be heard in the opening besides the music.
 
-type Sound = (out: AudioNode, at: number) => void
+export type Sound = (out: AudioNode, at: number) => void
 
 /** A drip in an empty place, which answers from further and further away. */
-const drip = (out: AudioNode, at: number, level = 0.5) => {
+export const drip = (out: AudioNode, at: number, level = 0.5) => {
   for (const [after, share] of [[0, 1], [0.27, 0.3], [0.56, 0.13], [0.88, 0.06]]) drop(out, at + after, 700, level * share, 0.09)
 }
 
 /** Water that runs for a while. */
-const stream = (out: AudioNode, at: number, seconds: number, level: number) => {
+export const stream = (out: AudioNode, at: number, seconds: number, level: number) => {
   noise(out, at, { filter: 'bandpass', pitch: 480, focus: 0.6, attack: seconds * 0.35, hold: seconds * 0.6, decay: 0.3, level })
   noise(out, at, { filter: 'bandpass', pitch: 1500, focus: 0.8, attack: seconds * 0.4, hold: seconds * 0.55, decay: 0.3, level: level * 0.35 })
   for (let after = seconds * 0.2; after < seconds; after += 0.06 + Math.random() * 0.12) drop(out, at + after, 380 + Math.random() * 700, level * 0.5, 0.06)
 }
 
 /** Old iron that doesn't want to move. */
-const creak = (out: AudioNode, at: number, pitch: number) => {
+export const creak = (out: AudioNode, at: number, pitch: number) => {
   for (let i = 0; i < 22; i++) {
     const when = at + 0.36 * (i / 22) ** 1.4
     tone(out, when, { wave: 'sawtooth', pitch: pitch * (1 + 0.5 * Math.sin((i / 22) * 3)) * (0.96 + Math.random() * 0.08), decay: 0.035, level: 0.13 })
@@ -37,13 +37,13 @@ const spin: Sound = (out, at) => {
   tone(out, at, { wave: 'sawtooth', pitch: 55, to: 150, glide: seconds, attack: seconds * 0.8, hold: seconds * 0.15, decay: 0.06, level: 0.09 })
 }
 
-const thud = (out: AudioNode, at: number, level: number) => {
+export const thud = (out: AudioNode, at: number, level: number) => {
   tone(out, at, { pitch: 95, to: 31, glide: 0.28, decay: 0.75, level })
   noise(out, at, { filter: 'lowpass', pitch: 500, to: 70, decay: 0.35, level: level * 0.7 })
 }
 
 /** Iron on iron, in a pipe that goes on for miles. */
-const slam = (out: AudioNode, at: number, level: number) => {
+export const slam = (out: AudioNode, at: number, level: number) => {
   thud(out, at, level)
   noise(out, at, { filter: 'highpass', pitch: 2200, decay: 0.12, level: level * 0.45 })
   // Metal rings at pitches that don't belong together
@@ -53,7 +53,7 @@ const slam = (out: AudioNode, at: number, level: number) => {
 }
 
 /** A street lamp going out. */
-const clunk = (out: AudioNode, at: number) => {
+export const clunk = (out: AudioNode, at: number) => {
   tone(out, at, { wave: 'square', pitch: 190, to: 62, glide: 0.05, decay: 0.12, level: 0.2 })
   noise(out, at, { filter: 'bandpass', pitch: 2600, focus: 2, decay: 0.05, level: 0.3 })
   tone(out, at + 0.02, { wave: 'sawtooth', pitch: 120, to: 38, glide: 0.5, decay: 0.5, level: 0.05 })
@@ -65,7 +65,7 @@ const blink = (out: AudioNode, at: number, pitch: number) => {
   INSTRUMENTS.woodblock(out, at, pitch * 4, 0.1, 0.05)
 }
 
-const thunder = (out: AudioNode, at: number, level: number) => {
+export const thunder = (out: AudioNode, at: number, level: number) => {
   noise(out, at, { filter: 'highpass', pitch: 1400, decay: 0.16, level: level * 0.5 })
   noise(out, at + 0.05, { filter: 'lowpass', pitch: 1500, to: 60, decay: 3.4, level })
   for (let i = 0; i < 5; i++) noise(out, at + 0.2 + i * 0.27 + Math.random() * 0.15, { filter: 'lowpass', pitch: 260, to: 50, attack: 0.06, decay: 0.8, level: level * (0.7 - i * 0.11) })
@@ -85,28 +85,28 @@ const heartbeat = (out: AudioNode, at: number, level: number) => {
   tone(out, at + 0.24, { pitch: 60, to: 36, glide: 0.09, decay: 0.24, level: level * 0.7 })
 }
 
-const whoosh = (out: AudioNode, at: number, seconds: number, level: number) =>
+export const whoosh = (out: AudioNode, at: number, seconds: number, level: number) =>
   noise(out, at, { filter: 'bandpass', pitch: 260, to: 3400, focus: 0.9, attack: seconds * 0.8, decay: seconds * 0.4, level })
 
 /** Cymbals played with soft sticks, louder and louder up to a moment. */
-const swell = (out: AudioNode, until: number, seconds: number, level: number) =>
+export const swell = (out: AudioNode, until: number, seconds: number, level: number) =>
   noise(out, until - seconds, { filter: 'highpass', pitch: 3400, attack: seconds, decay: 0.12, level })
 
-const splash = (out: AudioNode, at: number, level: number) => {
+export const splash = (out: AudioNode, at: number, level: number) => {
   noise(out, at, { filter: 'bandpass', pitch: 700, to: 4200, focus: 0.5, attack: 0.01, decay: 0.5, level })
   tone(out, at, { pitch: 180, to: 60, glide: 0.12, decay: 0.2, level: level * 1.2 })
   for (let i = 0; i < 9; i++) drop(out, at + 0.08 + i * 0.05 + Math.random() * 0.03, 420 + Math.random() * 900, level * 0.4, 0.07)
 }
 
 /** A valve that opens under a lot of water. */
-const gush = (out: AudioNode, at: number, level: number) => {
+export const gush = (out: AudioNode, at: number, level: number) => {
   whoosh(out, at - 0.13, 0.13, level * 0.5)
   thud(out, at, level)
   noise(out, at, { filter: 'lowpass', pitch: 900, to: 6500, attack: 0.03, hold: 0.12, decay: 0.75, level: level * 0.55 })
   for (let i = 0; i < 10; i++) drop(out, at + 0.2 + i * 0.05, 380 + Math.random() * 900, level * 0.16, 0.06)
 }
 
-const jump = (out: AudioNode, at: number) => {
+export const jump = (out: AudioNode, at: number) => {
   drop(out, at, 330, 0.24, 0.13)
   noise(out, at, { filter: 'bandpass', pitch: 1400, to: 3200, decay: 0.12, level: 0.04 })
 }

@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams } from 'react-router'
 import { whoLaughs } from '../art/obstacles'
 import { useRain, useSong } from '../audio/music'
-import { DAY_SONGS } from '../audio/songs'
+import { BOSS_SONGS, DAY_SONGS } from '../audio/songs'
 import { PhaserGame } from '../components/game/PhaserGame'
 import { HudOverlay } from '../components/game/HudOverlay'
 import { TriviaModal } from '../components/game/TriviaModal'
@@ -57,10 +57,10 @@ function LevelGate({ level }: { level: LevelConfig }) {
 function LevelView({ level }: { level: LevelConfig }) {
   const go = useGo()
   const wash = useWash()
-  useSong(DAY_SONGS[level.day])
   useScreenName(`${DAY_INFO[level.day].title}: ${LEVEL_NAMES[level.levelInDay]}`)
   useRain(level.weather === 'rain')
-  const { isDead, hitBy, objectiveReached, score, jumps, startedFrom, isRunning, duckAt, taps, tapAt, tapAheadAt } = useScores()
+  const { isDead, hitBy, objectiveReached, score, jumps, startedFrom, isRunning, duckAt, taps, tapAt, tapAheadAt, boss } = useScores()
+  useSong(level.boss && boss && boss.turns < boss.of ? BOSS_SONGS[level.boss] : DAY_SONGS[level.day])
   const { completeLevel, recordLevelAttempt, keepScore, catchDuck, fixTaps, addDeath, getProgress, state } = useGameProgress()
 
   useMeetings(level, isRunning)
@@ -222,7 +222,7 @@ function LevelView({ level }: { level: LevelConfig }) {
   return (
     <main className="screen">
       <PhaserGame className="h-full w-full" />
-      <HudOverlay level={level} score={score} startedFrom={startedFrom} duckAt={duckAt} tapAt={tapAt} tapAheadAt={tapAheadAt} best={best} onPause={isRunning && pause !== 'paused' ? handlePause : undefined} />
+      <HudOverlay level={level} score={score} startedFrom={startedFrom} duckAt={duckAt} tapAt={tapAt} tapAheadAt={tapAheadAt} boss={boss} best={best} onPause={isRunning && pause !== 'paused' ? handlePause : undefined} />
       <LevelIntro level={level} best={best} onlyQuestionLeft={onlyQuestionLeft} started={isRunning} />
       {pause === 'counting-in' && <ResumeCountdown onDone={handleResume} />}
       {/* A run can end in the same moment as it is paused */}
@@ -244,7 +244,7 @@ function LevelView({ level }: { level: LevelConfig }) {
           isLast={!wasComplete.game && isComplete(state.progress)}
           // Another stop opens on its map, to see where Willie has got to
           onNext={next => go(next.day === level.day || next.isBonus ? `/game/${next.id}` : mapOf(next.day))}
-          onEnding={() => go('/ending')}
+          onEnding={() => go('/finale')}
           onExit={() => go(isStopDone ? '/levels' : levelMap)}
         />
       )}

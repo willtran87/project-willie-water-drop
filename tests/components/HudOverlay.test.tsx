@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { HudOverlay } from '../../src/components/game/HudOverlay'
 import { STATE_INFO } from '../../src/data/states'
-import { getLevelById } from '../../src/data/levels'
+import { BOSS_INFO } from '../../src/data/bosses'
+import { getLevelById, levels } from '../../src/data/levels'
 
 vi.mock('../../src/audio/effects', () => ({ play: vi.fn() }))
 
@@ -29,6 +30,49 @@ describe('HudOverlay', () => {
     expect(screen.queryByText('Rubber duck caught')).not.toBeInTheDocument()
     rerender(hud(12, 108, 105))
     expect(screen.getByText('Rubber duck caught')).toBeInTheDocument()
+  })
+
+  it('counts turns of the handle once Drippy is there', () => {
+    const { rerender } = render(hud(15, 399))
+    expect(screen.getByText('Waterfall')).toBeInTheDocument()
+    expect(screen.getByText('500')).toBeInTheDocument()
+    rerender(<HudOverlay level={getLevelById(15)!} score={433} best={0} boss={{ turns: 1, of: 3 }} />)
+    expect(screen.queryByText('Waterfall')).not.toBeInTheDocument()
+    expect(screen.getByText('Drippy')).toBeInTheDocument()
+    expect(screen.getByText('1 of 3')).toBeInTheDocument()
+    expect(screen.queryByText('Checkpoint')).not.toBeInTheDocument()
+  })
+
+  it.each(levels.filter(({ boss }) => boss))('gives the whole name of who is there in level $id, and marks what narrow screens leave out', level => {
+    const { container } = render(<HudOverlay level={level} score={400} best={0} boss={{ turns: 0, of: 3 }} />)
+    const { name, middle = '' } = BOSS_INFO[level.boss!]
+    expect(container).toHaveTextContent(name)
+    expect(container.querySelector('.hud-middle')?.textContent ?? '').toBe(middle)
+    // Together with the count, more than this doesn't fit beside the score on a phone held upright
+    expect(name.replace(middle, '').length).toBeLessThanOrEqual(11)
+  })
+
+  it('says what the food coloring is for, only while it goes in', () => {
+    const at = (levelId: number, isExplaining?: boolean) => <HudOverlay level={getLevelById(levelId)!} score={400} best={0} boss={{ turns: 0, of: 3, isExplaining }} />
+    const { rerender } = render(at(45))
+    const hint = screen.getByText('Food coloring shows if a toilet leaks').parentElement!
+    expect(hint).toHaveClass('opacity-0')
+    rerender(at(45, true))
+    expect(hint).not.toHaveClass('opacity-0')
+    rerender(at(45, false))
+    expect(hint).toHaveClass('opacity-0')
+    expect(screen.queryByText(/Turn your phone/)).not.toBeInTheDocument()
+    // The others can be understood by looking
+    rerender(at(35, true))
+    expect(document.querySelector('.hint')).not.toBeInTheDocument()
+  })
+
+  it('clears whatever it was saying once a boss is there, as the score waits for him', () => {
+    const at = (boss?: { turns: number; of: number }) => <HudOverlay level={getLevelById(25)!} score={400} best={0} tapAheadAt={398} tapAt={399} duckAt={399} boss={boss} />
+    const { rerender } = render(at())
+    expect(document.querySelector('.checkpoint')).toBeInTheDocument()
+    rerender(at({ turns: 0, of: 3 }))
+    expect(document.querySelector('.checkpoint')).not.toBeInTheDocument()
   })
 
   it('says what to do about a leaky tap, and when it has been done', () => {

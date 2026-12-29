@@ -1,3 +1,4 @@
+import type { Boss } from '../types'
 import type { Part, Song } from './notation'
 
 // Tunes for a small hot-jazz band of the 1930s: somebody carries the tune, somebody else answers,
@@ -17,6 +18,56 @@ const stride = (volume: number): Part[] => [
   { instrument: 'piano', volume: volume * 1.5, pan: -0.25, low: 'c3', bars: ['1 . 3 .'] },
   { instrument: 'piano', volume: volume * 0.85, pan: -0.25, low: 'e4', bars: [BACKBEAT] },
 ]
+
+/** Somebody tiptoeing about with a spanner. The tune starts over with every boss, and the band joins in as he gives way. */
+export const BOSS_SONG: Song = {
+  key: 'd4',
+  bpm: 144,
+  swing: 0.62,
+  chords: [
+    'Dm6', 'Dm6', 'A7', 'A7', 'A7', 'A7', 'Dm6', 'Dm6',
+    'Gm6', 'Gm6', 'Dm6', 'Dm6', 'E7', 'E7', 'A7', 'A7',
+  ],
+  parts: [
+    { instrument: 'clarinet', volume: 0.15, pan: 0.12, bars: [
+      'd4 . f4 . a4 . f4 .', 'b4 - a4 - f4 . . .', 'c#4 . e4 . g4 . e4 .', 'a4 - g4 - e4 . . .',
+      'c#5 . a4 . g4 . e4 .', 'bb4 - a4 - g4 . e4 .', 'f4 . a4 . d5 . a4 .', 'd5 - - . . . . .',
+      'bb4 . d5 . g5 . d5 .', 'e5 - d5 - bb4 . . .', 'a4 . d5 . f5 . d5 .', 'e5 - d5 - a4 . . .',
+      'g#4 . b4 . d5 . e5 .', 'f5 - e5 - d5 . b4 .', 'a4 . c#5 . e5 . g5 .', 'a5 - - . a4 . . .',
+    ] },
+    { instrument: 'pizzicato', volume: 0.2, pan: -0.25, low: 'd3', bars: ['1 . 3 . 1 . 3 .', '1 . 3 . 1 . 2 .'] },
+    { instrument: 'upright', volume: 0.17, low: 'd2', bars: ['1 . 3 .'] },
+    { instrument: 'woodblock', volume: 0.1, pan: 0.35, bars: ['. x . x', '. x . x x'] },
+    { instrument: 'drip', volume: 0.1, pan: -0.5, bars: ['. . . . . . . x', '. . . x . . . .'] },
+    // Slides down behind every other phrase, laughing
+    { instrument: 'trombone', volume: 0.12, pan: -0.35, from: 0.3, bars: [
+      ...rest(1), '. . . . . a3 g#3 a3', ...rest(1), '. . . . . g3 f#3 g3', ...rest(1), '. . . . . e3 g3 bb3', ...rest(1), '. . d3 - a3 - d3 .',
+      ...rest(1), '. . . . . d4 c#4 d4', ...rest(1), '. . . . . a3 g#3 a3', ...rest(1), '. . . . . b3 g#3 e3', ...rest(1), '. . a2 - c#3 - e3 .',
+    ] },
+    { instrument: 'brush', volume: 0.14, pan: 0.2, from: 0.3, bars: [BACKBEAT] },
+    { instrument: 'piano', volume: 0.1, pan: -0.3, low: 'e4', from: 0.3, bars: [BACKBEAT] },
+    { instrument: 'kick', volume: 0.2, from: 0.6, bars: ['x . x .'] },
+    { instrument: 'banjo', volume: 0.085, pan: 0.4, low: 'e4', from: 0.6, bars: ['x x x x'] },
+    { instrument: 'trumpet', volume: 0.12, pan: -0.1, low: 'd5', from: 0.6, bars: ['. . . . . . 1 .', '1 . . . . . . .', '. . . . . . 3 .', '3 . . . . . . .'] },
+  ],
+}
+
+/** The same tune with somebody else in front of the band. */
+function ledBy({ bpm, swing, ...lead }: Pick<Song, 'bpm' | 'swing'> & Partial<Part>, ...extra: Part[]): Song {
+  const [tune, ...band] = BOSS_SONG.parts
+  return { ...BOSS_SONG, bpm, swing, parts: [{ ...tune, ...lead }, ...band, ...extra] }
+}
+
+export const BOSS_SONGS: Record<Boss, Song> = {
+  drippy: BOSS_SONG,
+  // Heavy on its feet
+  murk: ledBy({ bpm: 132, swing: 0.64, instrument: 'trombone', volume: 0.17 }, { instrument: 'tuba', volume: 0.16, low: 'd2', bars: ['1 . . . 3 . . .', '1 . . . 3 . 2 .'] }),
+  // Out in the country
+  al: ledBy({ bpm: 150, swing: 0.6, instrument: 'banjo', volume: 0.17 }, { instrument: 'bird', volume: 0.05, pan: 0.6, bars: ['. . . .', '. . . x', '. . . .', '. x . .'] }),
+  // Past midnight, in a house that is supposed to be empty
+  flusher: ledBy({ bpm: 138, swing: 0.62, instrument: 'celesta', volume: 0.2 }, { instrument: 'choir', volume: 0.05, low: 'd4', bars: ['x - - -'] }),
+  greasy: ledBy({ bpm: 156, swing: 0.58, instrument: 'trumpet', volume: 0.13 }, { instrument: 'tuba', volume: 0.15, low: 'd2', bars: ['1 . 3 .'] }),
+}
 
 /** The easy foxtrot of a theatre lobby. For the title screen, the maps and the facts. */
 export const MENU_SONG: Song = {

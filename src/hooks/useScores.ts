@@ -1,6 +1,13 @@
 import { useState, useEffect } from 'react'
 import { gameEventEmitter, GameEvents } from '../game/events'
 
+export interface BossState {
+  turns: number
+  of: number
+  /** Whether he is in the middle of whatever his lesson is about. */
+  isExplaining?: boolean
+}
+
 interface ScoreState {
   score: number
   jumps: number
@@ -13,6 +20,8 @@ interface ScoreState {
   objectiveReached: boolean
   /** The score at which this run caught the level's rubber duck. */
   duckAt?: number
+  /** How far along the player is with the boss, once he has turned up. */
+  boss?: BossState
   /** How many leaky taps this run has shut off, and the score at the last one. */
   taps: number
   tapAt?: number
@@ -73,6 +82,7 @@ export function useScores() {
       }))
     }
 
+    const onBossChanged = (boss: BossState) => setState(prev => ({ ...prev, boss }))
     const onDuckCaught = () => setState(prev => ({ ...prev, duckAt: prev.score }))
     const onTapAhead = () => setState(prev => ({ ...prev, tapAheadAt: prev.score }))
     const onTapFixed = () => setState(prev => ({ ...prev, taps: prev.taps + 1, tapAt: prev.score }))
@@ -82,6 +92,7 @@ export function useScores() {
     gameEventEmitter.on(GameEvents.PLAYER_DIED, onPlayerDied)
     gameEventEmitter.on(GameEvents.OBJECTIVE_REACHED, onObjectiveReached)
     gameEventEmitter.on(GameEvents.DUCK_CAUGHT, onDuckCaught)
+    gameEventEmitter.on(GameEvents.BOSS_CHANGED, onBossChanged)
     gameEventEmitter.on(GameEvents.TAP_AHEAD, onTapAhead)
     gameEventEmitter.on(GameEvents.TAP_FIXED, onTapFixed)
 
@@ -91,6 +102,7 @@ export function useScores() {
       gameEventEmitter.off(GameEvents.PLAYER_DIED, onPlayerDied)
       gameEventEmitter.off(GameEvents.OBJECTIVE_REACHED, onObjectiveReached)
       gameEventEmitter.off(GameEvents.DUCK_CAUGHT, onDuckCaught)
+      gameEventEmitter.off(GameEvents.BOSS_CHANGED, onBossChanged)
       gameEventEmitter.off(GameEvents.TAP_AHEAD, onTapAhead)
       gameEventEmitter.off(GameEvents.TAP_FIXED, onTapFixed)
     }

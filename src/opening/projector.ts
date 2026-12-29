@@ -1,9 +1,5 @@
-import { castFor, film, SECOND_HALF, SHADOWS } from './shots'
+import type { Reel } from './reel'
 import { Stage, Wardrobe } from './stage'
-
-export { Orchestra } from './orchestra'
-
-// Everything a showing needs, in one download that only those who watch the opening have to wait for.
 
 // More than this can't be told apart in a picture that moves, and a phone has better things to do
 const MOST_PIXELS = 2_100_000
@@ -23,7 +19,7 @@ export class Projector {
   private pace = 1 / 60
 
   /** `onBars` hears how much of the screen is black above and below the picture. */
-  constructor(private readonly canvas: HTMLCanvasElement, isSteady: boolean, private readonly onBars: (part: number) => void) {
+  constructor(private readonly reel: Reel, private readonly canvas: HTMLCanvasElement, isSteady: boolean, private readonly onBars: (part: number) => void) {
     const brush = canvas.getContext('2d', { alpha: false })
     if (!brush) return
     this.stage = new Stage(brush, this.wardrobe, isSteady)
@@ -35,14 +31,14 @@ export class Projector {
 
   /** Has everything drawn that the film needs to start. The rest follows while it is shown. */
   async prepare(onProgress: (done: number) => void) {
-    const { wardrobe } = this
+    const { wardrobe, reel: { castFor, secondHalf, shadows } } = this
     const { first, later } = castFor(this.canvas.height * (1 - 2 * this.bars))
     const start = performance.now()
     const isStarted = wardrobe.fill(first, onProgress)
-    const isComplete = wardrobe.fill(later).then(() => SHADOWS.forEach(([name, color]) => wardrobe.shade(name, color)))
+    const isComplete = wardrobe.fill(later).then(() => shadows.forEach(([name, color]) => wardrobe.shade(name, color)))
     await isStarted
     // A slow device needs a head start, or the second half would begin without its players
-    const ahead = ((performance.now() - start) * MORE_WORK) / 1000 - SECOND_HALF * 0.7
+    const ahead = ((performance.now() - start) * MORE_WORK) / 1000 - secondHalf * 0.7
     if (ahead > 0) await Promise.race([isComplete, new Promise(resolve => setTimeout(resolve, ahead * 1000))])
     // Whatever is there already may as well be sent to the graphics card while everybody is waiting
     while (this.stage && wardrobe.unseen.length > 0) this.stage.rehearse()
@@ -59,7 +55,7 @@ export class Projector {
       this.fit()
     }
     if (!this.stage) return
-    film(this.stage, t)
+    this.reel.film(this.stage, t)
     this.stage.rehearse()
   }
 

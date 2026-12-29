@@ -3,7 +3,7 @@ import { spriteSheet } from '../art/canvas'
 import { HYDRANTS, LAUGHING, SMUG, SULKING } from '../art/obstacles'
 import { orderSheet } from '../art/studio'
 import { PLACES } from '../art/places'
-import { daySprite, FILM_SPRITES, isDaySprite, SPRITES } from '../art/sprites'
+import { BOSS_SPRITES, daySprite, FILM_SPRITES, isDaySprite, SPRITES } from '../art/sprites'
 import { WEATHER } from '../art/weather'
 import { rhymeOf, RHYMES, signName } from '../data/rhymes'
 import type { LevelConfig } from '../types'
@@ -38,6 +38,7 @@ const ANIMATIONS: Animation[] = [
   { key: 'leaky-tap', sprite: 'leaky-tap' },
   { key: 'leaky-tap-shut', sprite: 'leaky-tap-shut', repeat: 0 },
   { key: 'anim-snowplow', sprite: 'snowplow' },
+  ...[...new Set(Object.values(BOSS_SPRITES).flatMap(Object.keys))].filter(name => SPRITES[name].fps).map(name => ({ key: name, sprite: name })),
   { key: 'vroom-vroom', sprite: 'vroom-vroom_small' },
   { key: 'anim-vroom-big', sprite: 'vroom-vroom_big' },
   { key: 'anim-jet-small', sprite: 'jet-small' },
@@ -49,7 +50,7 @@ const ANIMATIONS: Animation[] = [
 const DAYLIGHT_ONLY = ['water-fountain', 'traffic-cone', 'bird']
 const MENUS_ONLY = ['logo', 'town-wide', 'town-tall', 'flag', 'paper', 'grain', 'stars', 'hydrant-open', ...Object.keys(LAUGHING), ...Object.keys(SULKING).map(name => `sulking-${name}`), ...Object.keys(FILM_SPRITES)]
 // What may turn up once a level is under way
-const EXTRAS = /^(startled-|grudge-|rhyme-|bloom-|(hydrant-lid|r(unaway|ubber)-duck|goose|periscope|snowplow|leaky-tap(-shut)?)$)/
+const EXTRAS = /^(startled-|grudge-|rhyme-|bloom-|boss-|portrait-|(drippy|murk|al|flusher|greasy)-|(hydrant-lid|r(unaway|ubber)-duck|goose|periscope|snowplow|leaky-tap(-shut)?)$)/
 const NIGHT_ONLY = ['street-lamp', 'headlights', 'firefly']
 const LANDSCAPE = ['sky', 'sun', 'sun-face', 'tower-face', 'hills', 'town', 'landmark', 'road', 'lawn', 'ground', 'meadow', 'fringe', 'cloud-a', 'cloud-b', 'cloud-c']
 // What Willie does once a run is over, and how he waits for the next one
@@ -88,7 +89,7 @@ export const trafficSprites = ({ playerType }: LevelConfig): string[] => playerT
  * drawn, nothing happens where it would have been.
  */
 export function extraSprites(config: LevelConfig): string[][] {
-  const { day, playerType, obstacleTypes, weather, isBonus } = config
+  const { day, playerType, obstacleTypes, weather, isBonus, boss } = config
   const isOnFoot = playerType === 'willie'
   const hydrants = !isOnFoot ? [] : [...new Set(obstacleTypes)].filter(name => name in HYDRANTS)
   const rhyme = rhymeOf(config)
@@ -96,6 +97,7 @@ export function extraSprites(config: LevelConfig): string[][] {
     // The first level is over in ten seconds, so there is no time to lose. The ones already caught come along everywhere.
     ['rubber-duck'],
     ...isBonus ? [] : [['rubber-duck', 'runaway-duck']],
+    ...boss ? [Object.keys(BOSS_SPRITES[boss])] : [],
     RHYMES[day][rhyme].map((_, sign) => signName(day, rhyme, sign)),
     ...hydrants.map(name => ['hydrant-lid', `startled-${name}`]),
     ...isOnFoot ? [['leaky-tap', 'leaky-tap-shut'], BLOOMING, ['snowplow']] : [],

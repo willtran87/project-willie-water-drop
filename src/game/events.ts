@@ -8,6 +8,7 @@ export const GameEvents = {
   PLAYER_DIED: 'player-died',
   GAME_STARTED: 'game-started',
   DUCK_CAUGHT: 'duck-caught',
+  BOSS_CHANGED: 'boss-changed',
   CHARACTER_SEEN: 'character-seen',
   TAP_AHEAD: 'tap-ahead',
   TAP_FIXED: 'tap-fixed',

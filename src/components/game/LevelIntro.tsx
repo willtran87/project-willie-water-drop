@@ -4,7 +4,8 @@ import { orderSheet } from '../../art/studio'
 import { DAY_INFO } from '../../data/days'
 import { STATE_INFO } from '../../data/states'
 import { gameEventEmitter, GameEvents } from '../../game/events'
-import { LEVEL_NAMES } from '../../data/levels'
+import { BOSS_INFO } from '../../data/bosses'
+import { getBossScore, LEVEL_NAMES } from '../../data/levels'
 import { levelDensity } from '../../game/layout'
 import type { LevelConfig } from '../../types'
 import { Gauge } from '../ui/Gauge'
@@ -56,7 +57,7 @@ function Actor({ name, density, scale = 1 }: { name: string; density: number; sc
 
 /** Willie on his way along a pipe as it fills, to whatever is waiting for him at the other end. */
 function Approach({ level, progress }: { level: LevelConfig; progress: number }) {
-  const { day, levelInDay, playerType, obstacleTypes, state } = level
+  const { day, levelInDay, playerType, obstacleTypes, state, boss } = level
   const isDriving = playerType === 'jet-willie'
   const [density] = useState(() => levelDensity(level))
   return (
@@ -67,7 +68,9 @@ function Approach({ level, progress }: { level: LevelConfig; progress: number })
             <Actor name={isDriving ? 'jet-willie' : state ? `willie-${state}` : 'willie'} density={density} scale={isDriving ? 0.62 : 1} />
           </div>
         </div>
-        <Actor name={obstacleTypes[(day + levelInDay - 2) % obstacleTypes.length]} density={density} />
+        {boss
+          ? <Actor name={`portrait-${boss}`} density={density} scale={0.44} />
+          : <Actor name={obstacleTypes[(day + levelInDay - 2) % obstacleTypes.length]} density={density} />}
       </div>
       <Gauge level={progress} />
     </div>
@@ -98,10 +101,11 @@ export function LevelIntro({ level, best, onlyQuestionLeft = false, started }: L
 
   if (state === 'gone') return null
 
-  const { day, levelInDay, objective, state: water } = level
+  const { day, levelInDay, objective, state: water, boss } = level
   const name = LEVEL_NAMES[levelInDay]
   const opensStop = levelInDay === 1
-  const goal = onlyQuestionLeft ? 'One question to go' : objective
+  const goal = onlyQuestionLeft ? 'One question to go' : boss
+    ? `${BOSS_INFO[boss].name} is waiting at ${getBossScore(level)}` : objective
     ? `Reach ${objective} to clear ${opensStop ? name : 'it'}`
     : best > 0 ? `Your best is ${best}` : 'No target. See how far you get.'
 

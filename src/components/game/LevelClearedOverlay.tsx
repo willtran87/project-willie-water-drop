@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { play } from '../../audio/effects'
 import { DAY_INFO } from '../../data/days'
+import { BOSS_INFO } from '../../data/bosses'
 import { NO_BUMPS, RIVALS, scoreline } from '../../data/hydrants'
 import { getNextLevel, isComplete, LEVEL_NAMES } from '../../data/levels'
 import type { GameState, LevelConfig } from '../../types'
@@ -62,6 +63,7 @@ export function LevelClearedOverlay({ level, score, jumps, progress, beaten, bum
 
   const loser = beaten ? RIVALS[beaten] : undefined
   const inTruck = level.playerType === 'jet-willie'
+  const mended = level.boss && <Prop name={`portrait-${level.boss}-fixed`} left={fromMiddle(isStopDone ? 62 : 70)} scale={0.62} shadow />
   const picture = isStopDone ? (
     // The hydrants he has been jumping over are opened for him
     <div className="stop-picture framed">
@@ -71,6 +73,7 @@ export function LevelClearedOverlay({ level, score, jumps, progress, beaten, bum
         {inTruck
           ? <Prop name="jet-willie-cool" left={fromMiddle(-140)} scale={0.7} shadow />
           : <Prop name="willie-cool" left={fromMiddle(-60)} scale={1.35} shadow />}
+        {mended}
         <HydrantSpray />
       </Scene>
     </div>
@@ -80,7 +83,9 @@ export function LevelClearedOverlay({ level, score, jumps, progress, beaten, bum
         {inTruck
           ? <Prop name="jet-willie-cool" left="8%" scale={0.72} shadow />
           : <Prop name="willie-cool" left="14%" scale={1.35} shadow />}
-        {beaten && <Prop name={`sulking-${beaten}`} left={inTruck ? '66%' : '56%'} scale={inTruck ? 0.8 : 1.15} shadow />}
+        {/* On either side of a boss, wherever there is room */}
+        {beaten && <Prop name={`sulking-${beaten}`} left={level.boss ? inTruck ? '86%' : '37%' : inTruck ? '66%' : '56%'} scale={inTruck ? 0.8 : 1.15} shadow />}
+        {mended}
       </Scene>
     </div>
   )
@@ -91,10 +96,11 @@ export function LevelClearedOverlay({ level, score, jumps, progress, beaten, bum
       <p className={`text-lg leading-snug ${isStopDone ? 'mt-4' : 'mt-2'}`}>
         {isStopDone
           ? "That's all five levels."
-          : <>You reached {score}{jumps !== undefined && ` in ${jumps} ${jumps === 1 ? 'jump' : 'jumps'}`}.</>} {about}
+          : <>You reached {score}{jumps !== undefined && ` in ${jumps} ${jumps === 1 ? 'jump' : 'jumps'}`}.</>}
+        {level.boss && ` ${BOSS_INFO[level.boss].name} ${BOSS_INFO[level.boss].since}.`} {about}
       </p>
-      {/* The card for a stop is full already, and its buttons matter more */}
-      {loser && <p className={`tally ${isStopDone ? '[@media(height<840px)]:hidden' : ''}`}>{loser.name} {loser.isSeveral ? 'are' : 'is'} sulking. {scoreline(loser, bumps[beaten!] ?? NO_BUMPS)}.</p>}
+      {/* The card for a stop is full already, as is one with a boss on a low screen, and the buttons matter more */}
+      {loser && <p className={`tally ${isStopDone ? '[@media(height<840px)]:hidden' : level.boss ? '[@media(height<520px)]:hidden' : ''}`}>{loser.name} {loser.isSeveral ? 'are' : 'is'} sulking. {scoreline(loser, bumps[beaten!] ?? NO_BUMPS)}.</p>}
       <div className="mt-7 flex flex-wrap gap-4 [@media(height<520px)]:mt-4">
         {(isLast || next) && (
           <button data-first onClick={() => isLast ? onEnding() : onNext(next!)} className="button button-primary flex-1">{action}</button>

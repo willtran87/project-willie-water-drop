@@ -17,11 +17,11 @@ const DUCK_EVERY = 21
 const DUCK_ROWS = [-27, -52]
 const fromMiddle = (distance: number) => `calc(50% + ${units(distance)})`
 
-/** The morning after: the hydrants Willie has been dodging all week are opened for him. */
+/** What the player's trip across town came to, on the morning after: the hydrants Willie has been dodging are opened for him. */
 export function EndingPage() {
   const { state: { progress, totalJumps, totalDeaths, facts, ducks, taps } } = useGameProgress()
   useSong(MENU_SONG)
-  useScreenName('The ending')
+  useScreenName('Your trip')
   const first = useRef<HTMLAnchorElement>(null)
   useEffect(() => { if (highlightsChoices()) first.current?.focus() }, [])
   if (!isComplete(progress)) return <Navigate to="/" replace />

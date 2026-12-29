@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
+import { BOSS_INFO } from '../../data/bosses'
 import { howToUnlock, isCleared, isOnlyQuestionLeft, LEVEL_NAMES } from '../../data/levels'
 import type { LevelConfig, LevelProgress } from '../../types'
 import { LockIcon } from './icons'
@@ -36,7 +37,7 @@ interface LevelStopProps {
 
 /** One valve on the day's water main. Clearing a level lets the water through to the next. */
 export function LevelStop({ level, progress, unlocked, supplied = false, current = false, hasDuck = false, onSelect, note, place, children }: LevelStopProps) {
-  const { levelInDay, objective } = level
+  const { levelInDay, objective, boss } = level
   const cleared = isCleared(progress)
   // Targets used to be higher, so a score saved back then can be past what the level now asks for
   const bestScore = Math.min(progress?.bestScore ?? 0, objective ?? Infinity)
@@ -47,7 +48,7 @@ export function LevelStop({ level, progress, unlocked, supplied = false, current
     ? howToUnlock(level)
     : note ?? (isOnlyQuestionLeft(level, progress) ? 'Question to answer' : hasBestScore
       ? <><span>Best: {bestScore}</span>{!cleared && objective && <span> of {objective}</span>}</>
-      : objective ? `Reach ${objective}` : 'Bonus run')
+      : boss ? BOSS_INFO[boss].task : objective ? `Reach ${objective}` : 'Bonus run')
   const valve = <Valve level={level} look={look} locked={!unlocked} />
   const content = place ? (
     <>
@@ -57,6 +58,7 @@ export function LevelStop({ level, progress, unlocked, supplied = false, current
         {/* The lock says as much to anyone who can see it */}
         <span className={unlocked ? 'map-note' : 'sr-only'}>{standing}</span>
       </span>
+      {boss && unlocked && <span className="stop-boss"><Sprite name={cleared ? `portrait-${boss}-fixed` : `portrait-${boss}`} scale={0.24} /></span>}
       {hasDuck && <DuckMark>Rubber duck caught</DuckMark>}
     </>
   ) : (

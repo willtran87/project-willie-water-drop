@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BEATS_IN_BAR, readBar } from '../../src/audio/notation'
 import { programme } from '../../src/opening/orchestra'
+import { reel } from '../../src/opening/film'
 import { SCORE } from '../../src/opening/score'
 import { CUES } from '../../src/opening/script'
 
@@ -21,14 +22,14 @@ describe('the music of the opening', () => {
   })
 
   it('is played in order, along with every other sound', () => {
-    const times = programme().map(({ at }) => at)
+    const times = programme(reel).map(({ at }) => at)
     expect(times).toEqual([...times].sort((a, b) => a - b))
     expect(times[0]).toBeGreaterThanOrEqual(0)
     expect(times[times.length - 1]).toBeLessThan(CUES.end)
   })
 
   it('leaves the last drip on its own', () => {
-    const inTheDark = programme().filter(({ at }) => at >= CUES.dark && at < CUES.title)
+    const inTheDark = programme(reel).filter(({ at }) => at >= CUES.dark && at < CUES.title)
     expect(inTheDark.map(({ at, isMusic }) => [at, isMusic])).toEqual([[CUES.lastDrip, false]])
   })
 })

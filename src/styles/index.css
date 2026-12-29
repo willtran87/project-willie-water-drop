@@ -389,6 +389,11 @@ a.icon-button:active {
   transition: transform 0.1s linear;
 }
 
+/* No phone held upright has room for the whole of a long name */
+@media (width < 480px) {
+  .hud-middle { display: none; }
+}
+
 /* Small phones only have room for the name and the number */
 @media (width < 400px) {
   .hud-extra { display: none; }
@@ -538,6 +543,16 @@ a.icon-button:active {
 .title-row { display: flex; gap: var(--gap); }
 .title-row .button { flex: 1 1 0; padding-inline: 0.6rem; }
 
+/* Both films in one row need more room, or a second line */
+@media (height >= 520px) {
+  .title-menu:has(.title-row-full) { width: min(100%, 36rem); }
+}
+
+@media (width < 640px) and (height >= 520px) {
+  .title-menu:has(.title-row-full) { width: min(100%, 25rem); }
+  .title-row-full .button { line-height: 1; white-space: normal; }
+}
+
 .credit {
   position: absolute;
   bottom: max(0.7rem, env(safe-area-inset-bottom));
@@ -655,6 +670,18 @@ a.icon-button:active {
   margin: 0;
   font-size: min(17vw, 25dvh);
   animation: title-slam 0.42s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+/* The last words leave room for a tip to take home, and for everybody taking a bow */
+.opening-title:has(.the-end) { padding-bottom: 26dvh; }
+.opening-title .the-end { margin-bottom: 0.2em; }
+
+.the-tip {
+  margin-inline: auto;
+  max-width: 24em;
+  padding-inline: 1rem;
+  font-size: clamp(1.15rem, 4dvh, 2.2rem);
+  animation: appear 0.5s ease-out 0.9s backwards;
 }
 
 @keyframes title-slam {
@@ -1320,6 +1347,15 @@ a.icon-button:active {
   left: calc(50% - var(--valve) * 0.27);
   top: calc(var(--valve) * 0.78);
   translate: -100% -50%;
+  pointer-events: none;
+}
+
+/* Whoever is waiting there, beside its name */
+.map-stop .stop-boss {
+  position: absolute;
+  left: calc(100% - 0.35rem);
+  bottom: -0.5rem;
+  width: max-content;
   pointer-events: none;
 }
 

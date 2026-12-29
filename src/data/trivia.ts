@@ -39,6 +39,8 @@ const trivia: Record<number, readonly TriviaQuestion[]> = {
     { id: '15-2', question: 'When should you run the dishwasher to save water?', options: ['After every cup', 'When it is half empty', 'Every hour', 'When it is full'], correctIndex: 3, fact: 'A dishwasher usually uses less water than washing dishes by hand. Fill it up before you start it.' },
     // https://www.epa.gov/watersense/start-saving
     { id: '15-3', question: 'What is a good way to get cold water without wasting any?', options: ['Chill a pitcher of water', 'Run the tap longer', 'Leave the hose running', 'Flush the toilet first'], correctIndex: 0, fact: 'With a pitcher in the refrigerator, nobody has to run the tap until the water gets cold.' },
+    // https://www.epa.gov/watersense/fix-leak-week
+    { id: '15-4', isAboutBoss: true, question: 'What often makes a faucet like Drippy leak?', options: ['Too much rain', 'A worn washer', 'A full water tower', 'Soapy hands'], correctIndex: 1, fact: 'Old, worn washers often make faucets leak. One drip a second wastes more than 3,000 gallons a year.' },
   ],
 
   // Day 2
@@ -76,6 +78,8 @@ const trivia: Record<number, readonly TriviaQuestion[]> = {
     { id: '25-2', question: 'What must city water suppliers send their customers every year?', options: ['A free faucet', 'A water quality report', 'A bottle of water', 'A new water meter'], correctIndex: 1, fact: 'The report tells people where their water comes from and what was found when it was tested.' },
     // https://www.epa.gov/ground-water-and-drinking-water/emergency-disinfection-drinking-water
     { id: '25-3', question: 'What does boiling water do to germs in it?', options: ['Feeds them', 'Hides them', 'Freezes them', 'Kills them'], correctIndex: 3, fact: 'When officials say to boil water, an adult should keep it at a rolling boil for at least one minute.' },
+    // https://www.cdc.gov/drinking-water/about/how-water-treatment-works.html
+    { id: '25-4', isAboutBoss: true, question: 'What happens first when cloudy water like The Murk is cleaned?', options: ['It is put in bottles', 'It is frozen', 'Dirt clumps and sinks', 'It is dyed blue'], correctIndex: 2, fact: 'First the dirt clumps together and sinks. Then the water is filtered, and chlorine or something like it kills germs.' },
   ],
 
   // Day 3
@@ -113,6 +117,8 @@ const trivia: Record<number, readonly TriviaQuestion[]> = {
     { id: '35-2', question: 'How many sides does a snow crystal usually have?', options: ['Three', 'Four', 'Six', 'Ten'], correctIndex: 2, fact: 'Water molecules lock together in a six-sided pattern as they freeze, and that gives snowflakes their shape.' },
     // https://www.epa.gov/nutrientpollution/basic-information-nutrient-pollution
     { id: '35-3', question: 'What grows too fast when fertilizer washes into a lake?', options: ['Coral', 'Seashells', 'Pine trees', 'Algae'], correctIndex: 3, fact: 'Big blooms of algae can leave fish without enough oxygen. Some can also make people and animals sick.' },
+    // https://www.bloomingtonmn.gov/eng/water-and-you
+    { id: '35-4', isAboutBoss: true, question: 'What feeds Al G. Bloom when it washes down a storm drain?', options: ['Leaves and grass clippings', 'Pebbles', 'Rubber ducks', 'Clean rain'], correctIndex: 0, fact: 'Storm drains lead to lakes and creeks, and the water is not cleaned first. Raking up leaves keeps algae small.' },
   ],
 
   // Day 4
@@ -150,6 +156,8 @@ const trivia: Record<number, readonly TriviaQuestion[]> = {
     { id: '45-2', question: 'Which of these is best for drinking and cooking at home?', options: ['Hot tap water', 'Bathtub water', 'Cold tap water', 'Rain barrel water'], correctIndex: 2, fact: 'Hot water can pull more lead out of old pipes than cold water does.' },
     // https://www.epa.gov/watersense/showerheads
     { id: '45-3', question: 'Besides water, what does a shorter hot shower save?', options: ['Sunlight', 'Energy', 'Salt', 'Paper'], correctIndex: 1, fact: 'It takes energy to heat water, so using less hot water can lower two bills at once.' },
+    // https://www.epa.gov/watersense/fix-leak-week
+    { id: '45-4', isAboutBoss: true, question: 'What often needs replacing when a toilet like The Phantom Flusher leaks?', options: ['The seat', 'The lid', 'The bathroom floor', 'The flapper'], correctIndex: 3, fact: 'To find a leak, put food coloring in the tank. If color shows up in the bowl within 10 minutes, the toilet leaks.' },
   ],
 
   // Day 5
@@ -187,6 +195,8 @@ const trivia: Record<number, readonly TriviaQuestion[]> = {
     { id: '55-2', question: 'Which icy moon of Jupiter probably has a salty ocean under its surface?', options: ['Phobos', 'Deimos', 'Io', 'Europa'], correctIndex: 3, fact: 'NASA says Europa\'s hidden ocean may hold twice as much water as all of Earth\'s oceans.' },
     // https://www.nasa.gov/missions/station/iss-research/nasa-achieves-water-recovery-milestone-on-international-space-station/
     { id: '55-3', question: 'What does the International Space Station turn into clean drinking water?', options: ['Moon rocks', 'Rocket fuel', 'Sweat and urine', 'Space dust'], correctIndex: 2, fact: 'The space station even collects moisture from the crew\'s breath and recycles it.' },
+    // https://metrocouncil.org/Wastewater-Water/Planning/Wastewater/What-Not-To-Flush/Educators.aspx
+    { id: '55-4', isAboutBoss: true, question: 'What sticks together in a sewer and turns into a blockage like Big Greasy?', options: ['Soap bubbles', 'Grease and wet wipes', 'Rain and snow', 'Toilet paper'], correctIndex: 1, fact: 'Wipes go in the trash, even the ones that say flushable. Let grease cool in a can, and throw that away too.' },
   ],
 }
 
@@ -195,8 +205,9 @@ export const getQuestions = (levelId: number): readonly TriviaQuestion[] => triv
 
 export const QUESTION_COUNT = Object.values(trivia).flat().length
 
-/** One the player hasn't answered yet, or once they know them all, each in turn. */
+/** One the player hasn't answered yet, starting with what they have just been through, or once they know them all, each in turn. */
 export function pickQuestion(levelId: number, answered: readonly string[], turn: number): TriviaQuestion | undefined {
   const questions = getQuestions(levelId)
-  return questions.find(({ id }) => !answered.includes(id)) ?? questions[turn % questions.length]
+  const left = questions.filter(({ id }) => !answered.includes(id))
+  return left.find(({ isAboutBoss }) => isAboutBoss) ?? left[0] ?? questions[turn % questions.length]
 }

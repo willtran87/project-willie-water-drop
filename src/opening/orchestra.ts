@@ -1,12 +1,11 @@
 import { INSTRUMENTS } from '../audio/instruments'
 import type { Mixer } from '../audio/mixer'
 import { BEATS_IN_BAR, frequency, readBar } from '../audio/notation'
+import type { Reel } from './reel'
+import type { Passage } from './score'
 import { between } from './stage'
-import { CUES } from './script'
-import { SCORE, type Passage } from './score'
-import { sounds } from './sounds'
 
-// Plays the score and the sounds along with the film.
+// Plays the score and the sounds along with a film.
 
 /** Everything is handed over this many seconds early, so that a slow frame can't be heard. */
 const AHEAD = 0.6
@@ -33,13 +32,13 @@ const notesOf = ({ at: start, song, swell }: Passage): Entry[] => {
 }
 
 /** Every note and every sound, in the order they are heard. */
-export const programme = (): Entry[] => [
-  ...SCORE.flatMap(notesOf),
+export const programme = ({ score, sounds }: Pick<Reel, 'score' | 'sounds'>): Entry[] => [
+  ...score.flatMap(notesOf),
   ...sounds().map(([at, sound]): Entry => ({ at, isMusic: false, play: ({ effects }, when) => sound(effects, when) })),
 ].sort((a, b) => a.at - b.at)
 
 export class Orchestra {
-  private readonly entries = programme()
+  private readonly entries: Entry[]
   private next = 0
   private readonly start: number
   private readonly music: GainNode
@@ -47,17 +46,17 @@ export class Orchestra {
   private readonly sides = new Map<number, AudioNode>()
 
   /** `from` is how much of the film has been shown already. */
-  constructor(private readonly mixer: Mixer, from = 0) {
+  constructor(reel: Reel, private readonly mixer: Mixer, from = 0) {
+    this.entries = programme(reel)
     const { context } = mixer
     this.start = context.currentTime - from
     this.music = context.createGain()
     this.effects = context.createGain()
     this.music.connect(mixer.music)
     this.effects.connect(mixer.effects)
-    // Everything stops dead for the last drip
     for (const { gain } of [this.music, this.effects]) {
-      const dark = this.start + CUES.dark
-      if (from >= CUES.dark) continue
+      if (reel.hush === undefined || from >= reel.hush) continue
+      const dark = this.start + reel.hush
       gain.setValueAtTime(1, dark - 0.04)
       gain.linearRampToValueAtTime(0, dark + 0.05)
       gain.setValueAtTime(1, dark + 0.45)

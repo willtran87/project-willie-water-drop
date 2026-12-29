@@ -46,7 +46,7 @@ export function FactsPage() {
       >
         <h2 className="facts-stop">{DAY_INFO[day].title}</h2>
         <p className="facts-count">
-          <strong>{facts.length} of {QUESTION_COUNT} found.</strong>{facts.length < QUESTION_COUNT && ' Every level has three, so play it again for another.'}
+          <strong>{facts.length} of {QUESTION_COUNT} found.</strong>{facts.length < QUESTION_COUNT && ' Every level has a few, so play it again for another.'}
         </p>
         <ol className="facts">
           {levels.map((level, i) => {

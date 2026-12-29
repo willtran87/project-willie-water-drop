@@ -68,28 +68,38 @@ src/
     maps.ts                # The map of the town, one of each stop, and the way through them
     backdrop.ts            # Sky, hills, town, river, road, ground, puddles and rain for each stop
     weather.ts             # How each kind of weather changes the light
-    film.ts                # What only the opening needs: the main from the inside, valves, a tap and the other drops
+    boss.ts                # The moods that every boss has, his face, and the arrow at whatever needs doing
+    drippy.ts              # Drippy the leaky faucet, his moods, and everything that comes out of him
+    murk.ts                # The Murk, his waves, and the machine that clears him up
+    al.ts                  # Al G. Bloom, his pond, and leaves in the wind and in the bag
+    flusher.ts             # The Phantom Flusher, dyed water, and heaps of meters
+    greasy.ts              # Big Greasy, lumps, wipes, and the jet of water
+    film.ts                # What only the films need: the main from the inside, valves, a tap and the other drops
     sprites.ts             # List of sprites by name
     sheet.ts               # Draws one sprite, with all its frames, as plain pixels
     canvas.ts              # Turns sprites into images for Phaser and React
     studio.ts              # Shares the drawing between background threads, most urgent first
     worker.ts              # What each of those threads runs
   audio/                   # Every sound is made by code too, with Web Audio
-    songs.ts               # The menu theme and a song for each stop
+    songs.ts               # The menu theme and a song for each stop and each boss
     notation.ts            # How songs are written down, bar by bar
     instruments.ts         # Trumpet, clarinet, trombone, piano, banjo, drums, birds...
     effects.ts             # Jumps, splashes, fanfares, buttons and water
     music.ts               # Plays the songs, and builds them up during a level
     mixer.ts               # Loudness, echo and the underwater muffle
-  opening/                 # The film that opens the game
+  opening/                 # The film that opens the game, and everything it shares with the ending
     script.ts              # When everything happens, and the captions
     shots.ts               # The shots, from first to last, and every sprite they need
-    set.ts                 # The town, the main, the storm and those who play in them
+    set.ts                 # The town, the map, the main, the storm and those who play in them
+    reel.ts                # What makes a film: its shots, cast, music and sounds
+    film.ts                # All of the opening in one download
     stage.ts               # The camera, light, splashes, and sprites kept ready for it
     score.ts               # The music, written down like the songs
     sounds.ts              # Drips, slamming valves, thunder, the truck...
-    orchestra.ts           # Plays both in step with the film
-    projector.ts           # Shows the film as sharply as the device can manage
+    orchestra.ts           # Plays both in step with a film
+    projector.ts           # Shows a film as sharply as the device can manage
+  ending/                  # The film for those who have cleared every level
+    script.ts, shots.ts, score.ts, sounds.ts, film.ts # The same parts as the opening has
   game/
     textures.ts            # Registers a level's sprites and animations with Phaser
     layout.ts              # Picture size and shape, and sharper drawing on high-resolution screens
@@ -105,6 +115,9 @@ src/
       ObstacleSpawner.ts   # Spawn timing and placement logic
       RoadSigns.ts         # A rhyme beside the road, one sign at a time
       RunawayDuck.ts       # The rubber duck hidden in every level with a target
+      BossFight.ts         # What all bosses have in common, from coming up through the path to being fixed
+      Drippy.ts, Murk.ts, AlGBloom.ts, PhantomFlusher.ts, BigGreasy.ts # The three rounds of each boss
+      bosses.ts            # Which of them is which
       DuckParade.ts        # The ones already caught, following Willie around
       LeakyTap.ts          # A tap that drips in time with the music
   components/
@@ -121,9 +134,10 @@ src/
       Logo.tsx             # The name of the game
       Water.tsx            # Water that rises and drains between screens
       Sign.tsx             # Paper card for menus, questions and results, often with a character on top
+      Showing.tsx          # Plays a film, with its captions, its music and a way out
       Film.tsx             # Grain of old film over every screen, and the paper the menus are painted on
       Gauge.tsx            # Pipe that fills with water, with a valve at each checkpoint
-      HydrantSpray.tsx     # Water arching over Willie after a stop, and in the ending
+      HydrantSpray.tsx     # Water arching over Willie after a stop, and at the end of the trip
       MapSheet.tsx         # A map on the table, with the water main and Willie running along it
       LevelStop.tsx        # One level's valve on the stop's water main
       icons.tsx            # Button icons
@@ -138,19 +152,21 @@ src/
       whenDrawn.ts         # Waits until the screen's pictures are complete
   pages/
     Guard.tsx              # Asks whether to play the opening or skip it, every time the game is loaded
-    OpeningPage.tsx        # The opening, with that question, its captions and a way out
+    OpeningPage.tsx        # The opening, with that question
+    FinalePage.tsx         # The ending, once every level has been cleared
     TitlePage.tsx          # Title screen, main menu and settings
     LevelSelectPage.tsx    # Map of the town, and one for each stop
     FactsPage.tsx          # Every water fact the player has found, on slips of paper taped to the table
     CastPage.tsx           # Everybody there is to meet, with what they have to do with water and a picture or a silhouette
     GamePage.tsx           # Game + HUD + modals
     lazyGame.ts            # Fetches the game and its engine after the menus
-    EndingPage.tsx         # After every level has been cleared
+    EndingPage.tsx         # What the player's trip came to, with the ducks they caught
     NotFoundPage.tsx       # Unknown addresses and level numbers
   data/
     days.ts                # Name, story and tips for each stop
     levels.ts              # 30 level configurations
-    trivia.ts              # Three trivia questions per level
+    bosses.ts              # What the bosses are called, what to do about them, and how they are afterwards
+    trivia.ts              # Three trivia questions per level, and one for each boss
     cast.ts                # Every character, with a water fact and how to tell when players have met them
     rhymes.ts              # The rhymes on the road signs, each with the fact it goes by
     states.ts              # What the bonus runs say about ice and steam
@@ -185,6 +201,10 @@ public/
 ### The Opening
 
 Every time the game is loaded, it first asks whether to play a 90-second film or skip it: the night the water stopped, and how the last drop in town set out to open the valves again. Either way, the title screen comes next, even if a level was loaded. The film can also be skipped at any time while it plays, with **Skip** or Escape, and seen again with **Replay opening** on the title screen. Players who have asked their device for less movement see a steadier version.
+
+### The Ending
+
+Clearing the last level leads to a film of 76 seconds: the water comes back, the bosses are all doing fine, and Willie goes once around the water cycle, from steam to rain to somebody's tap. It counts the player's own questions, jumps and bumps, and every rubber duck they have caught walks by. It can be skipped like the opening, and it leads to the title screen, too. From then on, the title screen has **Replay ending**, and **Your trip**, which adds everything up.
 
 ### Controls
 
@@ -238,9 +258,25 @@ Two of the bonus runs change what Willie is made of. None of this happens on lev
 
 `STATES` in `src/game/objects/Player.ts` sets how he moves. A single jump still has to clear the widest row of hydrants, so run the tests after changing it.
 
+### Bosses
+
+A boss waits at the end of every stop, at 400 points in level 5. The score stops there, and the last 100 points come from helping him three times. Each is a water problem that people can do something about.
+
+| Stop | Boss | What he does | What Willie does |
+| :--- | :--- | :--- | :--- |
+| Drip Training | **Drippy**, a leaky faucet | Shakes drips out of his spout | Hops over them, then lands on his handle to tighten it |
+| Double Splash | **The Murk**, a heap of cloudy water | Sends short and long waves | Jumps or double jumps them, then lands on the plunger of a machine that clumps, sinks and filters the dirt |
+| Current Affairs | **Al G. Bloom**, algae in a pond | Eats every leaf that blows past | Catches the leaves and hops over the bags, until Al has nothing left to grow on |
+| Meter Madness | **The Phantom Flusher**, a toilet that runs at night | Drops heaps of water meters | Follows the dyed water over or under them, then lands on his handle |
+| Jet-Willie | **Big Greasy**, a lump of grease and wipes | Rolls lumps down both lanes | Dodges them, then drives into his lane to wash him away |
+
+Before the first round, the player is shown how it is done, usually by a helpful little drop. Nobody can lose: after a bump the boss giggles, and the round starts again a little slower and with less to it. Whoever jumps right over the handle gets another go. Bosses are helped in the end, not beaten, and the question afterwards is about what the player has just done. Anyone with only the question left doesn't meet the boss again.
+
+`ROUNDS` in each boss's file in `src/game/objects/` sets the speed of the rounds and what happens in them. The tests play every fight from start to finish and check that the jumps leave room for error, so run them after changing it. `BOSSES` in `src/data/levels.ts` says which level has which boss.
+
 ### Runaway Rubber Ducks
 
-Every level with a target hides one rubber duck in a soap bubble, 25 in all. Willie catches it by jumping at it, or by driving into it in the right lane at Jet-Willie. It is saved at once, whatever becomes of the run, and never comes back to that level. A duck he misses tries again 100 points later. A caught duck sits beside its level's valve on the map, and the town map shows one at every stop whose five have all been caught. They line up at the ending.
+Every level with a target hides one rubber duck in a soap bubble, 25 in all. Willie catches it by jumping at it, or by driving into it in the right lane at Jet-Willie. It is saved at once, whatever becomes of the run, and never comes back to that level. A duck he misses tries again 100 points later. A caught duck sits beside its level's valve on the map, and the town map shows one at every stop whose five have all been caught. They line up in the ending and in **Your trip**.
 
 Caught ducks follow Willie through every level, and copy each jump a moment later. There isn't much room behind him, so they climb on top of each other: all 25 make a wobbly stack taller than he is. A bump knocks them over. At Jet-Willie they run after the truck, and change lanes with it. They are only for show and never touch anything.
 
@@ -250,7 +286,7 @@ A duck always takes the place of an obstacle, so jumping at one never lands Will
 
 From the second level of a stop, a tap beside the path sometimes drips in time with the music. Landing on its handle shuts it off, and Willie springs up again. Running past it does no harm. Like a duck, a tap takes the place of an obstacle, and none turn up once a bonus run gets too fast to land on one safely. Jet-Willie has none, because a truck can't land on a handle.
 
-The ending adds up what they would have wasted in a year. It uses the figure from one of the trivia facts, that a faucet dripping once a second wastes more than 3,000 gallons a year. `src/data/taps.ts` says which one.
+**Your trip** adds up what they would have wasted in a year. It uses the figure from one of the trivia facts, that a faucet dripping once a second wastes more than 3,000 gallons a year. `src/data/taps.ts` says which one.
 
 ### Names and Grudges
 
@@ -276,7 +312,7 @@ Levels with a target above 100 have a checkpoint every 100 points, shown as valv
 
 When Willie reaches a level's score target he runs to a stop and asks a water trivia question. Players can take as long and guess as often as they like. A wrong guess is crossed off, and the right one clears the level, unlocks the next one and comes with a short explanation. Anyone who leaves before answering comes back to the question, not to the start of the level. `src/data/trivia.ts` lists where the answers were checked.
 
-Every level has three questions, 75 in all. Playing a cleared level again asks one the player hasn't answered yet. The answers collect on the **Water facts** page, which opens from the title screen once there is one to show.
+Every level has three questions, and each boss's level has a fourth about him that comes first, which makes 80 in all. Playing a cleared level again asks one the player hasn't answered yet. The answers collect on the **Water facts** page, which opens from the title screen once there is one to show.
 
 ### The Cast
 
@@ -304,14 +340,14 @@ The game uses a hybrid React + Phaser architecture:
 
 - **React** handles routing, UI overlays (HUD, game over, trivia), and state persistence
 - **Phaser** handles rendering, physics, input, and gameplay logic
-- **Event bridge** (`gameEventEmitter`) connects the two — React emits `RESTART`, `PAUSE`, `RESUME`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `GAME_STARTED`, `SCORE_CHANGED`, `DUCK_CAUGHT`, `TAP_AHEAD`, `TAP_FIXED`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
+- **Event bridge** (`gameEventEmitter`) connects the two — React emits `RESTART`, `PAUSE`, `RESUME`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `GAME_STARTED`, `SCORE_CHANGED`, `DUCK_CAUGHT`, `TAP_AHEAD`, `TAP_FIXED`, `BOSS_CHANGED`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
 - **`pendingLevelId`** tells each new game which level to start with. Every level gets a game of its own
 
 ### Sound and Music
 
 There are no sound files. Songs are written as text in `src/audio/songs.ts` and played live by small synthesizers, so a tune can be changed by editing its notes.
 
-- The songs are for a small hot-jazz band of the 1930s. Each stop has its own: a bandshell rag, a dance number in pairs of notes, a stomp by the creek, a prowl downtown with ticking meters, and a fast finale with tom-toms for the truck. The menus share an easy foxtrot.
+- The songs are for a small hot-jazz band of the 1930s. Each stop has its own: a bandshell rag, a dance number in pairs of notes, a stomp by the creek, a prowl downtown with ticking meters, and a fast finale with tom-toms for the truck. The menus share an easy foxtrot. The bosses share a tune, with another instrument in the lead for each.
 - Trees, benches and water towers bob to the beat of whichever song is playing.
 - Parts marked `from` join in as the score nears its target, and the tempo rises by up to 12%.
 - Rain is heard behind the music on rainy levels, even with the music turned off.
@@ -319,12 +355,12 @@ There are no sound files. Songs are written as text in `src/audio/songs.ts` and 
 - Fanfares, and the sad trombone after a bump, are tuned to the key of the song that is playing.
 - Browsers only allow sound once the player has pressed something, which the choice before the opening takes care of.
 
-### The Opening Film
+### The Films
 
-The opening isn't a video. It is drawn live from the game's own sprites, and every frame depends on nothing but the time, so `film(stage, t)` in `src/opening/shots.ts` can show any moment of it.
+The opening and the ending aren't videos. They are drawn live from the game's own sprites, and every frame depends on nothing but the time, so `film(stage, t)` in `src/opening/shots.ts` can show any moment of the opening. In `src/ending/shots.ts`, `filmFor(ducks)` does the same for the ending.
 
-- The music has 96 beats a minute, or 192 once Willie starts running, and every cut falls on a beat. Change times in `src/opening/script.ts`, which the pictures, the music and the sounds all share.
-- The film follows the clock of the music, so the two can't drift apart.
+- The music has 96 beats a minute, or 192 once Willie starts running, and every cut falls on a beat. Change times in the film's `script.ts`, which the pictures, the music and the sounds all share.
+- A film follows the clock of the music, so the two can't drift apart.
 - It starts once the sprites for its first half are ready. The rest are drawn while it plays.
 - Sprites are kept on the graphics card. A device that still can't keep up gets a picture with fewer pixels.
 

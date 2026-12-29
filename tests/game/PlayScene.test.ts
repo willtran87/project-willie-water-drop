@@ -576,12 +576,23 @@ describe('what goes on around Willie', () => {
       }
     })
 
+    it.each([15, 25, 35, 45])('stays away once somebody is waiting on level %i', levelId => {
+      open(levelId)
+      scene.tapDue = 0
+      scene.score = 400
+      expect(scene.releaseTap(500)).toBe(false)
+      scene.score = 399
+      expect(scene.releaseTap(500)).toBe(true)
+    })
+
     it('leaves time to come down again before the next obstacle, at any speed', () => {
       for (const [levelId, score] of [[12, 100], [15, 280], [25, 400], [35, 400], [36, 1200]]) {
         open(levelId)
         scene.score = score
         scene.gameSpeed = getSpeed(getLevelById(levelId)!, score)
         scene.duckDue = Infinity
+        // Taps stop coming once a boss is due, which is as fast as these levels get
+        scene.bossDue = Infinity
         scene.tapDue = 0
         let nearest = Infinity
         for (let i = 0; i < 60 * 6; i++) {
@@ -1095,16 +1106,16 @@ describe('PlayScene', () => {
     expect(spawn.mock.calls.length).toBeGreaterThanOrEqual(least)
   })
 
-  it.each([[15, false], [15, true], [55, false]])('waits for the water to drain before going back into level %i (from the start: %s)', (levelId, fromStart) => {
+  it.each([[24, false], [15, true], [54, false]])('waits for the water to drain before going back into level %i (from the start: %s)', (levelId, fromStart) => {
     startLevel(levelId)
     step(60, 30)
-    scene.score = 430
+    scene.score = 330
     if (fromStart) scene.onPause()
     else scene.onPlayerHit()
     step(60, 5)
 
     gameEventEmitter.emit(GameEvents.RESTART, fromStart)
-    const from = fromStart ? 0 : 400
+    const from = fromStart ? 0 : 300
     const before = scene.ground.tilePositionX
     step(60, 36) // 600 ms, while the water takes 650
     expect(scene.score).toBe(from)

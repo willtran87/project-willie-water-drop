@@ -13,7 +13,8 @@ vi.mock('../../src/game/events', () => ({ GameEvents: {}, gameEventEmitter: { em
 
 // jsdom has no canvas to show a film on, and no speakers
 const reel = vi.hoisted(() => ({ shown: [] as number[], close: vi.fn(), prepare: vi.fn() }))
-vi.mock('../../src/opening/projector', () => ({
+vi.mock('../../src/opening/film', () => ({
+  reel: {},
   Orchestra: class {},
   Projector: class {
     prepare = reel.prepare
