@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useUnderwater } from '../../audio/music'
 import { WILLIE_BODY } from '../../art/willie'
 import { Character } from './Scene'
@@ -21,7 +21,14 @@ interface SignProps {
 export function Sign({ title, perch, picture, delayMs = 0, wide = false, spread = false, children }: SignProps) {
   const id = useId()
   const ref = useRef<HTMLDivElement>(null)
+  // Until it can be seen, it can't be pressed either
+  const [isUp, setUp] = useState(delayMs === 0)
   useUnderwater()
+
+  useEffect(() => {
+    const timer = setTimeout(() => setUp(true), delayMs)
+    return () => clearTimeout(timer)
+  }, [delayMs])
 
   // Afterwards, carry on from whatever opened the sign
   useEffect(() => {
@@ -31,21 +38,26 @@ export function Sign({ title, perch, picture, delayMs = 0, wide = false, spread 
 
   // Put the first choice under the player's thumb, but not so soon that a last jump would press it
   useEffect(() => {
+    if (!isUp) return
     const timer = setTimeout(() => {
-      ref.current?.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true })
-    }, delayMs + 250)
+      const sign = ref.current
+      // A question has no first choice, but a screen reader still has to find it
+      const first = sign?.querySelector<HTMLElement>('[data-first]') ?? sign
+      first?.focus({ preventScroll: true })
+    }, 250)
     return () => clearTimeout(timer)
-  }, [delayMs])
+  }, [isUp])
 
+  if (!isUp) return null
   return (
-    <div className="scrim fixed inset-0 z-20 flex overflow-y-auto p-4" style={{ animationDelay: `${delayMs}ms` }}>
+    <div className="scrim fixed inset-0 z-20 flex overflow-y-auto p-4">
       <div
         ref={ref}
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-labelledby={id}
         className={`sign relative m-auto w-full ${wide ? 'max-w-2xl' : 'max-w-md'} ${spread ? '[@media(height<520px)]:max-w-2xl' : ''} ${perch ? wide ? 'sm:[@media(height>=640px)]:translate-y-10' : '[@media(height>=640px)]:translate-y-10' : ''}`}
-        style={{ animationDelay: `${delayMs}ms` }}
       >
         {perch && (
           <div

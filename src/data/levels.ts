@@ -103,6 +103,10 @@ export function getCheckpoint({ objective }: LevelConfig, score: number): number
 
 export const isCleared = (progress?: LevelProgress) => Boolean(progress?.completed && progress?.triviaCorrect)
 
+/** Whether only the question is left: the target has been reached, but the player went away without answering. */
+export const isOnlyQuestionLeft = ({ objective }: LevelConfig, progress?: LevelProgress) =>
+  Boolean(objective && progress && progress.bestScore >= objective && !isCleared(progress))
+
 type Progress = GameState['progress']
 
 /** What has to be cleared before this level: the one before it, or the last one with a target on the day before. */

@@ -19,6 +19,7 @@ const ARRIVAL_MS = 700
 interface LevelIntroProps {
   level: LevelConfig
   best: number
+  onlyQuestionLeft?: boolean
   started: boolean
 }
 
@@ -73,7 +74,7 @@ function Approach({ level, progress }: { level: LevelConfig; progress: number })
 }
 
 /** Water with the level's name on it, which drains away once the picture behind it has been drawn. It is only for the way in. */
-export function LevelIntro({ level, best, started }: LevelIntroProps) {
+export function LevelIntro({ level, best, onlyQuestionLeft = false, started }: LevelIntroProps) {
   const [progress, setProgress] = useState(0)
   const [state, setState] = useState<'full' | 'draining' | 'gone'>('full')
   const openedAt = useRef(0)
@@ -99,7 +100,7 @@ export function LevelIntro({ level, best, started }: LevelIntroProps) {
   const { day, levelInDay, objective } = level
   const name = LEVEL_NAMES[levelInDay]
   const opensStop = levelInDay === 1
-  const goal = objective
+  const goal = onlyQuestionLeft ? 'One question to go' : objective
     ? `Reach ${objective} to clear ${opensStop ? name : 'it'}`
     : best > 0 ? `Your best is ${best}` : 'No target. See how far you get.'
 

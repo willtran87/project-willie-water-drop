@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import { Player, ROAD_SHADOW_TINT } from '../objects/Player'
 import { ObstacleSpawner } from '../objects/ObstacleSpawner'
-import { gameEventEmitter, GameEvents, pendingLevelId, setPendingLevel } from '../events'
+import { gameEventEmitter, GameEvents, pendingLevelId, pendingScore, setPendingLevel } from '../events'
 import { finaleSprites, levelSprites, orderGameSheet, prepareSprite, trafficSprites } from '../textures'
 import { clampFrameDelta, toReferenceFrames } from '../timing'
 import { FOREGROUND, LANDSCAPE, pictureSize, sharpness, sunPlace, TOWER, townLine, viewWidth } from '../layout'
@@ -270,7 +270,9 @@ export class PlayScene extends Phaser.Scene {
     this.data.set('obstacleGroup', this.physics.add.group())
 
     if (pendingLevelId !== null) {
-      this.startLevel(pendingLevelId)
+      this.startLevel(pendingLevelId, pendingScore)
+      // Nothing stands between Willie and a question he has already got to
+      if (pendingScore > 0) this.obstacleSpawner.stop()
       setPendingLevel(null)
     }
   }
@@ -423,6 +425,8 @@ export class PlayScene extends Phaser.Scene {
     // Position player at ground level
     const playerX = config.playerType === 'jet-willie' ? 150 : 50
     this.player.setPosition(playerX, canvasH)
+    // He may have been in the middle of a jump
+    this.player.setVelocity(0, 0)
     // Spray comes from Willie's heels, or from the truck's back wheel
     if (config.playerType === 'jet-willie') this.trailParticles.followOffset.set(90, 230)
     else this.trailParticles.followOffset.set(26, -8)

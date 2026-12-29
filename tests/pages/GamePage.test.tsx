@@ -147,6 +147,15 @@ describe('GamePage', () => {
     expect(mocks.recordLevelAttempt).not.toHaveBeenCalled()
   })
 
+  it('makes way for the end of a run that was paused in the same moment', async () => {
+    const { rerender } = renderGame(51)
+    fireEvent.click(screen.getByLabelText('Pause'))
+    mocks.scoreState = { ...mocks.scoreState, isRunning: false, isDead: true }
+    rerender(gameAt(51))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await screen.findByRole('dialog')).toHaveAccessibleName('Bump!')
+  })
+
   it('counts a run that is started over, and the one after it', () => {
     const { rerender } = renderGame(51)
     fireEvent.click(screen.getByLabelText('Pause'))
@@ -166,6 +175,31 @@ describe('GamePage', () => {
     fireEvent(document, new Event('visibilitychange'))
     hidden.mockRestore()
     expect(screen.getByRole('dialog', { name: 'Paused' })).toBeInTheDocument()
+  })
+
+  it('pauses when the player goes to another window, or leaves full screen', () => {
+    renderGame(51)
+    fireEvent.blur(window)
+    expect(screen.getByRole('dialog', { name: 'Paused' })).toBeInTheDocument()
+    cleanup()
+
+    renderGame(51)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent(document, new Event('fullscreenchange'))
+    expect(screen.getByRole('dialog', { name: 'Paused' })).toBeInTheDocument()
+  })
+
+  it('shows what happened before anything on the sign can be pressed', async () => {
+    vi.useFakeTimers()
+    const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+    mocks.scoreState = { ...mocks.scoreState, isRunning: false, isDead: true }
+    renderGame(51)
+    await wait(400)
+    expect(screen.queryByText('Level map')).not.toBeInTheDocument()
+    await wait(200)
+    expect(screen.getByRole('dialog', { name: 'Bump!' })).toBeInTheDocument()
+    await wait(300)
+    expect(screen.getByText('Try again')).toHaveFocus()
   })
 
   it('pauses at once if the player left while the water was hiding Willie', () => {
@@ -191,8 +225,22 @@ describe('GamePage', () => {
 
   it('names the level for the next game to start, without disturbing the one before', () => {
     renderGame(51)
-    expect(mocks.setPendingLevel).toHaveBeenLastCalledWith(51)
+    expect(mocks.setPendingLevel).toHaveBeenLastCalledWith(51, 0)
     expect(mocks.emit).not.toHaveBeenCalled()
+    expect(document.title).toBe('Jet-Willie: Drip Start | Willie Water Drop')
+  })
+
+  it('goes straight to the question for whoever left without answering it', () => {
+    mocks.scoreState = { ...mocks.scoreState, isRunning: false }
+    mocks.getProgress.mockReturnValue({ completed: false, bestScore: 100, triviaCorrect: false, attempts: 1 })
+    renderGame(51)
+    expect(mocks.setPendingLevel).toHaveBeenLastCalledWith(51, 80)
+    expect(screen.getByText('One question to go')).toBeInTheDocument()
+    cleanup()
+
+    mocks.getProgress.mockReturnValue({ completed: true, bestScore: 100, triviaCorrect: true, attempts: 1 })
+    renderGame(51)
+    expect(mocks.setPendingLevel).toHaveBeenLastCalledWith(51, 0)
   })
 
   it('celebrates after correct trivia, then goes on to the next level or back to the map', () => {
@@ -225,7 +273,7 @@ describe('GamePage', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/levels?stop=5')
   })
 
-  it('shows the best score to beat on a bonus run', () => {
+  it('shows the best score to beat on a bonus run', async () => {
     mocks.getProgress.mockReturnValue({ completed: false, bestScore: 512, triviaCorrect: false, attempts: 3 })
     mocks.scoreState = { ...mocks.scoreState, score: 130 }
     const { rerender, unmount } = renderGame(36)
@@ -236,7 +284,7 @@ describe('GamePage', () => {
     mocks.scoreState = { ...mocks.scoreState, score: 513, isDead: true, isRunning: false }
     renderGame(36)
     expect(screen.getByText('New best')).toBeInTheDocument()
-    expect(screen.getByRole('dialog')).toHaveTextContent('You scored 513. Your best was 512.')
+    expect(await screen.findByRole('dialog')).toHaveTextContent('You scored 513. Your best was 512.')
   })
 
   it('leaves out the gauge on a first bonus run, when there is nothing to beat', () => {
@@ -291,11 +339,11 @@ describe('GamePage', () => {
     mocks.isLevelUnlocked.mockImplementation(() => true)
   })
 
-  it('makes something of a new best on a bonus run', () => {
+  it('makes something of a new best on a bonus run', async () => {
     mocks.getProgress.mockReturnValue({ completed: false, triviaCorrect: false, bestScore: 520, attempts: 1 })
     mocks.scoreState = { ...mocks.scoreState, score: 530, isDead: true, isRunning: false }
     renderGame(16)
-    expect(screen.getByRole('heading', { name: 'New best!' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'New best!' })).toBeInTheDocument()
     expect(screen.getByText(/Your best was 520/)).toBeInTheDocument()
   })
 
@@ -308,10 +356,10 @@ describe('GamePage', () => {
     expect(screen.getByRole('heading', { name: 'Puddle Jump' })).toBeInTheDocument()
   })
 
-  it('offers to carry on from a checkpoint after a bump', () => {
+  it('offers to carry on from a checkpoint after a bump', async () => {
     mocks.scoreState = { ...mocks.scoreState, score: 450, isDead: true, isRunning: false }
     renderGame(55)
-    fireEvent.click(screen.getByText('Carry on from 400'))
+    fireEvent.click(await screen.findByText('Carry on from 400'))
     expect(mocks.emit).toHaveBeenLastCalledWith(mocks.GameEvents.RESTART, false)
   })
 

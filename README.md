@@ -131,6 +131,7 @@ src/
     useScores.ts           # Session scoring state
     useSpriteImage.ts      # Loads generated sprites for the menus
     useMenuKeys.ts         # Arrow keys, Space and Escape in the menus
+    useScreenName.ts       # Names the browser tab after the screen
     useMenuSounds.ts       # Clicks for buttons and links
   settings.ts              # Whether sound and music are on
   types/
@@ -156,7 +157,7 @@ public/
 
 - **Keyboard:** Press `SPACE`, `W` or the up arrow to jump
 - **Mouse/Touch:** Click or tap to jump
-- **Pause:** Press `Esc`, or use the button at the top left. The game also pauses when you switch tabs.
+- **Pause:** Press `Esc`, or use the button at the top left. The game also pauses when you switch tabs or windows, or leave full screen.
 - **Menus:** Arrow keys move between choices, `Enter` or `SPACE` picks one, `Esc` goes back
 - **Questions:** `A` to `D`, or `1` to `4`, pick an answer
 
@@ -203,7 +204,7 @@ Levels with a target above 100 have a checkpoint every 100 points, shown as valv
 
 ### Trivia
 
-When Willie reaches a level's score target he runs to a stop and asks a water trivia question. Players can take as long and guess as often as they like. A wrong guess is crossed off, and the right one clears the level, unlocks the next one and comes with a short explanation. `src/data/trivia.ts` lists where the answers were checked.
+When Willie reaches a level's score target he runs to a stop and asks a water trivia question. Players can take as long and guess as often as they like. A wrong guess is crossed off, and the right one clears the level, unlocks the next one and comes with a short explanation. Anyone who leaves before answering comes back to the question, not to the start of the level. `src/data/trivia.ts` lists where the answers were checked.
 
 Every level has three questions, 75 in all. Playing a cleared level again asks one the player hasn't answered yet. The answers collect on the **Water facts** page, which opens from the title screen once there is one to show.
 

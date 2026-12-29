@@ -34,7 +34,7 @@ const ANIMATIONS: Animation[] = [
 ]
 
 const DAYLIGHT_ONLY = ['water-fountain', 'traffic-cone', 'bird']
-const MENUS_ONLY = ['logo', 'town-wide', 'town-tall', 'flag', 'paper', 'grain', 'hydrant-open', ...Object.keys(LAUGHING)]
+const MENUS_ONLY = ['logo', 'town-wide', 'town-tall', 'flag', 'paper', 'grain', 'stars', 'hydrant-open', ...Object.keys(LAUGHING)]
 const NIGHT_ONLY = ['street-lamp', 'headlights', 'firefly']
 const LANDSCAPE = ['sky', 'sun', 'sun-face', 'tower-face', 'hills', 'town', 'landmark', 'road', 'lawn', 'ground', 'meadow', 'fringe', 'cloud-a', 'cloud-b', 'cloud-c']
 // What Willie does once a run is over, and how he waits for the next one

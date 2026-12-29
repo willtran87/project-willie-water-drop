@@ -7,6 +7,7 @@ import { MENU_SONG } from '../audio/songs'
 import { FAR_LANE_TINT, FOREGROUND, LANDSCAPE } from '../game/layout'
 import { useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices, howToJump } from '../hooks/useMenuKeys'
+import { useScreenName } from '../hooks/useScreenName'
 import { useDrawAhead } from '../hooks/useSpriteImage'
 import { getContinueLevel, isComplete } from '../data/levels'
 import { SettingButton } from '../components/ui/SettingButton'
@@ -162,7 +163,7 @@ function StartFresh({ onClose, onErase }: { onClose: () => void; onErase: () => 
   )
 }
 
-function AddToHomeScreen({ onClose }: { onClose: () => void }) {
+function AddToHomeScreen({ onClose, hasStarted }: { onClose: () => void; hasStarted: boolean }) {
   return (
     <Sign title="Play full screen">
       <ol className="mt-4 list-decimal space-y-2 pl-6 text-lg leading-snug">
@@ -170,6 +171,7 @@ function AddToHomeScreen({ onClose }: { onClose: () => void }) {
         <li>Choose Add to Home Screen.</li>
         <li>Open Willie from your home screen.</li>
       </ol>
+      {hasStarted && <p className="mt-4 leading-snug">Levels you cleared here may not show up there.</p>}
       <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full">Got it</button>
     </Sign>
   )
@@ -200,6 +202,7 @@ function About({ onClose }: { onClose: () => void }) {
 export function TitlePage() {
   useMapAhead(0)
   useSong(MENU_SONG)
+  useScreenName()
   const { state, eraseProgress } = useGameProgress()
   const [sign, setSign] = useState<'how' | 'about' | 'home-screen' | 'start-fresh' | null>(null)
   const level = getContinueLevel(state.progress)
@@ -230,7 +233,7 @@ export function TitlePage() {
       {sign === 'how' && <HowToPlay onClose={close} onStartFresh={hasStarted ? () => setSign('start-fresh') : undefined} />}
       {sign === 'start-fresh' && <StartFresh onClose={close} onErase={() => { eraseProgress(); close() }} />}
       {sign === 'about' && <About onClose={close} />}
-      {sign === 'home-screen' && <AddToHomeScreen onClose={close} />}
+      {sign === 'home-screen' && <AddToHomeScreen onClose={close} hasStarted={hasStarted} />}
     </main>
   )
 }

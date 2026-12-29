@@ -8,6 +8,7 @@ import { GoLink } from '../components/ui/Water'
 import { getContinueLevel, isComplete } from '../data/levels'
 import { useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices } from '../hooks/useMenuKeys'
+import { useScreenName } from '../hooks/useScreenName'
 
 const count = (number: number, thing: string) => `${number.toLocaleString('en-US')} ${thing}${number === 1 ? '' : 's'}`
 const fromMiddle = (distance: number) => `calc(50% + ${units(distance)})`
@@ -16,6 +17,7 @@ const fromMiddle = (distance: number) => `calc(50% + ${units(distance)})`
 export function EndingPage() {
   const { state: { progress, totalJumps, totalDeaths, facts } } = useGameProgress()
   useSong(MENU_SONG)
+  useScreenName('The ending')
   const first = useRef<HTMLAnchorElement>(null)
   useEffect(() => { if (highlightsChoices()) first.current?.focus() }, [])
   if (!isComplete(progress)) return <Navigate to="/" replace />

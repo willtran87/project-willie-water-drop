@@ -14,7 +14,12 @@ export const isOff = (setting: Setting): boolean => load(STORAGE_KEYS[setting]) 
 
 export function onSettingsChange(listener: () => void) {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  // Another tab has switched something
+  window.addEventListener('storage', listener)
+  return () => {
+    listeners.delete(listener)
+    window.removeEventListener('storage', listener)
+  }
 }
 
 /** Whether something is off, and a way to switch it. The choice is kept for next time. */

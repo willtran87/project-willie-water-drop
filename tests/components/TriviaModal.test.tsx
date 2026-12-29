@@ -31,6 +31,12 @@ describe('TriviaModal', () => {
     question.options.forEach(option => expect(screen.getByText(option)).toBeInTheDocument())
   })
 
+  it('hands the question to a screen reader, without choosing an answer', async () => {
+    ask()
+    await wait(300)
+    expect(screen.getByRole('dialog', { name: question.question })).toHaveFocus()
+  })
+
   it('ignores a last jump that lands on an answer', async () => {
     const { onAnswer } = ask()
     await wait(600)
