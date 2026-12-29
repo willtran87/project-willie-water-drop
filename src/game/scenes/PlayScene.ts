@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { Player } from '../objects/Player'
+import { Player, ROAD_SHADOW_TINT } from '../objects/Player'
 import { ObstacleSpawner } from '../objects/ObstacleSpawner'
 import { gameEventEmitter, GameEvents, pendingLevelId, setPendingLevel } from '../events'
 import { finaleSprites, levelSprites, orderGameSheet, prepareSprite, trafficSprites } from '../textures'
@@ -20,7 +20,7 @@ import type { LevelConfig } from '../../types'
 // The landscape is stacked behind everything that moves at Willie's depth or closer
 const DEPTH = {
   rain: 150, fringe: 140, fireflies: 12, puddles: 11, sky: -30, sun: -29, birds: -27.5, clouds: -28, hills: -27, waterTower: -26, distantLandmark: -25, town: -24, river: -23, ducks: -22.5, landmark: -22,
-  farTrees: -21, road: -20, roadside: -19, traffic: -18, lawnFurniture: 1, lawn: 9, ground: 10,
+  farTrees: -21, road: -20, roadside: -19, traffic: -18, lawn: 9, lawnFurniture: 9.5, ground: 10,
 }
 
 // How fast each strip of ground goes by, compared with the path. Whatever stands on a strip moves with it.
@@ -47,7 +47,7 @@ const HEADLAMP = { x: 370, y: 150 }
 // How fast rain falls, in units per second
 const RAINFALL = 1100
 // Phones held upright show a little more of the level each time this many points go by
-const STEP_BACK_EVERY = 400
+const STEP_BACK_EVERY = 200
 // Seconds between one vehicle leaving and the next arriving
 const TRAFFIC_GAP = 2.5
 const TRAFFIC_SPEED = 190
@@ -112,6 +112,7 @@ export class PlayScene extends Phaser.Scene {
   // Decorative vehicles (Days 1-4 only). One at a time drives along the road, and
   // after some of them a large one rushes back past the camera.
   private traffic: { vehicle: Phaser.GameObjects.Sprite; passing?: Phaser.GameObjects.Sprite }[] = []
+  private trafficShadow!: Phaser.GameObjects.Image
   private trafficTurn = 0
   private trafficWait = 0
   private shadow!: Phaser.GameObjects.Image
@@ -168,6 +169,7 @@ export class PlayScene extends Phaser.Scene {
 
     // Player — gravity and collideWorldBounds settle it on the path
     this.shadow = this.add.image(0, 0, 'shadow').setVisible(false)
+    this.trafficShadow = this.add.image(0, 0, 'shadow').setDepth(DEPTH.traffic - 0.5).setTint(ROAD_SHADOW_TINT).setVisible(false)
     this.player = new Player(this, 50, height)
     this.player.on('land', () => {
       this.jumpParticles.emitParticleAt(this.player.x + 48, this.player.y - 2, 3)
@@ -297,6 +299,7 @@ export class PlayScene extends Phaser.Scene {
     }
     const vehicles = this.traffic.flatMap(({ vehicle, passing }) => passing ? [vehicle, passing] : [vehicle])
     vehicles.forEach(vehicle => vehicle.setTint(inLight(DAY_INKS[config.day].ambient, WEATHER[config.weather].land)).setVisible(false))
+    this.trafficShadow.setVisible(false)
     this.trafficTurn = 0
     this.trafficWait = 0.5
   }
@@ -567,14 +570,22 @@ export class PlayScene extends Phaser.Scene {
       this.strips.unshift(onPath)
       return
     }
-    const onLawn = (name: string, x: number) => furniture(name, x, LANDSCAPE.furniture, DEPTH.lawnFurniture)
+    const onLawn = (item: Standing, width: number): Standing[] => {
+      const shadow = this.add.image(item.x, item.object.y, 'shadow').setDepth(DEPTH.lawn + 0.1).setDisplaySize(width, 8).setAlpha(WEATHER[weather].shadows)
+      return [{ x: item.x, object: shadow }, item]
+    }
+    const lawnTree = (kind: string, x: number, above: number) => onLawn(tree(kind, x, above, DEPTH.lawnFurniture), 56)
+    const lawnFurniture = (name: string, x: number) => {
+      const item = furniture(name, x, LANDSCAPE.furniture, DEPTH.lawnFurniture)
+      return onLawn(item, item.object.displayWidth * 1.1)
+    }
     this.strips = [
       { pace: PACE.town, loop: 1900, travelled: 0, items: [landmark] },
       { pace: PACE.road, loop: 1700, travelled: 0, items: farTrees },
       { pace: PACE.lawn, loop: 2300, travelled: 0, items: [
-        tree(first, 590, 16, DEPTH.lawnFurniture), onLawn('signpost', 830), onLawn('bench', 1010),
-        tree(second, 1180, 12, DEPTH.lawnFurniture), onLawn('water-fountain', 1430),
-        tree(first, 1620, 18, DEPTH.lawnFurniture), onLawn('traffic-cone', 1880),
+        ...lawnTree(first, 590, 18), ...lawnFurniture('signpost', 830), ...lawnFurniture('bench', 1010),
+        ...lawnTree(second, 1180, 16), ...lawnFurniture('water-fountain', 1430),
+        ...lawnTree(first, 1620, 20), ...lawnFurniture('traffic-cone', 1880),
       ] },
     ]
     this.strips.unshift(onPath)
@@ -880,6 +891,11 @@ export class PlayScene extends Phaser.Scene {
     }
     // It keeps its own speed, so it pulls ahead when Willie stops
     vehicle.x += (TRAFFIC_SPEED + (this.gameSpeed - speed) * 60 * PACE.road) * seconds
+    this.trafficShadow
+      .setPosition(vehicle.x + vehicle.width / 2, vehicle.y)
+      .setDisplaySize(vehicle.width, 12)
+      .setAlpha(WEATHER[this.config.weather].shadows)
+      .setVisible(true)
     if (vehicle.x < canvasW) return
 
     vehicle.setVisible(false)
@@ -901,6 +917,7 @@ export class PlayScene extends Phaser.Scene {
       .setDisplaySize(width * size, 14 * size)
       .setAlpha(size * WEATHER[this.config.weather].shadows)
       .setDepth(this.player.depth - 1)
+      .setTint(this.player.isOnRoad() ? ROAD_SHADOW_TINT : 0xffffff)
       .setVisible(true)
   }
 

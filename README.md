@@ -10,7 +10,7 @@ Originally created for the City of Bloomington, MN as a Water Week engagement to
 
 | Town Map | Stop Map | Runner Gameplay |
 | :---: | :---: | :---: |
-| ![Painted map of Bloomington on a wooden table, with a water main winding through five districts, with a stop in each](docs/screenshots/levels.png) | ![Painted map of Current Affairs, the third stop, with the water main crossing a creek between six level stops and Willie standing on the third](docs/screenshots/day-map.png) | ![Willie Water Drop gameplay at Drip Training, with Willie jumping over two fire hydrants](docs/screenshots/gameplay.png) |
+| ![Painted map of Bloomington on a wooden table, with a water main winding through five districts, with a stop in each](docs/screenshots/levels.png) | ![Painted map of Current Affairs, the third stop, with the water main crossing a creek between six level stops and Willie standing on the third](docs/screenshots/day-map.png) | ![Willie Water Drop gameplay at Drip Training, with Willie jumping over a fire hydrant](docs/screenshots/gameplay.png) |
 | *5 themed stops along one water main* | *30 levels with progressive mechanics* | *Dodge hydrants and water meters to hit the score target* |
 
 ## Tech Stack
@@ -166,7 +166,7 @@ A jump asked for just before landing still counts.
 
 **Play** opens the map of the town. Choosing a stop there opens its own map, and choosing a level there starts it. The button in the corner always leads one step back up.
 
-Each stop introduces new mechanics. Levels 1-5 have score targets (200-1000 pts); Level 6 is a bonus with no objective. Clearing levels 1-5 completes a stop, and completing all five leads to the ending.
+Each stop introduces new mechanics. Levels 1-5 have score targets (100-500 pts); Level 6 is a bonus with no objective. Clearing levels 1-5 completes a stop, and completing all five leads to the ending.
 
 | Stop | Name | Mechanic |
 |-----|-------|----------|
@@ -197,7 +197,7 @@ The table of characters at the top of `src/data/levels.ts` sets all of this. The
 
 Levels speed up as the score rises, up to a top speed set for each stop. The settings in `src/data/levels.ts` were tuned in a simulation so that every stop can be cleared with some room for error, so check any change to them by playing the later levels.
 
-Levels with a target above 200 have a checkpoint every 200 points, shown as valves on the gauge. After a bump, the run carries on from the last one. Bonus runs are a single attempt, without checkpoints.
+Levels with a target above 100 have a checkpoint every 100 points, shown as valves on the gauge. After a bump, the run carries on from the last one. Bonus runs are a single attempt, without checkpoints.
 
 ### Trivia
 

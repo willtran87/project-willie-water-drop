@@ -6,7 +6,10 @@ import type { LevelConfig } from '../types'
 export const FOREGROUND = GROUND_HEIGHT - PATH_LINE
 
 /** How far above the path each part of the landscape sits, in the game and in the menus. */
-export const LANDSCAPE = { hills: 40, river: 40, landmark: 43, roadside: 41, road: 12, lawn: 9, furniture: 27, traffic: 33 }
+export const LANDSCAPE = { hills: 40, river: 40, landmark: 43, roadside: 41, road: 12, lawn: 9, furniture: 20, traffic: 33 }
+
+/** Cooler and darker, so whatever is in the truck's far lane looks further away. */
+export const FAR_LANE_TINT = 0x9fa8cf
 
 /** The town moves back to make room for a river. */
 export const townLine = (day: number) => PLACES[day].river ? 56 : 38

@@ -31,15 +31,15 @@ interface Character {
 // The weather builds up through every day until it rains, then clears for the bonus run
 const CHARACTERS: Record<number, Character> = {
   1: { weather: 'clear', headStart: 0, obstacles: ['obsticle-1', 'obsticle-2', 'obsticle-4', METER], inLanes: ['obsticle-4'], pairs: ['level'] },
-  2: { weather: 'puddles', headStart: 0.5, obstacles: [...SMALL_HYDRANTS, ROOTS], inLanes: ['obsticle-1', 'obsticle-4', ROOTS], pairs: ['level', 'high-first'] },
-  3: { weather: 'breezy', headStart: 1, obstacles: ['obsticle-2', 'obsticle-4', METER, METER], inLanes: ['obsticle-4', METER], pairs: ['high-first', 'low-first'] },
-  4: { weather: 'cloudy', headStart: 2, obstacles: ['obsticle-3', 'obsticle-5', 'obsticle-6', ROOTS], inLanes: ['obsticle-4', 'obsticle-5', ROOTS], pairs: ['low-first', 'level'] },
-  5: { weather: 'rain', headStart: 3, obstacles: [...SMALL_HYDRANTS, ...TALL_HYDRANTS, METER, ROOTS], inLanes: ['obsticle-1', 'obsticle-4', 'obsticle-5', METER, ROOTS], pairs: ['high-first', 'low-first', 'level'] },
+  2: { weather: 'puddles', headStart: 0.25, obstacles: [...SMALL_HYDRANTS, ROOTS], inLanes: ['obsticle-1', 'obsticle-4', ROOTS], pairs: ['level', 'high-first'] },
+  3: { weather: 'breezy', headStart: 0.5, obstacles: ['obsticle-2', 'obsticle-4', METER, METER], inLanes: ['obsticle-4', METER], pairs: ['high-first', 'low-first'] },
+  4: { weather: 'cloudy', headStart: 1, obstacles: ['obsticle-3', 'obsticle-5', 'obsticle-6', ROOTS], inLanes: ['obsticle-4', 'obsticle-5', ROOTS], pairs: ['low-first', 'level'] },
+  5: { weather: 'rain', headStart: 1.5, obstacles: [...SMALL_HYDRANTS, ...TALL_HYDRANTS, METER, ROOTS], inLanes: ['obsticle-1', 'obsticle-4', 'obsticle-5', METER, ROOTS], pairs: ['high-first', 'low-first', 'level'] },
   6: { weather: 'puddles', headStart: 0, obstacles: [...SMALL_HYDRANTS, ...TALL_HYDRANTS, METER, ROOTS], inLanes: ['obsticle-1', 'obsticle-4', 'obsticle-5', METER, ROOTS], pairs: ['high-first', 'low-first', 'level'] },
 }
 
-const OBJECTIVES = [200, 400, 600, 800, 1000]
-const CHECKPOINT_EVERY = 200
+const OBJECTIVES = [100, 200, 300, 400, 500]
+const CHECKPOINT_EVERY = 100
 
 export const LEVEL_NAMES: Record<number, string> = {
   1: 'Drip Start', 2: 'Puddle Jump', 3: 'Stream Run',

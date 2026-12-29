@@ -255,16 +255,16 @@ describe('GamePage', () => {
   it('introduces the stop on its first level, and the level on the others', () => {
     renderGame(21)
     expect(screen.getByRole('heading', { name: 'Double Splash' })).toBeInTheDocument()
-    expect(screen.getByText('Reach 200 to clear Drip Start')).toBeInTheDocument()
+    expect(screen.getByText('Reach 100 to clear Drip Start')).toBeInTheDocument()
     cleanup()
     renderGame(22)
     expect(screen.getByRole('heading', { name: 'Puddle Jump' })).toBeInTheDocument()
   })
 
   it('offers to carry on from a checkpoint after a bump', () => {
-    mocks.scoreState = { ...mocks.scoreState, score: 950, isDead: true, isRunning: false }
+    mocks.scoreState = { ...mocks.scoreState, score: 450, isDead: true, isRunning: false }
     renderGame(55)
-    fireEvent.click(screen.getByText('Carry on from 800'))
+    fireEvent.click(screen.getByText('Carry on from 400'))
     expect(mocks.emit).toHaveBeenLastCalledWith(mocks.GameEvents.RESTART, false)
   })
 

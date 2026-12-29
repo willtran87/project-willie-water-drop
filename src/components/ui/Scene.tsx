@@ -138,7 +138,8 @@ interface PropProps {
   /** Height above the path. */
   above?: number
   scale?: number
-  shadow?: boolean
+  /** A shadow at its feet, or how wide to make it compared with the picture. */
+  shadow?: boolean | number
   className?: string
 }
 
@@ -161,10 +162,10 @@ export function Prop({ name, left, right, above = 0, scale = 1, shadow = false, 
           className={`absolute ${className}`}
           style={{
             ...place,
-            bottom: units(FOREGROUND - 7),
+            bottom: units(FOREGROUND + above - 7),
             height: units(14),
             background: 'radial-gradient(closest-side, rgb(31 44 68 / 0.38), transparent)',
-            transform: `scaleX(${above > 0 ? 0.8 : 1.25})`,
+            transform: `scaleX(${shadow === true ? 1.25 : shadow})`,
           }}
         />
       )}
@@ -302,12 +303,14 @@ interface SceneProps {
   distant?: ReactNode
   /** Stands on the lawn. */
   lawn?: ReactNode
+  /** Stands on the far side of the road, for a scene with a truck on it. The road then goes by as fast as the path. */
+  roadside?: ReactNode
   /** Stands on the path. */
   children?: ReactNode
 }
 
 /** A view of Bloomington on one of the game's five days. Decorative, so hidden from screen readers. */
-export function Scene({ day, weather = 'clear', sunLeft = '24%', density = SHARP, className = '', clouds = false, landmark, moving = false, cheering = false, distant, lawn, children }: SceneProps) {
+export function Scene({ day, weather = 'clear', sunLeft = '24%', density = SHARP, className = '', clouds = false, landmark, moving = false, cheering = false, distant, lawn, roadside, children }: SceneProps) {
   const { context, isDrawn } = useNewScene(day, density)
   const { river, distantLandmark } = PLACES[day]
   const { sun, overcast, wet } = WEATHER[weather]
@@ -331,9 +334,10 @@ export function Scene({ day, weather = 'clear', sunLeft = '24%', density = SHARP
           <Layer name="town" bottom={FOREGROUND + townLine(day)} pace={0.05} />
           {river && <Layer name="river" bottom={FOREGROUND + LANDSCAPE.river} pace={0.1} />}
           {!distantLandmark && building}
-          <Layer name="road" bottom={FOREGROUND + LANDSCAPE.road} pace={0.2} />
+          <Layer name="road" bottom={FOREGROUND + LANDSCAPE.road} pace={roadside ? 1 : 0.2} />
+          {roadside}
+          <Layer name="lawn" bottom={FOREGROUND + LANDSCAPE.lawn} pace={roadside ? 1 : 0.45} />
           {lawn}
-          <Layer name="lawn" bottom={FOREGROUND + LANDSCAPE.lawn} pace={0.45} />
           <Layer name="ground" bottom={0} pace={1} />
           {mayHave(wet) && <Puddles shown={wet} moving={moving} />}
         </div>

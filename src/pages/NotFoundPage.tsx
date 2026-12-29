@@ -7,7 +7,7 @@ export function NotFoundPage({ message = 'There is no page at this address.' }: 
   useSong(MENU_SONG)
   return (
     <main data-menu className="screen title-screen text-ink">
-      <Scene day={2} sunLeft="78%" landmark="46%" lawn={<Prop name="tree-pine" right="-3%" above={12} />}>
+      <Scene day={2} sunLeft="78%" landmark="46%" lawn={<Prop name="tree-pine" right="-3%" above={18} shadow={0.5} />}>
         <Prop name="willie-sobbing" left="18%" scale={1.4} shadow />
       </Scene>
       <div className="relative flex h-full flex-col items-center px-5 pt-[14dvh] text-center">

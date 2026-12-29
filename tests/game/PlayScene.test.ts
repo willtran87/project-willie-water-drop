@@ -7,7 +7,7 @@ import { play } from '../../src/audio/effects'
 import { gameEventEmitter, GameEvents } from '../../src/game/events'
 import { addSpriteTexture } from '../../src/game/textures'
 import { getLevelById, getSpeed } from '../../src/data/levels'
-import { pixelsPerUnit, resetWebGLSupportCache, viewWidth } from '../../src/game/layout'
+import { FAR_LANE_TINT, pixelsPerUnit, resetWebGLSupportCache, viewWidth } from '../../src/game/layout'
 import { isOff } from '../../src/settings'
 import { clampFrameDelta, MAX_FRAME_DELTA_MS, toReferenceFrames } from '../../src/game/timing'
 
@@ -215,11 +215,11 @@ describe('PlayScene', () => {
     game!.registry.set('aspect', 395 / 844)
     game!.registry.set('aspect', 390 / 844)
     expect(animate).not.toHaveBeenCalled()
-    scene.score = 399
+    scene.score = 199
     scene.incrementScore()
     expect(animate).toHaveBeenCalledOnce()
     expect(scene.view).toBeGreaterThan(closest)
-    expect(scene.view).toBe(viewWidth(scene.config, 390 / 844, getSpeed(scene.config, 800)))
+    expect(scene.view).toBe(viewWidth(scene.config, 390 / 844, getSpeed(scene.config, 400)))
     restart()
     expect(scene.view).toBeGreaterThan(closest)
     gameEventEmitter.emit(GameEvents.RESTART, true)
@@ -260,6 +260,40 @@ describe('PlayScene', () => {
     expect(scene.player.body.bottom).toBeCloseTo(420, 0)
   })
 
+  it('keeps the truck in front of the grass until its wheels are clear of it', () => {
+    startLevel(51)
+    step(60, 30)
+    scene.obstacleSpawner.update = () => {}
+    const grass = 420 - 27 // where it meets the road
+    for (const isLeaving of [true, false]) {
+      scene.handleJump()
+      let changes = 0
+      for (let i = 0, last = scene.player.depth; i < 60; i++) {
+        step(60, 1)
+        if (scene.player.depth !== last) changes++
+        last = scene.player.depth
+        if (scene.player.depth < scene.lawn.depth) expect(scene.player.y + 232).toBeLessThan(grass)
+        expect(scene.shadow.depth).toBeLessThan(scene.player.depth)
+      }
+      expect(changes).toBe(1)
+      expect(scene.player.isOnRoad()).toBe(isLeaving)
+      expect(scene.player.tintTopLeft).toBe(isLeaving ? FAR_LANE_TINT : 0xffffff)
+    }
+  })
+
+  it.each([11, 21, 31, 41])('stands things on the grass, between Willie and the traffic, on level %i', levelId => {
+    startLevel(levelId)
+    const { items } = scene.strips.at(-1)
+    expect(items.length).toBeGreaterThan(0)
+    for (const { object } of items) {
+      expect(object.depth).toBeGreaterThan(scene.lawn.depth)
+      expect(object.depth).toBeLessThan(scene.ground.depth)
+      // On the grass itself, which shows between 12 and 27 units above the path
+      expect(340 - object.y).toBeGreaterThan(12)
+      expect(340 - object.y).toBeLessThan(27)
+    }
+  })
+
   it('moves only the picture of a far-lane obstacle, not its collision box', () => {
     startLevel(51)
     const [near, far] = [false, true].map(isBackground => {
@@ -284,7 +318,10 @@ describe('PlayScene', () => {
       step(60, 1)
       const driving = scene.traffic.filter((t: Internals) => t.vehicle.visible)
       expect(driving.length).toBeLessThanOrEqual(1)
-      driving.forEach((t: Internals) => seen.add(t))
+      driving.forEach((t: Internals) => {
+        seen.add(t)
+        expect(scene.trafficShadow.depth).toBeLessThan(t.vehicle.depth)
+      })
     }
     expect(seen.size).toBe(scene.traffic.length)
 
@@ -384,13 +421,13 @@ describe('PlayScene', () => {
     const started = vi.fn()
     gameEventEmitter.on(GameEvents.GAME_STARTED, started)
     startLevel(15)
-    scene.score = 949
+    scene.score = 449
     scene.incrementScore()
     scene.onPlayerHit()
     gameEventEmitter.emit(GameEvents.RESTART)
-    expect(started).toHaveBeenLastCalledWith({ levelId: 15, from: 800 })
-    expect(scene.score).toBe(800)
-    expect(scene.gameSpeed).toBeCloseTo(getSpeed(scene.config, 800))
+    expect(started).toHaveBeenLastCalledWith({ levelId: 15, from: 400 })
+    expect(scene.score).toBe(400)
+    expect(scene.gameSpeed).toBeCloseTo(getSpeed(scene.config, 400))
 
     gameEventEmitter.emit(GameEvents.RESTART, true)
     expect(started).toHaveBeenLastCalledWith({ levelId: 15, from: 0 })
@@ -398,9 +435,9 @@ describe('PlayScene', () => {
     gameEventEmitter.off(GameEvents.GAME_STARTED, started)
   })
 
-  it.each([[11, 10], [31, 14], [41, 5], [51, 9]])('keeps level %i busy, with at least %i obstacles', (levelId, least) => {
+  it.each([[12, 10], [32, 14], [42, 5], [52, 9]])('keeps level %i busy, with at least %i obstacles', (levelId, least) => {
     startLevel(levelId)
-    const spawn = vi.spyOn(scene.obstacleSpawner, levelId === 41 ? 'spawnGrouped' : 'spawnSingle')
+    const spawn = vi.spyOn(scene.obstacleSpawner, levelId === 42 ? 'spawnGrouped' : 'spawnSingle')
     step(60, 60 * 20)
     expect(spawn.mock.calls.length).toBeGreaterThanOrEqual(least)
   })
@@ -486,7 +523,7 @@ describe('PlayScene', () => {
 
   it('has a sound for everything Willie does', () => {
     const heard = () => vi.mocked(play).mock.calls.splice(0).map(([effect]) => effect).filter(effect => effect !== 'pass')
-    startLevel(21) // Day 2 has double jump, and a target of 200
+    startLevel(21) // Day 2 has double jump, and a target of 100
     step(60, 30)
     heard()
 
@@ -499,9 +536,7 @@ describe('PlayScene', () => {
 
     scene.score = 99
     scene.incrementScore()
-    scene.score = 399
-    scene.incrementScore()
-    expect(heard()).toEqual(['milestone', 'goal'])
+    expect(heard()).toEqual(['goal'])
 
     restart()
     scene.onPlayerHit()
@@ -515,11 +550,17 @@ describe('PlayScene', () => {
     scene.handleJump()
     expect(heard()).toEqual(['changeLane'])
 
-    startLevel(12) // A target of 400, so 200 is a checkpoint
+    startLevel(12) // A target of 200, so 100 is a checkpoint
     heard()
-    scene.score = 199
+    scene.score = 99
     scene.incrementScore()
     expect(heard()).toEqual(['checkpoint'])
+
+    startLevel(26) // Bonus runs have no checkpoints
+    heard()
+    scene.score = 99
+    scene.incrementScore()
+    expect(heard()).toEqual(['milestone'])
   })
 
   it('shows Willie jumping in the air and running on the ground', () => {
