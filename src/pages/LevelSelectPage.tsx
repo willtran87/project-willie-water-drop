@@ -39,6 +39,7 @@ function TownMap() {
   const current = DAYS.indexOf(getContinueLevel(progress).day)
   const [stop, setStop] = useState(current)
   const stops = useStartAtCurrent()
+  const isFinished = isComplete(progress)
   useMapAhead(DAYS[current])
 
   return (
@@ -49,8 +50,8 @@ function TownMap() {
         day={1}
         supplied={DAYS.map((_, i) => i === 0 || isComplete(progress, DAYS[i - 1]))}
         stop={stop}
-        current={isComplete(progress) ? undefined : current}
-        legend="Follow the water main across town. Complete a stop to open the next."
+        current={isFinished ? undefined : current}
+        legend={isFinished ? 'Water runs all the way across town. Go back to any stop you like.' : 'Follow the water main across town. Complete a stop to open the next.'}
       >
         {places => (
           <ol ref={stops}>

@@ -45,6 +45,12 @@ export class ObstacleSpawner {
     for (let i = 0; i < POOL_SIZE; i++) this.addObstacle()
   }
 
+  /** The closest that anything new can turn up, at any moment. */
+  get nearestArrival(): number {
+    const { canvasSize: [width], obstaclePattern, spawnRange } = this.config
+    return width + (obstaclePattern === 'grouped' ? PAIR_DISTANCES : spawnRange)[0]
+  }
+
   update(gameSpeed: number, delta: number) {
     const dt = clampFrameDelta(delta)
     const distance = gameSpeed * toReferenceFrames(dt)

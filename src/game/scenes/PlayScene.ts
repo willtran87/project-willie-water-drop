@@ -126,6 +126,8 @@ export class PlayScene extends Phaser.Scene {
   private sunFace!: Phaser.GameObjects.Sprite
   private calmSun?: Phaser.Time.TimerEvent
   private towerFace!: Phaser.GameObjects.Sprite
+  /** Where the water tower set out from. The view gets wider meanwhile, so it can't be worked out later. */
+  private towerFrom = 0
   /** How large the sun, clouds, hills and water tower are drawn. */
   private grandeur = 1
   private bird!: Phaser.GameObjects.Sprite
@@ -469,7 +471,7 @@ export class PlayScene extends Phaser.Scene {
     this.fight?.destroy()
     this.fight = undefined
     this.fitPicture()
-    this.waterTower.x = this.waterTowerX
+    this.waterTower.x = this.towerFrom = this.waterTowerX
     this.placeTowerFace()
     this.placeScenery(config)
     this.startRain(config.weather === 'rain' && !prefersStillness())
@@ -580,8 +582,8 @@ export class PlayScene extends Phaser.Scene {
     const { density } = this
     const { canvasSize: [, canvasH], day, weather } = this.config
     const { width, height, headroom, apron, grandeur } = pictureSize(this.config, this.registry.get('aspect'))
-    // Turning a phone moves the edge the tower set out from, but not how far it has come
-    const towerDrift = this.waterTowerX - this.waterTower.x
+    // Turning a phone moves the place the tower set out from, but not how far it has come
+    const towerDrift = this.towerFrom - this.waterTower.x
     // Only a level speeding up is shown as moving back
     this.view = 0
     this.fitView()
@@ -595,7 +597,8 @@ export class PlayScene extends Phaser.Scene {
     const edge = height - headroom
     const size = Math.min(NEAREST, (edge - canvasH - PATH_BELOW) / FRINGE_HEIGHT)
     this.fringe.setVisible(size > 0.5 && !isDeep).setY(edge).setTileScale(size / density).height = FRINGE_HEIGHT * size
-    this.rain.setPosition(-OVERSCAN, bottom + apron + OVERSCAN).setSize(width + 2 * OVERSCAN, height + 2 * OVERSCAN)
+    // It doesn't rain in the soil
+    this.rain.setPosition(-OVERSCAN, isDeep ? bottom : bottom + apron + OVERSCAN).setSize(width + 2 * OVERSCAN, height + 2 * OVERSCAN)
     this.sky.setPosition(-OVERSCAN, bottom).setScale((bottom + headroom + 2 * OVERSCAN) / bottom)
 
     this.grandeur = grandeur
@@ -609,7 +612,8 @@ export class PlayScene extends Phaser.Scene {
     // Leave out the first row, or the last one shows through above it when the hills are enlarged
     this.hills.setTileScale(grandeur / density).setTilePosition(this.hills.tilePositionX, density).height = 127 * grandeur
     this.waterTower.setScale(grandeur).y = canvasH + TOWER.sunk
-    this.waterTower.x = this.waterTowerX - towerDrift
+    this.towerFrom = this.waterTowerX
+    this.waterTower.x = this.towerFrom - towerDrift
     this.placeTowerFace()
   }
 
@@ -1049,8 +1053,7 @@ export class PlayScene extends Phaser.Scene {
     this.scroll(this.ground, distance)
     this.scroll(this.meadow, distance)
     this.scroll(this.underground, distance)
-    // The water goes the same way as Willie
-    this.scroll(this.stream, distance - (prefersStillness() ? 0 : STREAM_SPEED * seconds))
+    this.scroll(this.stream, distance)
     this.scroll(this.fringe, (distance * PACE.fringe) / (this.fringe.tileScaleX * this.density))
     this.scroll(this.lawn, distance * (isTruckDay ? 1 : PACE.lawn))
     this.scroll(this.road, distance * (isTruckDay ? 1 : PACE.road))
@@ -1113,6 +1116,8 @@ export class PlayScene extends Phaser.Scene {
     this.pathSpeed = speed
     // The creek flows a little faster than its banks go by
     this.scroll(this.river, speed * toReferenceFrames(dt) * PACE.town + 14 * seconds)
+    // The water in the main goes the same way as Willie
+    if (!prefersStillness()) this.scroll(this.stream, -STREAM_SPEED * seconds)
 
     // Most of the clouds' speed is Willie's own
     const drift = DRIFT * WEATHER[this.config.weather].wind * (0.25 + (0.75 * speed) / this.gameSpeed)
@@ -1284,8 +1289,10 @@ export class PlayScene extends Phaser.Scene {
     if (isWelcome) {
       const van = { left: width + 400, right: width + 400 + vehicle.width, speed: PASSING_SPEED }
       const obstacles = (this.data.get('obstacleGroup') as Phaser.Physics.Arcade.Group).getChildren() as Obstacle[]
-      const pace = this.gameSpeed * 60
-      if (obstacles.some(({ active, body }) => active && wouldHide(van, { left: body!.left, right: body!.right, speed: pace }, this.player.body!))) return
+      // The next one may turn up as soon as the vehicle is on its way
+      const next = this.obstacleSpawner.nearestArrival
+      const ahead = [{ left: next, right: next }, ...obstacles.flatMap(({ active, body }) => active ? { left: body!.left, right: body!.right } : [])]
+      if (ahead.some(span => wouldHide(van, { ...span, speed: this.gameSpeed * 60 }, this.player.body!))) return
       // Its wheels are just out of the picture
       vehicle.setPosition(van.left, this.config.canvasSize[1] + FOREGROUND + apron + 25).setVisible(true)
       play('pass')

@@ -508,6 +508,7 @@ a.icon-button:active {
 .title-screen {
   --u: max(0.1vw, 100dvh / 640);
   --tower: 3%;
+  --hop: 165;
 }
 
 .logo {
@@ -648,6 +649,13 @@ a.icon-button:active {
   height: 100%;
 }
 
+/* Out of focus behind the question whether to play it, which has to stay easy to read */
+.opening-dimmed {
+  opacity: 0.5;
+  filter: blur(max(3px, 0.7dvh));
+  transition: opacity 1.6s ease-out;
+}
+
 /* Low in the picture, where it is mostly ground */
 .opening-captions {
   position: absolute;
@@ -722,7 +730,12 @@ a.icon-button:active {
   gap: clamp(1rem, 4dvh, 2rem);
   padding: 1.5rem;
   text-align: center;
-  animation: appear 0.8s ease-out;
+  animation: gate-in 0.8s ease-out;
+}
+
+/* Never hidden altogether, or the browser would refuse to highlight the first button */
+@keyframes gate-in {
+  from { opacity: 0; }
 }
 
 .opening-gate .headline { text-wrap: balance; }
@@ -989,7 +1002,7 @@ a.icon-button:active {
 
 @keyframes hop {
   0%, 40% { transform: none; animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1); }
-  48% { transform: translateY(calc(var(--u) * -165)); animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33); }
+  48% { transform: translateY(calc(var(--u) * var(--hop) * -1)); animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33); }
   56%, 100% { transform: none; }
 }
 
@@ -1127,11 +1140,15 @@ a.icon-button:active {
 
 /* Words and buttons take up most of an upright phone, so the sun and the tower are lower, out from behind them */
 @media (width < 640px) {
-  .title-screen { --tower: -3%; --sun-drop: 92; }
+  /* Only just over the hydrant, or his face would end up behind the menu */
+  .title-screen { --tower: -3%; --sun-drop: 92; --hop: 112; }
   .title-tower { translate: 0 max(0px, 28.6rem - 46dvh); }
   .title-screen:has(.title-row-full) .title-tower { translate: 0 max(0px, 29.9rem - 46dvh); }
-  .ending { --tower: -3%; --sun-drop: 84; }
-  .ending-tower { translate: 0 calc(var(--u) * 88); }
+  .ending { --tower: -3%; --sun-drop: 98; }
+  .ending-tower { translate: 0 calc(var(--u) * 100); }
+  /* Both in a row, to leave the picture clear */
+  .ending-words > div { column-gap: 0.7rem; }
+  .ending-words .button { padding-inline: 0.7rem; font-size: 1.25rem; }
 }
 
 /* On a short one there is only room for the sun to come up over the hills */
@@ -1152,17 +1169,17 @@ a.icon-button:active {
   .title-tower { translate: 0 max(0px, 43vw + 14.5rem - 47dvh); }
 }
 
-/* Small phones: both buttons in a row, to leave the picture clear */
-@media (width < 640px) and (height < 700px) {
+@media (width < 380px) {
+  .ending-words .button { padding-inline: 0.5rem; font-size: 1.1rem; }
+}
+
+@media (width < 640px) and (height < 800px) {
   .ending-words { padding-top: 1rem; font-size: 1.05rem; }
-  .ending-words .button { padding-inline: 0.7rem; font-size: 1.2rem; }
 }
 
 /* The smallest only have room for the news */
 @media (width < 640px) and (height < 600px) {
   .ending-tip { display: none; }
-  .ending-words > div { column-gap: 0.7rem; }
-  .ending-words .button { padding-inline: 0.5rem; font-size: 1.1rem; }
 }
 
 @media (height < 520px) {
@@ -1881,7 +1898,7 @@ a:active > .valve { transform: scale(0.95); }
 
 /* Between the title and the stops */
 @media (height < 520px) and (width >= 640px) {
-  .facts-town { --sun: 52%; --sun-up: 300; }
+  .facts-town { --sun: 48%; --sun-up: 300; --teacher: 34%; }
 }
 
 @media (height < 520px) {
@@ -1936,10 +1953,11 @@ a:active > .valve { transform: scale(0.95); }
 
 /* On a phone on its side, everything has to be smaller */
 @media (height < 520px) {
-  .stop-picture { --u: 0.018rem; --sun-up: 232; height: 5.5rem; }
+  .stop-picture { --u: 0.018rem; --sun-up: 212; height: 5.5rem; }
   .level-picture { --u: 0.023rem; height: 7rem; }
   .sign:has(.stop-picture) { max-width: 36rem; }
   .sign:has(.stop-picture) h2 { font-size: 2.1rem; line-height: 2.6rem; }
+  .stop-picture + div { padding-block: 0.8rem 1.2rem; }
   .stops-so-far { margin-top: 0.5rem; }
 }
 

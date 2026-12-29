@@ -17,6 +17,8 @@ export class Projector {
   private readonly watcher: ResizeObserver | undefined
   private quality = 1
   private pace = 1 / 60
+  /** The moment that is on the screen. */
+  private shown: number | undefined
 
   /** `onBars` hears how much of the screen is black above and below the picture. */
   constructor(private readonly reel: Reel, private readonly canvas: HTMLCanvasElement, isSteady: boolean, private readonly onBars: (part: number) => void) {
@@ -25,7 +27,11 @@ export class Projector {
     this.stage = new Stage(brush, this.wardrobe, isSteady)
     this.fit()
     if (typeof ResizeObserver === 'undefined') return
-    this.watcher = new ResizeObserver(() => this.fit())
+    this.watcher = new ResizeObserver(() => {
+      this.fit()
+      // A canvas that changes size is wiped, and a picture that stands still has no next frame
+      if (this.stage && this.shown !== undefined) this.reel.film(this.stage, this.shown)
+    })
     this.watcher.observe(canvas)
   }
 
@@ -55,6 +61,7 @@ export class Projector {
       this.fit()
     }
     if (!this.stage) return
+    this.shown = t
     this.reel.film(this.stage, t)
     this.stage.rehearse()
   }

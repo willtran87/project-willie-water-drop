@@ -109,18 +109,21 @@ describe('title screen and maps', () => {
       open('/ending')
       expect(screen.getByRole('heading', { name: 'The water is flowing' })).toBeInTheDocument()
       expect(screen.getByText(/25 questions answered, 1,204 jumps and 1 bump\./)).toBeInTheDocument()
-      expect(screen.getByText(/None of the 25 runaway rubber ducks came along\./)).toBeInTheDocument()
+      expect(screen.getByText(/Of the 25 runaway rubber ducks, none came along\./)).toBeInTheDocument()
       expect(screen.queryByText(/leaky tap/)).not.toBeInTheDocument()
       cleanup()
 
-      localStorage.setItem('willie-water-drop', JSON.stringify({ ...JSON.parse(localStorage.getItem('willie-water-drop')!), taps: 12 }))
+      localStorage.setItem('willie-water-drop', JSON.stringify({ ...JSON.parse(localStorage.getItem('willie-water-drop')!), taps: 12, ducks: [11, 23] }))
       open('/ending')
+      expect(screen.getByText(/Of the 25 runaway rubber ducks, 2 came along\./)).toBeInTheDocument()
       expect(screen.getByText(/He also shut off 12 leaky taps\. Left to drip, they would waste more than 36,000 gallons a year\./)).toBeInTheDocument()
     })
 
     it('marks every stop on the map as complete', () => {
       open('/levels')
       expect(screen.getAllByLabelText(/, complete$/)).toHaveLength(5)
+      expect(screen.queryByText(/Complete a stop to open the next/)).not.toBeInTheDocument()
+      expect(screen.getByText(/Go back to any stop you like/)).toBeInTheDocument()
     })
   })
 
