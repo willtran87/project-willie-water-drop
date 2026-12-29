@@ -40,8 +40,14 @@ describe('LevelStop', () => {
   })
 
   it('stops at the target for a score saved when targets were higher', () => {
-    const progress: LevelProgress = { completed: false, bestScore: 700, triviaCorrect: false, attempts: 1 }
+    const progress: LevelProgress = { completed: true, bestScore: 700, triviaCorrect: true, attempts: 1 }
     render(<MemoryRouter><LevelStop level={levels[1]} progress={progress} unlocked /></MemoryRouter>)
-    expect(screen.getByRole('link')).toHaveTextContent('Best: 200 of 200')
+    expect(screen.getByRole('link')).toHaveTextContent('Best: 200')
+  })
+
+  it('says what is missing when the target was reached but the question was not answered', () => {
+    const progress: LevelProgress = { completed: false, bestScore: 200, triviaCorrect: false, attempts: 1 }
+    render(<MemoryRouter><LevelStop level={levels[1]} progress={progress} unlocked /></MemoryRouter>)
+    expect(screen.getByRole('link')).toHaveTextContent('Question to answer')
   })
 })

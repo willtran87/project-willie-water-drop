@@ -67,9 +67,9 @@ describe('playing offline', () => {
   })
 
   it('opens any page of the game without a connection', async () => {
-    expect(await worker.ask('levels?day=3', 'navigate')).toBe(`new ${SCOPE}levels?day=3`)
+    expect(await worker.ask('levels?stop=3', 'navigate')).toBe(`new ${SCOPE}levels?stop=3`)
     worker.network.mockRejectedValue(new Error('Offline'))
-    expect(await worker.ask('levels?day=3', 'navigate')).toBe(`saved ${SCOPE}index.html`)
+    expect(await worker.ask('levels?stop=3', 'navigate')).toBe(`saved ${SCOPE}index.html`)
     expect(await worker.ask('assets/index-abc.js')).toBe(`saved ${SCOPE}assets/index-abc.js`)
   })
 

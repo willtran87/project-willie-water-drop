@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { DAY_INKS } from '../art/palette'
 import { hasDarkSky } from '../art/weather'
 import { PLACES } from '../art/places'
@@ -10,7 +10,7 @@ import { highlightsChoices, howToJump } from '../hooks/useMenuKeys'
 import { useDrawAhead } from '../hooks/useSpriteImage'
 import { getContinueLevel, isComplete } from '../data/levels'
 import { SettingButton } from '../components/ui/SettingButton'
-import { FullScreenIcon } from '../components/ui/icons'
+import { FullScreenIcon, LeaveFullScreenIcon } from '../components/ui/icons'
 import { Character, css, Prop, Scene, Strip, units } from '../components/ui/Scene'
 import { Sign } from '../components/ui/Sign'
 import { Sprite } from '../components/ui/Sprite'
@@ -39,7 +39,7 @@ function RunningScene({ level: { day, weather, playerType } }: { level: LevelCon
       sunLeft={`max(11%, ${units(60)})`}
       landmark={units(420)}
       distant={
-        <Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="var(--tower)" above={-90} />
+        <Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="var(--tower)" above={-90} className="title-tower" />
       }
       roadside={isDriving && (
         <Strip span={2250}>
@@ -101,19 +101,26 @@ function Logo() {
 const isInstalled = () =>
   !document.fullscreenElement && (window.matchMedia?.('(display-mode: fullscreen), (display-mode: standalone)').matches ?? false)
 
+function onFullScreenChange(listener: () => void) {
+  document.addEventListener('fullscreenchange', listener)
+  return () => document.removeEventListener('fullscreenchange', listener)
+}
+
 function CornerButtons({ onAddToHomeScreen }: { onAddToHomeScreen: () => void }) {
   // iPhones only give the whole screen to games on the home screen
   const needsHomeScreen = !document.fullscreenEnabled && navigator.maxTouchPoints > 0
+  const isFull = useSyncExternalStore(onFullScreenChange, () => Boolean(document.fullscreenElement))
   const toggleFullScreen = () => {
-    if (document.fullscreenElement) void document.exitFullscreen()
-    else void document.documentElement.requestFullscreen()
+    // The browser may refuse, and then nothing changes
+    const change = isFull ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+    change.catch(() => {})
   }
   return (
     <div className="corner absolute right-0 top-0 flex gap-3">
       <SettingButton setting="sound" className="icon-button" />
       <SettingButton setting="music" className="icon-button" />
       {!isInstalled() && (document.fullscreenEnabled || needsHomeScreen) && (
-        <button onClick={needsHomeScreen ? onAddToHomeScreen : toggleFullScreen} aria-label="Full screen" className="icon-button"><FullScreenIcon /></button>
+        <button onClick={needsHomeScreen ? onAddToHomeScreen : toggleFullScreen} aria-label={isFull ? 'Leave full screen' : 'Full screen'} className="icon-button">{isFull ? <LeaveFullScreenIcon /> : <FullScreenIcon />}</button>
       )}
     </div>
   )
@@ -121,26 +128,24 @@ function CornerButtons({ onAddToHomeScreen }: { onAddToHomeScreen: () => void })
 
 function HowToPlay({ onClose, onStartFresh }: { onClose: () => void; onStartFresh?: () => void }) {
   const steps = [
-    { sprite: 'willie-jump', text: `${howToJump()} over hydrants and water meters.` },
+    { sprite: 'willie-jump', text: `${howToJump()} over hydrants, water meters and tree roots.` },
     { sprite: 'willie-hurt', text: 'Fill the gauge to reach the target. After a bump, carry on from the last valve you passed.' },
     { sprite: 'willie-professor', text: "Answer Willie's water question to open the next level." },
   ]
   return (
-    <Sign title="How to play">
-      <ol className="mt-5 space-y-3">
+    <Sign title="How to play" spread>
+      <ol className="mt-5 grid gap-3 [@media(height<520px)]:mt-3 [@media(height<520px)]:sm:grid-cols-3 [@media(height<520px)]:sm:gap-5">
         {steps.map(({ sprite, text }) => (
-          <li key={sprite} className="flex items-center gap-4 text-lg leading-snug">
+          <li key={sprite} className="flex items-center gap-4 text-lg leading-snug [@media(height<520px)]:sm:flex-col [@media(height<520px)]:sm:gap-2 [@media(height<520px)]:sm:text-center [@media(height<520px)]:sm:text-base">
             <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-[0.16rem] border-ink bg-[#a9d3d4]"><Sprite name={sprite} scale={0.72} /></span>
             {text}
           </li>
         ))}
       </ol>
-      <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full">Got it</button>
-      {onStartFresh && (
-        <p className="mt-5 text-center">
-          <button onClick={onStartFresh} className="text-button">Erase my progress</button>
-        </p>
-      )}
+      <div className="mt-7 grid justify-items-center gap-5 [@media(height<520px)]:mt-4 [@media(height<520px)]:sm:flex [@media(height<520px)]:sm:items-center">
+        <button data-first data-back onClick={onClose} className="button button-primary w-full">Got it</button>
+        {onStartFresh && <button onClick={onStartFresh} className="text-button shrink-0">Erase my progress</button>}
+      </div>
     </Sign>
   )
 }
@@ -172,22 +177,22 @@ function AddToHomeScreen({ onClose }: { onClose: () => void }) {
 
 function About({ onClose }: { onClose: () => void }) {
   return (
-    <Sign title="Drinking Water Week">
-      <p className="mt-3 leading-relaxed">
+    <Sign title="Drinking Water Week" spread>
+      <p className="mt-3 leading-relaxed [@media(height<520px)]:mt-2 [@media(height<520px)]:leading-snug">
         Willie Water Drop celebrates the systems, people, and habits that keep safe
         drinking water flowing. The questions cover water conservation, treatment,
         and the journey from source to tap.
       </p>
-      <p className="mt-3 leading-relaxed">
+      <p className="mt-3 leading-relaxed [@media(height<520px)]:mt-2 [@media(height<520px)]:leading-snug">
         The City of Bloomington, Minnesota Public Works Department keeps essential
         water, sewer, storm water, streets, and fleet services running for the
         community.
       </p>
-      <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 font-bold underline decoration-ink/40 underline-offset-4">
+      <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 font-bold [@media(height<520px)]:mt-3 underline decoration-ink/40 underline-offset-4">
         <a href="https://www.awwa.org/communications-and-outreach/drinking-water-week/" target="_blank" rel="noopener noreferrer">Learn more at AWWA.org</a>
         <a href="https://www.bloomingtonmn.gov/eng/public-works-department" target="_blank" rel="noopener noreferrer">Visit Bloomington Public Works</a>
       </p>
-      <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full">Got it</button>
+      <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full [@media(height<520px)]:mt-4">Got it</button>
     </Sign>
   )
 }

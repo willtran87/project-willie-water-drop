@@ -27,7 +27,7 @@ export function EndingPage() {
         sunLeft="16%"
         cheering
         landmark="calc(50% - var(--u) * 560)"
-        distant={<Prop name="water-tower-2" right="var(--tower)" above={-90} />}
+        distant={<Prop name="water-tower-2" right="var(--tower)" above={-90} className="ending-tower" />}
       >
         <div className="ending-cast">
           <Prop name="hydrant-open" left={fromMiddle(-255)} scale={1.15} shadow />

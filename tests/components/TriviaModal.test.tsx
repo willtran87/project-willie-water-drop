@@ -78,6 +78,20 @@ describe('TriviaModal', () => {
     expect(onContinue).toHaveBeenCalledOnce()
   })
 
+  it('crosses off a wrong guess, and moves the keyboard on to what is left', async () => {
+    ask()
+    await wait(1000)
+    const answer = (name: RegExp) => screen.getByRole('button', { name })
+    answer(/About 25%/).focus()
+    fireEvent.click(answer(/About 25%/), { detail: 0 })
+    expect(answer(/About 25%, not the answer/)).toBeDisabled()
+    expect(answer(/Less than 1%/)).toHaveFocus()
+    // With a mouse or a finger, nothing is highlighted
+    answer(/About 3%/).focus()
+    fireEvent.click(answer(/About 3%/), { detail: 1 })
+    expect(answer(/About 10%/)).not.toHaveFocus()
+  })
+
   it('takes as long as it takes', async () => {
     const { onAnswer } = ask()
     await wait(600000)

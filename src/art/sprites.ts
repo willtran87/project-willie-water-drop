@@ -1,5 +1,5 @@
 import type { Raster } from './raster'
-import { renderFringe, renderGround, renderHills, renderGrain, renderLawn, renderPaper, renderPuddle, renderRain, renderRiver, renderRoad, renderSky, renderTown } from './backdrop'
+import { renderFringe, renderGround, renderHills, renderGrain, renderLawn, renderMeadow, renderPaper, renderPuddle, renderRain, renderRiver, renderRoad, renderSky, renderTown } from './backdrop'
 import { BIRD_FRAMES, DUCK_FRAMES, renderBird, renderDucks, renderFirefly, renderPuff } from './critters'
 import { renderHeadlights, renderLandmark, renderStreetLamp } from './landmarks'
 import { renderFlag, renderMap } from './maps'
@@ -41,6 +41,7 @@ const DAY_SPRITES: Record<string, (day: number) => Raster> = {
   'road': renderRoad,
   'lawn': day => renderLawn(day, seed),
   'ground': day => renderGround(day, seed),
+  'meadow': day => renderMeadow(day, seed),
   'fringe': day => renderFringe(day, seed),
   'puddle': renderPuddle,
   'cloud-a': day => renderCloud(0, day),

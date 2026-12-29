@@ -16,6 +16,8 @@ const CHECKPOINT_SHOWN_FOR = 18
 interface HudOverlayProps {
   level: LevelConfig
   score: number
+  /** The checkpoint this run set off from, or 0. */
+  startedFrom?: number
   /** The best score before this run, which is what bonus runs try to beat. */
   best: number
   /** Missing when there is nothing to pause. */
@@ -23,7 +25,7 @@ interface HudOverlayProps {
 }
 
 /** Lies over the sky while a level is played. */
-export function HudOverlay({ level, score, best, onPause }: HudOverlayProps) {
+export function HudOverlay({ level, score, startedFrom = 0, best, onPause }: HudOverlayProps) {
   const { day, levelInDay, objective, isBonus, weather } = level
   const goal = objective ?? best
   const isRecord = isBonus && best > 0 && score > best
@@ -55,7 +57,7 @@ export function HudOverlay({ level, score, best, onPause }: HudOverlayProps) {
           {/* A first bonus run has nothing to measure up to */}
           {goal > 0 && <Gauge level={score / goal} valves={getCheckpoints(level).map(valve => valve / goal)} golden={isRecord} />}
           <p aria-live="polite" className="hud-words absolute left-0 top-full mt-3 text-[1.25rem] sm:text-[1.6rem]">
-            {checkpoint > 0 && score - checkpoint < CHECKPOINT_SHOWN_FOR && <span className="checkpoint">Checkpoint</span>}
+            {checkpoint > startedFrom && score - checkpoint < CHECKPOINT_SHOWN_FOR && <span className="checkpoint">Checkpoint</span>}
           </p>
         </div>
         <ScoreMeter score={score} />

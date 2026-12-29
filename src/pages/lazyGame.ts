@@ -1,10 +1,13 @@
-import { lazy } from 'react'
+import { createElement, lazy } from 'react'
 import { whenDrawn } from '../components/ui/whenDrawn'
+import { NotFoundPage } from './NotFoundPage'
 
 const load = () => import('./GamePage')
 
+const GameMissing = () => createElement(NotFoundPage, { message: "The game didn't load. Check your connection, then reload the page." })
+
 /** The game engine is most of the download, and the menus can do without it. */
-export const GamePage = lazy(async () => ({ default: (await load()).GamePage }))
+export const GamePage = lazy(() => load().then(({ GamePage }) => ({ default: GamePage }), () => ({ default: GameMissing })))
 
 /** Keeps a copy of everything for playing without a connection. */
 function saveForOffline() {

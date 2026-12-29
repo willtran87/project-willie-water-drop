@@ -47,7 +47,7 @@ function TownMap() {
         day={1}
         supplied={DAYS.map((_, i) => i === 0 || isComplete(progress, DAYS[i - 1]))}
         stop={stop}
-        current={current}
+        current={isComplete(progress) ? undefined : current}
         legend="Follow the water main across town. Complete a stop to open the next."
       >
         {places => (

@@ -188,8 +188,8 @@ interface MapSheetProps {
   supplied: readonly boolean[]
   /** The stop where Willie is. */
   stop: number
-  /** The next one to do, which has a flag. */
-  current: number
+  /** The next one to do, which has a flag. Missing once there is nothing left to do. */
+  current?: number
   /** Printed in a corner of the map when there is room. */
   legend?: ReactNode
   /** Makes the stops, given where they go. */
@@ -203,7 +203,6 @@ export function MapSheet({ map, day, weather = 'clear', supplied, stop, current,
   const { landmark, tower, sun, ducks } = MAPS[map][shape]
   const stops = useMemo(() => mapStops(map, shape), [map, shape])
   const towerName = day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'
-  const [flagX, flagY] = stops[current]
 
   return (
     <SceneContext value={context}>
@@ -232,7 +231,7 @@ export function MapSheet({ map, day, weather = 'clear', supplied, stop, current,
               {weather === 'rain' && <Rain />}
             </div>
             <Compass day={day} at={sun} weather={weather} />
-            <Standing at={[flagX, flagY]} className="map-flag"><Character name="flag" /></Standing>
+            {current !== undefined && <Standing at={stops[current]} className="map-flag"><Character name="flag" /></Standing>}
           </div>
           <div className="map-land">
             {legend && <p className="map-legend">{legend}</p>}

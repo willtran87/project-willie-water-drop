@@ -9,7 +9,6 @@ export const GameEvents = {
   GAME_STARTED: 'game-started',
 
   // React -> Phaser
-  START_LEVEL: 'start-level',
   RESTART: 'restart',
   TRIVIA_ANSWERED: 'trivia-answered',
   PAUSE: 'pause',
@@ -18,7 +17,7 @@ export const GameEvents = {
 
 export const gameEventEmitter = new Phaser.Events.EventEmitter()
 
-// Shared state for level startup — avoids race condition between
-// React useEffect timing and Phaser scene create() timing.
+// The level that the next game to be created starts with. There is no event for this,
+// because the game of the level before is still there to hear it.
 export let pendingLevelId: number | null = null
 export function setPendingLevel(id: number | null) { pendingLevelId = id }

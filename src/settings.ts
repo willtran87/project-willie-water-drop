@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { load, save } from './storage'
 
 /** Turning off `sound` silences everything. Turning off `music` leaves the sound effects. */
 export type Setting = 'sound' | 'music'
@@ -9,13 +10,7 @@ const STORAGE_KEYS: Record<Setting, string> = {
 }
 const listeners = new Set<() => void>()
 
-export const isOff = (setting: Setting): boolean => {
-  try {
-    return localStorage.getItem(STORAGE_KEYS[setting]) === 'yes'
-  } catch {
-    return false
-  }
-}
+export const isOff = (setting: Setting): boolean => load(STORAGE_KEYS[setting]) === 'yes'
 
 export function onSettingsChange(listener: () => void) {
   listeners.add(listener)
@@ -26,11 +21,7 @@ export function onSettingsChange(listener: () => void) {
 export function useSetting(setting: Setting): [off: boolean, toggle: () => void] {
   const off = useSyncExternalStore(onSettingsChange, () => isOff(setting))
   const toggle = () => {
-    try {
-      localStorage.setItem(STORAGE_KEYS[setting], off ? 'no' : 'yes')
-    } catch {
-      // Ignore storage quota or restricted context errors
-    }
+    save(STORAGE_KEYS[setting], off ? 'no' : 'yes')
     listeners.forEach(listener => listener())
   }
   return [off, toggle]

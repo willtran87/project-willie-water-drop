@@ -62,7 +62,7 @@ const EFFECTS = {
     for (let i = 0; i < 5; i++) drop(out, at + 0.12 + i * 0.07, 450 + Math.random() * 700, 0.13, 0.06)
     oops(out, at, key)
   },
-  /** Every hundred points. */
+  /** Every hundred points of a bonus run, which has no valves to pass. */
   milestone,
   /** Passing a valve that a run can carry on from. */
   checkpoint,

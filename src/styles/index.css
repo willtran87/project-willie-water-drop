@@ -303,6 +303,8 @@ a.icon-button:active {
   color: white;
 }
 
+.answer-wrong s { text-decoration: line-through 0.14em; }
+
 @keyframes appear {
   from { opacity: 0; visibility: hidden; }
 }
@@ -749,12 +751,12 @@ a.icon-button:active {
 
 .ending-tip { margin-top: 0.7rem; }
 
-/* Words and buttons take up most of an upright phone, so the tower stands to one side */
+/* Words and buttons take up most of an upright phone, so the sun and the tower are lower, out from behind them */
 @media (width < 640px) {
-  .title-screen, .ending { --tower: -32%; }
-  /* Out from behind the buttons */
-  .title-screen { --sun-drop: 92; }
-  .ending { --sun-drop: 58; }
+  .title-screen { --tower: -3%; --sun-drop: 92; }
+  .title-tower { translate: 0 max(0px, 24.2rem - 46dvh); }
+  .ending { --tower: -3%; --sun-drop: 84; }
+  .ending-tower { translate: 0 calc(var(--u) * 88); }
 }
 
 @media (height < 520px) {
@@ -982,6 +984,11 @@ a.icon-button:active {
 @media (width < 720px) {
   .map-head { flex-wrap: wrap; padding-inline: 0.8rem; }
   .map-head h1 { font-size: 2.1rem; }
+}
+
+/* Below the button whether or not a short name would fit beside it */
+@media (width < 720px) and (max-aspect-ratio: 1) {
+  .map-head h1 { flex-basis: 100%; }
 }
 
 /* A phone on its side has room to spare beside the map, but not above it */
@@ -1373,6 +1380,8 @@ a:active > .valve { transform: scale(0.95); }
 
 .stop-picture {
   --u: 0.029rem;
+  /* Down into the picture, with room to wave its arms */
+  --sun-drop: 45;
   position: relative;
   height: 11rem;
   margin: 0.75rem 0.75rem 0;
@@ -1391,7 +1400,7 @@ a:active > .valve { transform: scale(0.95); }
 
 /* On a phone on its side, everything has to be smaller */
 @media (height < 520px) {
-  .stop-picture { --u: 0.02rem; height: 5.5rem; }
+  .stop-picture { --u: 0.02rem; --sun-drop: 95; height: 5.5rem; }
   .sign:has(.stop-picture) { max-width: 36rem; }
   .sign:has(.stop-picture) h2 { font-size: 2.1rem; line-height: 2.6rem; }
   .stops-so-far { margin-top: 0.5rem; }
