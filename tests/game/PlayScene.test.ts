@@ -6,6 +6,9 @@ import { play } from '../../src/audio/effects'
 import { gameEventEmitter, GameEvents } from '../../src/game/events'
 import { addSpriteTexture } from '../../src/game/textures'
 import { getLevelById } from '../../src/data/levels'
+import { pixelsPerUnit, resetWebGLSupportCache } from '../../src/game/layout'
+import { isOff } from '../../src/audio/settings'
+import { clampFrameDelta, MAX_FRAME_DELTA_MS, toReferenceFrames } from '../../src/game/timing'
 
 // These tests run the real Phaser engine in headless mode, stepping it by hand.
 // jsdom has no canvas or image loading, so stub just enough for Phaser to boot.
@@ -340,6 +343,76 @@ describe('PlayScene', () => {
     step(60, 2)
     expect(setTexture).toHaveBeenLastCalledWith('willie-hurt')
     expect(play).not.toHaveBeenCalled()
+  })
+
+  it('clamps large frame delta spikes so obstacles cannot tunnel past Willie', () => {
+    expect(clampFrameDelta(1000)).toBe(MAX_FRAME_DELTA_MS)
+    expect(clampFrameDelta(-10)).toBe(0)
+    expect(clampFrameDelta(Number.NaN)).toBe(0)
+    expect(toReferenceFrames(1000)).toBeCloseTo(MAX_FRAME_DELTA_MS / (1000 / 60), 5)
+
+    startLevel(11)
+    const obstacle = scene.obstacleSpawner.getInactive()
+    obstacle.spawn(50000, 340, 'obsticle-1')
+    const startX = obstacle.x
+    const groundStart = scene.ground.tilePositionX
+
+    // Simulate a 1-second tab-switch stall in a single update tick
+    scene.update(1000, 1000)
+
+    const expectedDistance = scene.gameSpeed * (MAX_FRAME_DELTA_MS / (1000 / 60))
+    expect(startX - obstacle.x).toBeCloseTo(expectedDistance, 2)
+    expect(scene.ground.tilePositionX - groundStart).toBeCloseTo(expectedDistance, 2)
+  })
+
+  it('handles unavailable audio settings storage safely without crashing gameplay', () => {
+    const getItemSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('SecurityError: storage unavailable')
+    })
+    try {
+      expect(isOff('sound')).toBe(false)
+      expect(isOff('music')).toBe(false)
+    } finally {
+      getItemSpy.mockRestore()
+    }
+
+    // Verify full gameplay actions work safely when audio playback is mocked/silent
+    startLevel(11)
+    step(60, 10)
+    expect(() => scene.handleJump()).not.toThrow()
+    scene.score = 99
+    expect(() => scene.incrementScore()).not.toThrow()
+    expect(() => scene.onPlayerHit()).not.toThrow()
+  })
+
+  it('releases the probe WebGL context via WEBGL_lose_context and caches detection', () => {
+    resetWebGLSupportCache()
+    const loseContext = vi.fn()
+    const getExtension = vi.fn(() => ({ loseContext }))
+    const originalGetContext = HTMLCanvasElement.prototype.getContext
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((contextId: string) => {
+      if (contextId === 'webgl') {
+        return { getExtension } as unknown as WebGLRenderingContext
+      }
+      return null
+    })
+    const originalInnerWidth = window.innerWidth
+    const originalDpr = window.devicePixelRatio
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1200 })
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 })
+
+    try {
+      expect(pixelsPerUnit(1000)).toBe(2)
+      expect(pixelsPerUnit(1000)).toBe(2)
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(getExtension).toHaveBeenCalledWith('WEBGL_lose_context')
+      expect(loseContext).toHaveBeenCalledTimes(1)
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalInnerWidth })
+      Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: originalDpr })
+      HTMLCanvasElement.prototype.getContext = originalGetContext
+      resetWebGLSupportCache()
+    }
   })
 })
 

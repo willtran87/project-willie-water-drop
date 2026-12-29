@@ -89,11 +89,15 @@ export function openMixerOnFirstPress() {
     // Some presses don't count, such as Escape or the start of a swipe
     if (navigator.userActivation?.hasBeenActive === false) return
     if (!live) {
-      const context = new AudioContext()
-      const mixer = buildMixer(context)
-      live = { mixer, context }
-      mixer.setMuted(isOff('sound'))
-      onSettingsChange(() => mixer.setMuted(isOff('sound')))
+      try {
+        const context = new AudioContext()
+        const mixer = buildMixer(context)
+        live = { mixer, context }
+        mixer.setMuted(isOff('sound'))
+        onSettingsChange(() => mixer.setMuted(isOff('sound')))
+      } catch {
+        return
+      }
     }
     // A phone call can stop the sound too, so this is worth another try on every press
     if (live.context.state !== 'running') live.context.resume().catch(() => {})

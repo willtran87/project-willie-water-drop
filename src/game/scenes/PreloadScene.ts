@@ -25,7 +25,8 @@ export class PreloadScene extends Phaser.Scene {
     while (this.waiting.length > 0 && performance.now() - start < FRAME_BUDGET_MS) {
       prepareSprite(this, this.waiting.shift()!)
     }
-    gameEventEmitter.emit(GameEvents.LOAD_PROGRESS, 1 - this.waiting.length / this.total)
+    const progress = this.total > 0 ? 1 - this.waiting.length / this.total : 1
+    gameEventEmitter.emit(GameEvents.LOAD_PROGRESS, progress)
     if (this.waiting.length > 0) return
 
     this.scene.start('PlayScene')

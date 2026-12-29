@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { saveLevelAttemptSnapshot, useGameProgress } from '../../src/hooks/useGameProgress'
 
@@ -110,5 +110,46 @@ describe('useGameProgress', () => {
     act(() => { result.current.completeLevel(11, 500, true) })
     const stored = JSON.parse(localStorage.getItem('willie-water-drop')!)
     expect(stored.progress[11].completed).toBe(true)
+  })
+
+  it('ignores non-integer progress keys in stored state', () => {
+    localStorage.setItem('willie-water-drop', JSON.stringify({
+      progress: {
+        bad: { completed: true, bestScore: 999, triviaCorrect: true, attempts: 1 },
+        11: { completed: true, bestScore: 420, triviaCorrect: true, attempts: 2 },
+      },
+    }))
+
+    const { result } = renderHook(() => useGameProgress())
+    expect(Object.keys(result.current.state.progress)).toEqual(['11'])
+    expect(result.current.getProgress(11)?.bestScore).toBe(420)
+  })
+
+  it('survives localStorage SecurityError and QuotaExceededError without crashing', () => {
+    const getSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError')
+    })
+    const setSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError')
+    })
+
+    try {
+      const { result } = renderHook(() => useGameProgress())
+      expect(result.current.getProgress(11)).toBeUndefined()
+      expect(() => {
+        act(() => {
+          result.current.completeLevel(11, 500, true, 5)
+          result.current.recordLevelAttempt(12, 120, 2)
+          result.current.addJumps(3)
+          result.current.addDeath()
+        })
+      }).not.toThrow()
+      expect(() => saveLevelAttemptSnapshot(11, 300, 1)).not.toThrow()
+      expect(result.current.getProgress(11)?.completed).toBe(true)
+      expect(result.current.state.totalDeaths).toBe(1)
+    } finally {
+      getSpy.mockRestore()
+      setSpy.mockRestore()
+    }
   })
 })
