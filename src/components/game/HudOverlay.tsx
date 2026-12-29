@@ -42,6 +42,7 @@ interface HudOverlayProps {
 export function HudOverlay({ level, score, startedFrom = 0, duckAt, tapAt, tapAheadAt, boss, best, onPause }: HudOverlayProps) {
   const { day, levelInDay, objective, isBonus, weather, state } = level
   const tip = state ? STATE_INFO[state].tip : levelInDay === 1 ? DAY_INFO[day].tip ?? howToJump() : undefined
+  const lesson = boss && level.boss && BOSS_INFO[level.boss].lesson
   const goal = objective ?? best
   const isRecord = isBonus && best > 0 && score > best
   const checkpoint = getCheckpoint(level, score)
@@ -90,7 +91,8 @@ export function HudOverlay({ level, score, startedFrom = 0, duckAt, tapAt, tapAh
         </div>
         <ScoreMeter score={score} />
       </div>
-      {tip && <Hint shown={score < HINT_UNTIL}>{tip}</Hint>}
+      {tip && <Hint shown={score < HINT_UNTIL} canTurn>{tip}</Hint>}
+      {lesson && <Hint shown={!!boss.isExplaining}>{lesson}</Hint>}
     </>
   )
 }
@@ -115,11 +117,12 @@ function ScoreMeter({ score }: { score: number }) {
   )
 }
 
-function Hint({ shown, children }: { shown: boolean; children: string }) {
+/** `canTurn` also says that the picture is bigger the other way round, to whoever holds a phone upright. */
+function Hint({ shown, canTurn, children }: { shown: boolean; canTurn?: boolean; children: string }) {
   return (
     <div className={`hint pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center gap-2 px-4 text-center transition-opacity duration-500 ${shown ? '' : 'opacity-0'}`}>
       <p className="caption px-5 py-1.5 text-lg font-bold text-balance">{children}</p>
-      <p className="turn-hint text-sm text-white">Turn your phone sideways for a bigger picture</p>
+      {canTurn && <p className="turn-hint text-sm text-white">Turn your phone sideways for a bigger picture</p>}
     </div>
   )
 }

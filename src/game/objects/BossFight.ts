@@ -151,6 +151,8 @@ export abstract class BossFight<A extends Act = Act> {
 
   /** Whether he is having a laugh at Willie, who has to sit down for a moment. */
   get isLaughing(): boolean { return this.phase === 'laughing' }
+  /** Whether to say what his lesson is about, if there is anything to say. */
+  get isExplaining(): boolean { return false }
   /** How many rounds there are. */
   get of(): number { return this.build.rounds.length }
 

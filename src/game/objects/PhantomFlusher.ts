@@ -16,8 +16,8 @@ export const ROUNDS: readonly Round<Gate>[] = [
   { speed: 10, acts: [{ after: 0.7, way: 'over' }, { after: 1.3, way: 'under' }, { after: 1.2, way: 'over' }, { after: 1.2, way: 'over' }, { after: 1.3, way: 'under' }] },
 ]
 
-// A different color for each leak
-const DYES = [0xff5470, 0x4fd66b, 0x45b4ff]
+// A different color for each leak. None is like plain water, or like the meters.
+const DYES = [0xff5470, 0x4fd66b, 0xb45cff]
 // The top of his tank above the path, down where Willie can land on it
 const LOW = 114
 const REACH = 78
@@ -32,8 +32,8 @@ const REST = 330
 const HANGING = [132, 226, 320]
 const METER = { half: 28, height: 50, inset: 14 }
 const WILLIE = 88
-// A drop shows where the coloring goes in
-const LESSON = { jump: 700, flight: 640, cheeky: 2200, over: 3000 }
+// A drop shows where the coloring goes in. There is a line to read about it, which has faded by the time the first meter comes.
+const LESSON = { jump: 700, flight: 640, cheeky: 2700, over: 3500 }
 
 interface Meter { sprite: Phaser.GameObjects.Sprite; way: Gate['way']; age: number }
 
@@ -60,6 +60,8 @@ export class PhantomFlusher extends BossFight<Gate> {
     })
     this.bowl = this.part('flusher-water', DEPTH.face, FLUSHER.middle / FLUSHER.width, 0)
   }
+
+  get isExplaining(): boolean { return this.phase === 'teaching' && this.age >= LESSON.jump }
 
   private get dye(): number { return DYES[Math.min(this.turns, this.of - 1)] }
 

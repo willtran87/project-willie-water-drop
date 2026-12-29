@@ -52,6 +52,21 @@ describe('HudOverlay', () => {
     expect(name.replace(middle, '').length).toBeLessThanOrEqual(11)
   })
 
+  it('says what the food coloring is for, only while it goes in', () => {
+    const at = (levelId: number, isExplaining?: boolean) => <HudOverlay level={getLevelById(levelId)!} score={400} best={0} boss={{ turns: 0, of: 3, isExplaining }} />
+    const { rerender } = render(at(45))
+    const hint = screen.getByText('Food coloring shows if a toilet leaks').parentElement!
+    expect(hint).toHaveClass('opacity-0')
+    rerender(at(45, true))
+    expect(hint).not.toHaveClass('opacity-0')
+    rerender(at(45, false))
+    expect(hint).toHaveClass('opacity-0')
+    expect(screen.queryByText(/Turn your phone/)).not.toBeInTheDocument()
+    // The others can be understood by looking
+    rerender(at(35, true))
+    expect(document.querySelector('.hint')).not.toBeInTheDocument()
+  })
+
   it('clears whatever it was saying once a boss is there, as the score waits for him', () => {
     const at = (boss?: { turns: number; of: number }) => <HudOverlay level={getLevelById(25)!} score={400} best={0} tapAheadAt={398} tapAt={399} duckAt={399} boss={boss} />
     const { rerender } = render(at())

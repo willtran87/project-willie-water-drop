@@ -154,7 +154,7 @@ describe.each(BOSSES)('the fight with %s', boss => {
     expect(seconds).toBeGreaterThan(30)
     expect(seconds).toBeLessThan(60)
     expect(scores).toEqual([433, 467, 500])
-    expect(events.boss.mock.calls.map(([{ turns }]) => turns)).toEqual([0, 1, 2, 3])
+    expect([...new Set(events.boss.mock.calls.map(([{ turns }]) => turns))]).toEqual([0, 1, 2, 3])
     expect(events.reached).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ score: 500, levelId: LEVELS[boss] }))
     expect(events.died).not.toHaveBeenCalled()
     expect(played('relief')).toBe(1)
@@ -347,6 +347,23 @@ it('lays the trail of colored water where Willie should go', () => {
   })
   expect([...heights].sort()).toEqual(['over high', 'under low'])
   expect(played('ping')).toBeGreaterThan(10)
+})
+
+it('says what the food coloring is for while it goes in, and is done before the first meter', () => {
+  meet('flusher')
+  const said = () => events.boss.mock.calls.map(([{ isExplaining }]) => isExplaining).filter(is => is !== undefined)
+  playOn(() => said().length === 1)
+  expect(said()).toEqual([true])
+  expect(scene.fight.lobs).toHaveLength(1)
+  const seconds = playOn(() => said().length === 2)
+  expect(said()).toEqual([true, false])
+  expect(scene.fight.phase).toBe('busy')
+  // Seven words, for somebody who has only just learned to read
+  expect(seconds).toBeGreaterThan(2.7)
+  // It takes half a second to fade
+  expect(playOn(() => scene.fight.meters.length > 0)).toBeGreaterThan(0.5)
+  playOn(isOver, 'flusher')
+  expect(said()).toHaveLength(2)
 })
 
 it('washes Big Greasy only from the lane he is in', () => {

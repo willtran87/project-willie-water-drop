@@ -1,7 +1,12 @@
 import { useState, useEffect } from 'react'
 import { gameEventEmitter, GameEvents } from '../game/events'
 
-export interface BossState { turns: number; of: number }
+export interface BossState {
+  turns: number
+  of: number
+  /** Whether he is in the middle of whatever his lesson is about. */
+  isExplaining?: boolean
+}
 
 interface ScoreState {
   score: number

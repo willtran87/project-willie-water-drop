@@ -839,8 +839,10 @@ export class PlayScene extends Phaser.Scene {
   /** Goes on with it, once everybody is where they should be. */
   private standUpTo(fight: BossFight, dt: number, distance: number) {
     const { left, right, bottom, velocity } = this.player.body as Phaser.Physics.Arcade.Body
-    const wasLaughing = fight.isLaughing
+    const { isLaughing: wasLaughing, isExplaining: wasExplaining } = fight
     const outcome = fight.update(dt, distance, this.view, { left, right, feet: bottom, isFalling: velocity.y > 0, isFar: this.player.isInBackground() })
+    const { isExplaining, turns, of } = fight
+    if (isExplaining !== wasExplaining) gameEventEmitter.emit(GameEvents.BOSS_CHANGED, { turns, of, isExplaining })
     if (outcome === 'bumped') this.sitDown()
     else if (outcome === 'fixed') this.onObjectiveReached()
     else if (outcome) {
