@@ -15,7 +15,7 @@ const GROUND_WIDTH = 2048
 const PAST = 8
 
 /** Works out a terrain outline once per column instead of once per pixel. */
-function profile(width: number, heightAt: (x: number) => number): (x: number) => number {
+export function profile(width: number, heightAt: (x: number) => number): (x: number) => number {
   const heights = Float32Array.from({ length: width * 2 + 1 }, (_, i) => heightAt(i / 2))
   return x => {
     const at = clamp(x, 0, width) * 2

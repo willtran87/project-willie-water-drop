@@ -119,8 +119,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     if (this.jumpsInAir < this.maxAirJumps) {
       this.jumpsInAir++
+      // As far as the top of the level and no further, or he would bump his head and be down again sooner than without it
+      const highest = -Math.sqrt(2 * this.gravity * Math.max(0, body.top - this.scene.physics.world.bounds.top))
       // Never slower than he is already going up
-      body.setVelocityY(Math.min(body.velocity.y, this.airJumpVelocity))
+      body.setVelocityY(Math.min(body.velocity.y, Math.max(this.airJumpVelocity, highest)))
       play(this.water === 'steam' ? 'puff' : 'jumpAgain')
       if (this.currentType === 'willie' && !this.water) this.play('willie-spin')
       this.jumpCount++
@@ -177,15 +179,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   preUpdate(time: number, delta: number) {
     super.preUpdate(time, delta)
+    const isTruck = this.currentType === 'jet-willie'
+    // Even after a bump, so that it stands in the lane where it was hit
+    if (isTruck) this.easeToLane(delta)
     if (!this.isRunning) return
-    if (this.currentType === 'jet-willie') {
-      this.easeToLane(delta)
-      return
-    }
     const body = this.body as Phaser.Physics.Arcade.Body
     // He starts each run a hair above the path, which shouldn't count as a jump
     if (!body.onFloor() && body.bottom < this.scene.physics.world.bounds.bottom - 2) {
       this.isAirborne = true
+      if (isTruck) return
       if (this.anims.getName() === 'willie-spin' && this.anims.isPlaying) return
       this.anims.stop()
       this.showFlight(body.velocity.y)
@@ -193,9 +195,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     if (this.isAirborne) {
       this.isAirborne = false
-      if (!this.water) this.play('willie-land')
+      if (!this.water && !isTruck) this.play('willie-land')
       this.emit('land', this.isDropping)
       this.isDropping = false
+    } else if (isTruck) {
+      return
     } else if (this.water) {
       this.play(`willie-${this.water}`, true)
     } else if (this.anims.getName() !== 'willie-land') {

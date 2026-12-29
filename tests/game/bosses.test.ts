@@ -209,6 +209,8 @@ describe.each(BOSSES)('the fight with %s', boss => {
     expect(scene.player.getJumpCount()).toBe(jumps)
     step(3)
     expect(scene.pathSpeed).toBe(0)
+    // Only the path stands still, not whoever is seeing stars
+    expect(scene.player.anims.timeScale).toBe(1)
 
     playOn(() => !scene.fight.isLaughing)
     expect(scene.fight).toMatchObject({ phase: 'busy', next: 1, turns: 1 })

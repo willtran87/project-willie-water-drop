@@ -18,6 +18,8 @@ export const townLine = (day: number) => PLACES[day].river ? 56 : 38
 const MIN_FOREGROUND = 26
 // Ground added to tall pictures, where a thumb would rest
 const MAX_APRON = 0.24
+// The least of that ground which has room for what lies under it
+const DEEP_APRON = 180
 // On a phone held upright, the least warning of what is coming, in seconds. Once a level is too fast for that, all of it is shown.
 const WARNING_S = 0.7
 // Where the front of Willie and of his truck are
@@ -46,6 +48,9 @@ export function pictureSize({ canvasSize: [width, playHeight] }: Pick<LevelConfi
   }
 }
 
+/** Whether a picture is tall enough to show the water main under the path. */
+export const showsUnderground = (level: Pick<LevelConfig, 'canvasSize'>, aspect?: number) => pictureSize(level, aspect).apron >= DEEP_APRON
+
 type Moving = Pick<LevelConfig, 'canvasSize' | 'playerType'>
 
 /**
@@ -58,12 +63,13 @@ export function viewWidth({ canvasSize: [width], playerType }: Moving, aspect: n
   return Math.round(Math.min(width, Math.max(needed, width * aspect * 1.3)))
 }
 
-// How much of an upright phone's width the row with the score is high, with some room under it
+// How much of an upright phone's width the row with the score is high, with some room under it, and how much with the notices
 const SCORE_ROW = 0.2
+const NOTICES = 0.26
 // The size of the water towers, and how far their feet are below the path
 export const TOWER = { height: 400, width: 210, sunk: 90 }
 
-/** Where the sun or the moon is, in a picture that starts out this wide. */
+/** Where the sun or the moon is, in a picture that starts out this wide. On an upright phone it keeps clear of the notices too, if there is room. */
 export function sunPlace(level: Pick<LevelConfig, 'canvasSize'>, aspect: number | undefined, view: number, sun: { x: number; y: number; r: number }) {
   const { width, height, headroom, grandeur } = pictureSize(level, aspect)
   // The higher the sun already is, the more it makes of a taller sky
@@ -75,7 +81,22 @@ export function sunPlace(level: Pick<LevelConfig, 'canvasSize'>, aspect: number 
   const highest = top + view * SCORE_ROW + reach
   const lowest = level.canvasSize[1] + TOWER.sunk - TOWER.height * grandeur - reach * 0.8
   const rightmost = highest > lowest ? view - TOWER.width * grandeur - reach : view - reach
-  return { x: Math.max(Math.min((sun.x / width) * view, rightmost), reach), y: Math.max(highest, Math.min(y, lowest)) }
+  return { x: Math.max(Math.min((sun.x / width) * view, rightmost), reach), y: Math.max(highest, Math.min(Math.max(y, top + view * NOTICES + reach), lowest)) }
+}
+
+interface Span { left: number; right: number }
+// How long before a jump the player has to see what it is for, in seconds
+const NOTICE_S = 0.5
+
+/**
+ * Whether a vehicle close to the camera would hide an obstacle just when Willie has to deal with it.
+ * It comes from the right, faster than the obstacle, so it catches up with it and leaves it behind. Speeds are in units per second.
+ */
+export function wouldHide(vehicle: Span & { speed: number }, obstacle: Span & { speed: number }, willie: Span): boolean {
+  const closing = vehicle.speed - obstacle.speed
+  const hidden = [(vehicle.left - obstacle.right) / closing, (vehicle.right - obstacle.left) / closing]
+  const matters = [(obstacle.left - willie.right) / obstacle.speed - NOTICE_S, (obstacle.right - willie.left) / obstacle.speed]
+  return hidden[0] < matters[1] && hidden[1] > matters[0]
 }
 
 /** How many canvas pixels to use per unit for a view, given how finely everything in it has been drawn. */

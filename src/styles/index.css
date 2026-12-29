@@ -126,6 +126,19 @@
   object-fit: cover;
 }
 
+/* No picture is lower than this, and filling the window would cut off the path. It lies on the table instead, like a map. */
+@media (min-aspect-ratio: 27/10) {
+  #phaser-game-container {
+    background:
+      var(--paper) 0 0 / 22rem,
+      repeating-linear-gradient(transparent 0 8.6rem, rgb(21 14 20 / 0.7) 8.6rem 8.8rem),
+      linear-gradient(#7a4a33, #56301f);
+  }
+  #phaser-game-container canvas {
+    object-fit: contain;
+  }
+}
+
 /* ---- Buttons: inked blocks of paper that go down when pressed ---- */
 
 .button, .icon-button {

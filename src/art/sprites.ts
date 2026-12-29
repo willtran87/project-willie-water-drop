@@ -4,6 +4,7 @@ import { BAG, LEAVES, renderAl, renderAlPortrait, renderBag, renderLeaf, renderL
 import { BIRD_FRAMES, BLOOM_FRAMES, BLOOMS, DUCK_FRAMES, GOOSE_FRAMES, PERISCOPE_FRAMES, RUNAWAY_FRAMES, renderBird, renderBloom, renderDucks, renderFirefly, renderGoose, renderPeriscope, renderPuff, renderRubberDuck, renderRunawayDuck } from './critters'
 import { BOSS_FRAMES, MOODS, renderCue, type Mood } from './boss'
 import { HANDLE_FRAMES, PLOP_FRAMES, renderDribble, renderDrippy, renderHandle, renderHole, renderPlop, renderPortrait, renderStandpipe } from './drippy'
+import { renderStream, renderUnderground } from './underground'
 import { DRIP_FRAMES, LAST_DROP_FRAMES, renderDrip, renderEarth, renderGate, renderHousing, renderLastDrop, renderMain, renderScaredDrip, renderTap, renderTapPipe, renderWheel } from './film'
 import { renderDyeDrop, renderFlusher, renderFlusherPortrait, renderFlusherWater, renderMist } from './flusher'
 import { JET, LUMP, renderGreasy, renderGreasyPortrait, renderJet, renderLump, renderSlick, renderSplat, renderWipe, renderWipes, SPLAT } from './greasy'
@@ -58,6 +59,7 @@ const DAY_SPRITES: Record<string, (day: number) => Raster> = {
   'fringe': day => renderFringe(day, seed),
   'puddle': renderPuddle,
   'earth': renderEarth,
+  'underground': day => renderUnderground(day, seed),
   'cloud-a': day => renderCloud(0, day),
   'cloud-b': day => renderCloud(1, day),
   'cloud-c': day => renderCloud(2, day),
@@ -192,6 +194,7 @@ export const SPRITES: Record<string, Sprite> = {
   'puff': still(renderPuff),
   'shadow': still(renderShadow),
   'rain': still(renderRain),
+  'stream': still(renderStream),
   'town-wide': still(() => renderMap(0, 'wide')),
   'town-tall': still(() => renderMap(0, 'tall')),
   'flag': still(renderFlag),

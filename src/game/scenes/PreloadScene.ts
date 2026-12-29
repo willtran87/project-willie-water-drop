@@ -11,7 +11,7 @@ export class PreloadScene extends Phaser.Scene {
 
   create() {
     const level = getLevelById(pendingLevelId ?? levels[0].id) ?? levels[0]
-    const names = levelSprites(level)
+    const names = levelSprites(level, this.registry.get('aspect'))
     const orders = names.map(name => orderGameSheet(name, this.registry.get('density') ?? 1))
     let isOpen = true
     const close = () => {
