@@ -59,4 +59,6 @@ export interface GameState {
   facts: string[]
   /** The levels whose runaway rubber duck has been caught. */
   ducks: number[]
+  /** The characters who have turned up in a level, by their ids in the cast. */
+  met: string[]
 }

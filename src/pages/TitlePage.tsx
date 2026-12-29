@@ -173,7 +173,7 @@ function Settings({ onClose, onReset, hasStarted, hasDucks }: { onClose: () => v
       </div>
       <p id={words} role="status" className="mt-7 text-lg leading-snug [@media(height<520px)]:mt-4 [@media(height<520px)]:text-base">
         {hasStarted
-          ? <>Resetting erases every level cleared, best score{hasDucks ? ', water fact and rubber duck' : ' and water fact'} on this device. This can't be undone.</>
+          ? <>Resetting erases every level cleared, best score{hasDucks ? ', water fact and rubber duck' : ' and water fact'} on this device, and hides the cast again. This can't be undone.</>
           : isReset ? 'Your progress has been reset.' : 'There is no progress to reset yet.'}
       </p>
       <div className="mt-3 grid gap-7 [@media(height<520px)]:grid-cols-[3fr_2fr] [@media(height<520px)]:gap-4">
@@ -229,7 +229,7 @@ export function TitlePage() {
   const level = getContinueLevel(state.progress)
   useDrawAhead(level)
   const hasDucks = state.ducks.length > 0
-  const hasStarted = Object.keys(state.progress).length > 0 || hasDucks
+  const hasStarted = Object.keys(state.progress).length > 0 || state.met.length > 0
   const hasFacts = state.facts.length > 0
   const close = () => setSign(null)
 
@@ -243,11 +243,16 @@ export function TitlePage() {
       <div className="pointer-events-none relative flex h-full flex-col items-center px-5 text-center *:pointer-events-auto">
         <Logo />
         <div className="title-menu">
-          <GoLink to="/levels" ref={first} className="button button-primary button-large col-span-2">Play</GoLink>
-          <button onClick={() => setSign('how')} className="button">How to play</button>
-          {hasFacts && <GoLink to="/facts" className="button">Water facts</GoLink>}
-          <GoLink to="/opening" className="button">Replay opening</GoLink>
-          <button onClick={() => setSign('settings')} className={`button ${hasFacts ? '' : 'col-span-2'}`}>Settings</button>
+          <GoLink to="/levels" ref={first} className="button button-primary button-large">Play</GoLink>
+          <div className="title-row">
+            <button onClick={() => setSign('how')} className="button">How to play</button>
+            <GoLink to="/opening" className="button">Replay opening</GoLink>
+          </div>
+          <div className="title-row">
+            <GoLink to="/cast" className="button">The cast</GoLink>
+            {hasFacts && <GoLink to="/facts" className="button">Water facts</GoLink>}
+            <button onClick={() => setSign('settings')} className="button">Settings</button>
+          </div>
         </div>
         <button onClick={() => setSign('about')} className="credit" style={{ background: css(DAY_INKS[level.day].verge[0]) }}>
           Made for Drinking Water Week in Bloomington, Minnesota

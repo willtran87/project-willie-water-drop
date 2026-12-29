@@ -1,5 +1,5 @@
 import { atDensity } from './raster'
-import { SPRITES } from './sprites'
+import { getSprite } from './sprites'
 
 /** A sprite's frames side by side, as plain pixels that can be handed from one thread to another. */
 export interface Sheet {
@@ -12,7 +12,7 @@ export interface Sheet {
 
 /** Draws every frame of a sprite, with `density` pixels per unit. */
 export function drawSheet(name: string, density: number): Sheet {
-  const { frames, render } = SPRITES[name]
+  const { frames, render } = getSprite(name)
   const first = atDensity(density, () => render(0))
   const { width: frameWidth, height } = first
   const width = frameWidth * frames

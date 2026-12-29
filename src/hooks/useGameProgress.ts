@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import type { GameState, LevelProgress } from '../types'
+import { CAST, metSoFar, newFaces } from '../data/cast'
 import { getLevelById, isUnlocked, levels } from '../data/levels'
 import { getQuestions } from '../data/trivia'
 import { load, save } from '../storage'
@@ -8,7 +9,7 @@ const STORAGE_KEY = 'willie-water-drop'
 const HAS_DUCK = new Set(levels.filter(level => !level.isBonus).map(({ id }) => id))
 /** How many runaway rubber ducks there are. */
 export const DUCK_COUNT = HAS_DUCK.size
-const EMPTY_STATE: GameState = { progress: {}, totalJumps: 0, totalDeaths: 0, facts: [], ducks: [] }
+const EMPTY_STATE: GameState = { progress: {}, totalJumps: 0, totalDeaths: 0, facts: [], ducks: [], met: [] }
 
 function normalizeNumber(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0
@@ -38,6 +39,7 @@ function normalizeState(value: unknown): GameState {
   // There used to be one question for each level, so whoever has cleared a level has answered it
   const cleared = Object.keys(progress).filter(id => progress[Number(id)].triviaCorrect).flatMap(id => getQuestions(Number(id))[0]?.id ?? [])
   const ducks = Array.isArray(raw.ducks) ? raw.ducks.filter(id => HAS_DUCK.has(id)) : []
+  const met = Array.isArray(raw.met) ? raw.met.filter(id => CAST.some(member => member.id === id)) : []
   const saved = Array.isArray(raw.facts) ? raw.facts.filter(id => typeof id === 'string') : []
 
   return {
@@ -47,6 +49,8 @@ function normalizeState(value: unknown): GameState {
     // The latest one goes last
     facts: [...new Set([...saved, ...cleared])],
     ducks: [...new Set(ducks)],
+    // Nobody used to keep count of them
+    met: [...new Set([...met, ...metSoFar(progress, ducks)])],
   }
 }
 
@@ -125,6 +129,11 @@ export function catchDuck(levelId: number) {
   if (!isDuckFound(levelId)) update(state => ({ ...state, ducks: [...state.ducks, levelId] }))
 }
 
+/** Adds whoever these sprites are to the cast, the first time that the player sees them. */
+export function meet(sprites: readonly string[]) {
+  if (newFaces(sprites, currentState().met).length > 0) update(state => ({ ...state, met: [...state.met, ...newFaces(sprites, state.met)] }))
+}
+
 export function addDeath() {
   update(state => ({ ...state, totalDeaths: state.totalDeaths + 1 }))
 }
@@ -143,5 +152,5 @@ export function useGameProgress() {
   }, [state])
   const getProgress = useCallback((levelId: number): LevelProgress | undefined => state.progress[levelId], [state])
 
-  return { state, isLevelUnlocked, getProgress, recordLevelAttempt, keepScore, completeLevel, catchDuck, addDeath, eraseProgress }
+  return { state, isLevelUnlocked, getProgress, recordLevelAttempt, keepScore, completeLevel, catchDuck, meet, addDeath, eraseProgress }
 }

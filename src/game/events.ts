@@ -8,6 +8,7 @@ export const GameEvents = {
   PLAYER_DIED: 'player-died',
   GAME_STARTED: 'game-started',
   DUCK_CAUGHT: 'duck-caught',
+  CHARACTER_SEEN: 'character-seen',
 
   // React -> Phaser
   RESTART: 'restart',

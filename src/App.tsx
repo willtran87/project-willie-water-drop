@@ -6,6 +6,7 @@ import { useMenuKeys } from './hooks/useMenuKeys'
 import { useMenuSounds } from './hooks/useMenuSounds'
 import { Guard } from './pages/Guard'
 import { TitlePage } from './pages/TitlePage'
+import { CastPage } from './pages/CastPage'
 import { OpeningPage } from './pages/OpeningPage'
 import { LevelSelectPage } from './pages/LevelSelectPage'
 import { fetchGameSoon, GamePage } from './pages/lazyGame'
@@ -31,6 +32,7 @@ function App() {
               element={<Suspense fallback={<div className="screen"><Water state="full" /></div>}><GamePage /></Suspense>}
             />
             <Route path="/facts" element={<FactsPage />} />
+            <Route path="/cast" element={<CastPage />} />
             <Route path="/ending" element={<EndingPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

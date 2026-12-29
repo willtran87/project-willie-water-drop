@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Sheet } from '../../src/art/sheet'
 import type { DrawRequest } from '../../src/art/worker'
+import { getSprite, SPRITES, stillOf } from '../../src/art/sprites'
 
 const drawSheet = vi.hoisted(() => vi.fn((): Sheet => ({ pixels: new Uint8ClampedArray(4), width: 1, height: 1, trim: [0, 0, 1, 1] })))
 vi.mock('../../src/art/sheet', () => ({ drawSheet }))
@@ -26,6 +27,18 @@ async function openStudio({ threads, withHelp = true }: { threads: number; withH
   vi.spyOn(navigator, 'hardwareConcurrency', 'get').mockReturnValue(threads + 1)
   return (await import('../../src/art/studio')).orderSheet
 }
+
+describe('a single drawing', () => {
+  it('is the one asked for, out of all that make something move', () => {
+    const render = vi.spyOn(SPRITES['periscope'], 'render').mockImplementation(() => ({}) as never)
+    const still = getSprite(stillOf('periscope', 13))
+    expect(still.frames).toBe(1)
+    still.render(0)
+    expect(render).toHaveBeenCalledExactlyOnceWith(13)
+    expect(getSprite('periscope')).toBe(SPRITES['periscope'])
+    render.mockRestore()
+  })
+})
 
 describe('studio', () => {
   beforeEach(() => {

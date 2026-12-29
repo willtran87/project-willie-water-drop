@@ -7,11 +7,14 @@ const mocks = vi.hoisted(() => ({
   GameEvents: {
     RESTART: 'restart',
     TRIVIA_ANSWERED: 'trivia-answered',
+    CHARACTER_SEEN: 'character-seen',
     LOAD_PROGRESS: 'load-progress',
     PAUSE: 'pause',
     RESUME: 'resume',
   },
   emit: vi.fn(),
+  on: vi.fn(),
+  off: vi.fn(),
   setPendingLevel: vi.fn(),
   scoreState: {
     isDead: false,
@@ -27,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   isLevelUnlocked: vi.fn(() => true),
   gameState: { progress: {} as Record<number, object>, facts: [] as string[] },
   keepScore: vi.fn(),
+  meet: vi.fn(),
 }))
 
 vi.mock('../../src/components/game/PhaserGame', () => ({
@@ -47,8 +51,8 @@ vi.mock('../../src/game/events', () => ({
   GameEvents: mocks.GameEvents,
   gameEventEmitter: {
     emit: mocks.emit,
-    on: vi.fn(),
-    off: vi.fn(),
+    on: mocks.on,
+    off: mocks.off,
   },
   setPendingLevel: mocks.setPendingLevel,
 }))
@@ -63,6 +67,7 @@ vi.mock('../../src/hooks/useGameProgress', () => ({
     recordLevelAttempt: mocks.recordLevelAttempt,
     keepScore: mocks.keepScore,
     addDeath: mocks.addDeath,
+    meet: mocks.meet,
     getProgress: mocks.getProgress,
     isLevelUnlocked: mocks.isLevelUnlocked,
     state: mocks.gameState,
@@ -99,6 +104,9 @@ describe('GamePage', () => {
     mocks.recordLevelAttempt.mockClear()
     mocks.addDeath.mockClear()
     mocks.keepScore.mockClear()
+    mocks.meet.mockClear()
+    mocks.on.mockClear()
+    mocks.off.mockClear()
     mocks.emit.mockClear()
     mocks.getProgress.mockReset()
     mocks.setPendingLevel.mockClear()
@@ -108,6 +116,21 @@ describe('GamePage', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+  })
+
+  it('adds everybody who turns up to the cast, once Willie is running', () => {
+    mocks.scoreState = { ...mocks.scoreState, isRunning: false }
+    const { rerender, unmount } = renderGame(31)
+    expect(mocks.meet).not.toHaveBeenCalled()
+    mocks.scoreState = { ...mocks.scoreState, isRunning: true }
+    rerender(gameAt(31))
+    expect(mocks.meet).toHaveBeenCalledExactlyOnceWith(['willie', 'cloud', 'water-tower', 'sun', 'ducks'])
+
+    const [, onSeen] = mocks.on.mock.calls.find(([event]) => event === 'character-seen')!
+    onSeen('goose')
+    expect(mocks.meet).toHaveBeenLastCalledWith(['goose'])
+    unmount()
+    expect(mocks.off).toHaveBeenCalledWith('character-seen', onSeen)
   })
 
   it('leaves for the map of the stop the player is at from the pause menu', () => {
