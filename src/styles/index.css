@@ -76,7 +76,7 @@
     --ring: var(--color-cream);
   }
 
-  .sign { --ring: var(--color-hydrant); }
+  .sign { --ring: var(--color-hydrant); text-wrap: pretty; }
 }
 
 /* Large lettering is cream with a heavy line around it, so it reads on any sky */
@@ -815,10 +815,10 @@ a.icon-button:active {
   pointer-events: none;
 }
 
-.poke-squirt .poke-bits { top: 22%; }
-.poke-burp .poke-bits { top: 26%; }
-.poke-jiggle .poke-bits { top: 40%; }
-.poke-toot .poke-bits { left: 5%; top: 78%; }
+.poke-bits-squirt { top: 22%; }
+.poke-bits-burp { top: 26%; }
+.poke-bits-jiggle { top: 40%; }
+.poke-bits-toot { left: 5%; top: 78%; }
 
 .poke-bits > span {
   position: absolute;
@@ -1886,6 +1886,8 @@ a:active > .valve { transform: scale(0.95); }
 
 @media (width < 640px) {
   .approach { --u: 0.06rem; }
+  /* The truck, whoever is waiting for it, and some road in between */
+  .approach:has(.approach-truck) { --u: min(0.06rem, 0.195vw); }
 }
 
 /* ---- Finishing a stop ---- */

@@ -37,7 +37,7 @@ export const BOSS_SONG: Song = {
     ] },
     { instrument: 'pizzicato', volume: 0.2, pan: -0.25, low: 'd3', bars: ['1 . 3 . 1 . 3 .', '1 . 3 . 1 . 2 .'] },
     { instrument: 'upright', volume: 0.17, low: 'd2', bars: ['1 . 3 .'] },
-    { instrument: 'woodblock', volume: 0.1, pan: 0.35, bars: ['. x . x', '. x . x x'] },
+    { instrument: 'woodblock', volume: 0.1, pan: 0.35, bars: ['. x . x', '. . x . . . x x'] },
     { instrument: 'drip', volume: 0.1, pan: -0.5, bars: ['. . . . . . . x', '. . . x . . . .'] },
     // Slides down behind every other phrase, laughing
     { instrument: 'trombone', volume: 0.12, pan: -0.35, from: 0.3, bars: [

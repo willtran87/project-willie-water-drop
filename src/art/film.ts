@@ -146,6 +146,16 @@ export const renderTap = (): Raster => paintSprite(TAP.width, TAP.height, p => {
   p.paint(line(mx + 9, my - 60, mx + 10, my - 24, 2.4, 1), ramp('#5fa08c'), flat(0), { alpha: 0.5 })
 }, { wash: 0.4 })
 
+/** More of the pipe that the tap is on. A collar near its right end, at `joint`, goes over the end of whatever comes after it. */
+export const TAP_PIPE = { width: 244, height: 66, joint: 230, above: 40 }
+
+export const renderTapPipe = (): Raster => paintSprite(TAP_PIPE.width, TAP_PIPE.height, p => {
+  const { joint } = TAP_PIPE
+  inked(p, rect(-20, 14, joint + 1, 52), BRASS, vertical(14, 52, 0.95, 0.05), 2.4)
+  p.paint(rect(0, 20, joint - 26, 23, 1.4), WHITE, flat(0), { alpha: 0.45 })
+  inked(p, rect(joint - 9, 4, joint + 9, 62, 3), BRASS, vertical(4, 62, 1, 0.05), 2)
+}, { wash: 0.4 })
+
 /* ---- Everybody else in the main ---- */
 
 interface Drip {

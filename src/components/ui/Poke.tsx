@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { play, type Effect } from '../../audio/effects'
 import { useSpriteImage } from '../../hooks/useSpriteImage'
 import { units } from './Scene'
@@ -23,15 +23,19 @@ const TRICKS: Record<Trick, Turn> = {
   squirt: { sound: 'squirt', ms: 1000, bang: 40, bits: { sprite: 'droplet', count: 16, across: [-55, 55], up: [70, 190] } },
 }
 
+// The last of it sets off this much later than the first, and is out of sight after the longest of the flights in index.css
+const LATEST_MS = 160
+const FLIGHT_MS = 850
+
 const between = ([least, most]: readonly [number, number]) => least + Math.random() * (most - least)
 
 /** Whatever comes flying out. */
 function Bits({ trick }: { trick: Trick }) {
   const { bang, bits: { sprite, count, across, up, floats } } = TRICKS[trick]
   const image = useSpriteImage(sprite)
-  const [flights] = useState(() => Array.from({ length: count }, () => ({ x: between(across), y: between(up), size: 0.8 + Math.random() * 0.8, late: Math.random() * 160 })))
+  const [flights] = useState(() => Array.from({ length: count }, () => ({ x: between(across), y: between(up), size: 0.8 + Math.random() * 0.8, late: Math.random() * LATEST_MS })))
   return (
-    <div className={`poke-bits ${floats ? 'poke-bits-float' : ''}`}>
+    <div className={`poke-bits poke-bits-${trick} ${floats ? 'poke-bits-float' : ''}`}>
       {image && flights.map(({ x, y, size, late }, i) => (
         <span key={i} style={{ '--x': units(x), '--y': units(-y), animationDelay: `${bang + late}ms` } as CSSProperties}>
           <img src={image.url} alt="" style={{ width: units(image.width * size), animationDelay: `${bang + late}ms` }} />
@@ -54,23 +58,34 @@ interface PokeProps {
  */
 export function Poke({ trick, className = '', children }: PokeProps) {
   const [isBusy, setBusy] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
-  const { sound, ms, bits } = TRICKS[trick]
+  // Which burst is in the air. It can take longer to come down than the trick does.
+  const [burst, setBurst] = useState(0)
+  const { sound, ms, bang, bits } = TRICKS[trick]
   // Ready for the first poke
   useSpriteImage(bits.sprite)
+
+  useEffect(() => {
+    if (!isBusy) return
+    const finished = setTimeout(() => setBusy(false), ms)
+    return () => clearTimeout(finished)
+  }, [isBusy, ms])
+  useEffect(() => {
+    if (!burst) return
+    const landed = setTimeout(() => setBurst(0), bang + LATEST_MS + FLIGHT_MS)
+    return () => clearTimeout(landed)
+  }, [burst, bang])
 
   const poke = () => {
     if (isBusy) return
     play(sound)
     setBusy(true)
-    timer.current = setTimeout(() => setBusy(false), ms)
+    setBurst(burst => burst + 1)
   }
   return (
     // Whatever was highlighted in the menu stays that way
     <div className={`poke ${isBusy ? `poke-${trick}` : ''} ${className}`} onPointerDown={poke} onMouseDown={event => event.preventDefault()}>
       <div className="poke-body" style={{ animationDuration: `${ms}ms` }}>{children(isBusy)}</div>
-      {isBusy && <Bits trick={trick} />}
+      {burst > 0 && <Bits key={burst} trick={trick} />}
     </div>
   )
 }

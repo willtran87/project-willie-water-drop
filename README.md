@@ -75,6 +75,7 @@ src/
     flusher.ts             # The Phantom Flusher, dyed water, and heaps of meters
     greasy.ts              # Big Greasy, lumps, wipes, and the jet of water
     film.ts                # What only the films need: the main from the inside, valves, a tap and the other drops
+    jet.ts                 # The water out of an open hydrant, in the films and after a stop
     sprites.ts             # List of sprites by name
     sheet.ts               # Draws one sprite, with all its frames, as plain pixels
     canvas.ts              # Turns sprites into images for Phaser and React

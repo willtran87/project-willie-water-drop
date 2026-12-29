@@ -68,7 +68,7 @@ const EFFECTS = {
   },
   /** The lid coming down again. */
   clink(out, at) {
-    for (const [after, pitch] of [[0, 1480], [0.07, 1720]]) tone(out, at + after, { wave: 'triangle', pitch, attack: 0.001, decay: 0.09, level: 0.05 })
+    for (const [after, pitch] of [[0, 1480], [0.07, 1720]]) tone(out, at + after, { wave: 'triangle', pitch, attack: 0.001, decay: 0.09, level: 0.13 })
   },
   /** Somebody made of water being poked in the tummy. */
   boing(out, at) {
@@ -185,7 +185,7 @@ const EFFECTS = {
   },
   /** Out of breath. */
   pant(out, at) {
-    for (let i = 0; i < 4; i++) noise(out, at + i * 0.2, { filter: 'bandpass', pitch: i % 2 ? 900 : 1500, to: i % 2 ? 700 : 1900, focus: 1.4, attack: 0.04, decay: 0.12, level: 0.12 })
+    for (let i = 0; i < 4; i++) noise(out, at + i * 0.2, { filter: 'bandpass', pitch: i % 2 ? 900 : 1500, to: i % 2 ? 700 : 1900, focus: 1.4, attack: 0.04, decay: 0.12, level: 0.3 })
   },
   /** A stiff handle going round, and a note to say that it helped. */
   tighten(out, at) {
@@ -199,7 +199,7 @@ const EFFECTS = {
   /** And coming loose again. */
   unscrew(out, at) {
     for (const [after, pitch] of [[0, 900], [0.1, 680]]) {
-      tone(out, at + after, { wave: 'sawtooth', pitch, to: pitch * 0.6, glide: 0.08, attack: 0.008, hold: 0.02, decay: 0.05, level: 0.045 })
+      tone(out, at + after, { wave: 'sawtooth', pitch, to: pitch * 0.6, glide: 0.08, attack: 0.008, hold: 0.02, decay: 0.05, level: 0.11 })
     }
   },
   /** Willie sitting down hard, but none the worse for it. */
@@ -250,8 +250,8 @@ const EFFECTS = {
   },
   /** A water meter spinning far too fast. */
   whirl(out, at) {
-    for (let i = 0; i < 6; i++) tone(out, at + i * 0.045, { wave: 'square', pitch: 900 + 90 * i, to: 1000 + 90 * i, glide: 0.02, attack: 0.002, decay: 0.025, level: 0.03 })
-    tone(out, at, { wave: 'triangle', pitch: 260, to: 520, glide: 0.24, attack: 0.03, decay: 0.12, level: 0.08 })
+    for (let i = 0; i < 6; i++) tone(out, at + i * 0.045, { wave: 'square', pitch: 900 + 90 * i, to: 1000 + 90 * i, glide: 0.02, attack: 0.002, decay: 0.025, level: 0.075 })
+    tone(out, at, { wave: 'triangle', pitch: 260, to: 520, glide: 0.24, attack: 0.03, decay: 0.12, level: 0.2 })
   },
   /** One drop of the trail after another, up and up. */
   ping(out, at) {
@@ -272,8 +272,8 @@ const EFFECTS = {
   /** Grease letting go of grease. */
   squelch(out, at) {
     for (const [after, pitch] of [[0, 260], [0.09, 170]]) {
-      tone(out, at + after, { wave: 'sawtooth', pitch, to: pitch * 0.55, glide: 0.08, attack: 0.008, decay: 0.09, level: 0.06 })
-      noise(out, at + after, { filter: 'bandpass', pitch: 620, to: 1500, focus: 2.4, attack: 0.01, decay: 0.1, level: 0.17 })
+      tone(out, at + after, { wave: 'sawtooth', pitch, to: pitch * 0.55, glide: 0.08, attack: 0.008, decay: 0.09, level: 0.15 })
+      noise(out, at + after, { filter: 'bandpass', pitch: 620, to: 1500, focus: 2.4, attack: 0.01, decay: 0.1, level: 0.42 })
     }
   },
   /** The jet, a moment at a time for as long as it is on. */

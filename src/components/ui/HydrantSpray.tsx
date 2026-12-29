@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { INK } from '../../art/toon'
-import { css, units } from './Scene'
+import { drawJet } from '../../art/jet'
+import { units } from './Scene'
 import { prefersStillness } from './Water'
 
 // All in scene units, measured from the middle of the path
@@ -53,20 +53,8 @@ export function HydrantSpray() {
     const draw = () => {
       brush.setTransform(PIXELS_PER_UNIT, 0, 0, -PIXELS_PER_UNIT, (WIDTH / 2) * PIXELS_PER_UNIT, HEIGHT * PIXELS_PER_UNIT)
       brush.clearRect(-WIDTH / 2, 0, WIDTH, HEIGHT)
+      for (const side of [-1, 1]) drawJet(brush, age => [side * (NOZZLE.across - LAUNCH.across * age), NOZZLE.up + LAUNCH.up * age - (GRAVITY / 2) * age ** 2])
       brush.lineCap = 'round'
-      // The solid part of each jet, breaking up as it goes
-      for (const [side, isInk] of [[-1, true], [1, true], [-1, false], [1, false]] as const) {
-        brush.strokeStyle = isInk ? css(INK[0]) : TONES[2]
-        for (let t = 0; t < 0.95; t += 0.05) {
-          const at = (time: number) => [side * (NOZZLE.across - LAUNCH.across * time), NOZZLE.up + LAUNCH.up * time - (GRAVITY / 2) * time ** 2] as const
-          brush.globalAlpha = 0.8 * (1 - t)
-          brush.lineWidth = 7 + t * 9 + (isInk ? 5 : 0)
-          brush.beginPath()
-          brush.moveTo(...at(t))
-          brush.lineTo(...at(t + 0.05))
-          brush.stroke()
-        }
-      }
       brush.globalAlpha = 0.85
       for (const { x, y, vx, vy, size, tone } of drops) {
         brush.strokeStyle = tone

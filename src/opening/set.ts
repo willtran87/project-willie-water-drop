@@ -1,4 +1,4 @@
-import { GATE, HOUSING, MAIN } from '../art/film'
+import { GATE, HOUSING, MAIN, TAP, TAP_PIPE } from '../art/film'
 import { mapRoute, mapStops } from '../art/maps'
 import { DAY_INKS } from '../art/palette'
 import { PLACES } from '../art/places'
@@ -16,6 +16,15 @@ const TAU = Math.PI * 2
 const INK = '#151a2e'
 const css = ([r, g, b]: RGB) => `rgb(${r} ${g} ${b})`
 const wrap = (v: number, span: number) => ((v % span) + span) % span
+
+/** The last tap, with its mouth at a place. Its pipe goes on for as far as the camera can see. */
+export function tap(stage: Stage, x: number, y: number, scale: number) {
+  const end = x - TAP.mouth[0] * scale
+  stage.put('tap', end + (TAP.width / 2) * scale, y + (TAP.height - TAP.mouth[1]) * scale, { scale })
+  for (let joint = end; joint > stage.left; joint -= TAP_PIPE.joint * scale) {
+    stage.put('tap-pipe', joint + (TAP_PIPE.width / 2 - TAP_PIPE.joint) * scale, y - TAP_PIPE.above * scale, { scale })
+  }
+}
 
 /* ---- Above ground ---- */
 

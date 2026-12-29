@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode, type Ref } from 'react'
 import { Link, useLocation, useNavigate, type LinkProps, type NavigateOptions } from 'react-router'
 import { play } from '../../audio/effects'
 import { useUnderwater } from '../../audio/music'
@@ -36,21 +36,24 @@ export function WaterTransitions({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [state, setState] = useState<'idle' | 'rising' | 'full' | 'draining'>('idle')
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const [next, setNext] = useState<() => void>()
 
   /** Does something once the water has covered the screen. Until then, nothing else can be asked for. */
-  const cover = useCallback((then: () => void) => {
-    if (timer.current !== undefined) return
-    setState('rising')
-    timer.current = setTimeout(() => {
-      timer.current = undefined
-      then()
-    }, RISE_MS)
-  }, [])
-  const callOff = useCallback(() => {
-    clearTimeout(timer.current)
-    timer.current = undefined
-  }, [])
+  const cover = useCallback((then: () => void) => setNext(current => current ?? then), [])
+
+  // A key can be pressed while the water of the last change is still there. It drains first, unless it hides everything already.
+  useEffect(() => {
+    if (!next || state === 'draining') return
+    if (state === 'idle') {
+      setState('rising')
+      return
+    }
+    const covered = setTimeout(() => {
+      setNext(undefined)
+      next()
+    }, state === 'rising' ? RISE_MS : 0)
+    return () => clearTimeout(covered)
+  }, [next, state])
 
   const transitions = useMemo<Transitions>(() => ({
     go: (to, options) => {
@@ -68,9 +71,9 @@ export function WaterTransitions({ children }: { children: ReactNode }) {
 
   // Levels open full of water themselves, and drain it when they are ready to play
   useLayoutEffect(() => {
-    callOff()
-    setState(state => state === 'rising' && !location.pathname.startsWith('/game/') ? 'full' : 'idle')
-  }, [location, callOff])
+    setNext(undefined)
+    setState(state => (state === 'rising' || state === 'full') && !location.pathname.startsWith('/game/') ? 'full' : 'idle')
+  }, [location])
 
   // Where nothing is highlighted, such as on a touch screen, a screen reader goes on from the new heading
   useEffect(() => {
@@ -95,8 +98,6 @@ export function WaterTransitions({ children }: { children: ReactNode }) {
     const finished = setTimeout(() => setState('idle'), DRAIN_MS)
     return () => clearTimeout(finished)
   }, [state])
-
-  useEffect(() => callOff, [callOff])
 
   return (
     <TransitionsContext value={transitions}>
