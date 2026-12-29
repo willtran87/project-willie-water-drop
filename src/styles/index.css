@@ -616,7 +616,7 @@ a.icon-button:active {
   animation: frames var(--loop) steps(var(--frames)) infinite;
 }
 
-.hop-up, .hop-down, .hop-land {
+.hop-up, .hop-down, .hop-land, .lane-far {
   opacity: 0;
 }
 
@@ -697,10 +697,23 @@ a.icon-button:active {
 
 /* On Day 5 the truck changes lanes instead, while each hydrant goes by in front of it */
 .moving .lane { animation: lane 4s infinite ease-in-out; }
+.moving .lane-far { animation: lane-far 4s infinite ease-in-out; }
+.moving .lane-shadow { animation: lane-shadow 4s infinite ease-in-out; }
 
 @keyframes lane {
   0%, 27%, 74%, 100% { transform: none; }
   35%, 66% { transform: translateY(calc(var(--u) * -36)); }
+}
+
+/* Further away he is darker, and the road is so dark that his shadow has to be darker still */
+@keyframes lane-far {
+  0%, 27%, 74%, 100% { opacity: 0; }
+  35%, 66% { opacity: 1; }
+}
+
+@keyframes lane-shadow {
+  0%, 27%, 74%, 100% { filter: none; }
+  35%, 66% { filter: brightness(0); }
 }
 
 /* ---- The ending ---- */

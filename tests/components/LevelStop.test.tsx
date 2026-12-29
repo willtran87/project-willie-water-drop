@@ -26,7 +26,7 @@ describe('LevelStop', () => {
   it('shows a best score from older saved progress without attempts', () => {
     const progress = {
       completed: false,
-      bestScore: 125,
+      bestScore: 75,
       triviaCorrect: false,
     } as LevelProgress
 
@@ -36,12 +36,12 @@ describe('LevelStop', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('Best: 125')).toBeInTheDocument()
+    expect(screen.getByText('Best: 75')).toBeInTheDocument()
   })
 
   it('stops at the target for a score saved when targets were higher', () => {
     const progress: LevelProgress = { completed: false, bestScore: 700, triviaCorrect: false, attempts: 1 }
     render(<MemoryRouter><LevelStop level={levels[1]} progress={progress} unlocked /></MemoryRouter>)
-    expect(screen.getByRole('link')).toHaveTextContent('Best: 400 of 400')
+    expect(screen.getByRole('link')).toHaveTextContent('Best: 200 of 200')
   })
 })

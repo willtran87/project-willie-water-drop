@@ -4,7 +4,7 @@ import { hasDarkSky } from '../art/weather'
 import { PLACES } from '../art/places'
 import { useSong } from '../audio/music'
 import { MENU_SONG } from '../audio/songs'
-import { FOREGROUND } from '../game/layout'
+import { FAR_LANE_TINT, FOREGROUND, LANDSCAPE } from '../game/layout'
 import { useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices, howToJump } from '../hooks/useMenuKeys'
 import { useDrawAhead } from '../hooks/useSpriteImage'
@@ -18,12 +18,17 @@ import { useMapAhead } from '../components/ui/MapSheet'
 import { GoLink } from '../components/ui/Water'
 import type { LevelConfig } from '../types'
 
+// Colours the truck as the game does in the far lane
+const [r, g, b] = [16, 8, 0].map(bits => ((FAR_LANE_TINT >> bits) & 255) / 255)
+const FAR_COLOURS = `${r} 0 0 0 0  0 ${g} 0 0 0  0 0 ${b} 0 0  0 0 0 1 0`
+
 // Hydrants come by this often, in units. The hops and lane changes in index.css take the same time and miss each one.
 const HYDRANT_SPAN = 1200
 
 /** Willie out for a run, or a drive on Day 5, dodging hydrants in the place and weather the player has reached. */
 function RunningScene({ level: { day, weather, playerType } }: { level: LevelConfig }) {
   const [first, second] = PLACES[day].trees
+  const isDriving = playerType === 'jet-willie'
   return (
     <Scene
       day={day}
@@ -36,20 +41,32 @@ function RunningScene({ level: { day, weather, playerType } }: { level: LevelCon
       distant={
         <Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="var(--tower)" above={-90} />
       }
-      lawn={
-        <Strip span={2100} pace={0.45}>
-          <Prop name={`tree-${first}`} left={units(-40)} above={-16} />
-          <Prop name="bench" left={units(420)} above={27} />
-          <Prop name={`tree-${second}`} left={units(780)} above={-14} />
-          <Prop name="signpost" left={units(1140)} above={27} />
-          <Prop name={`tree-${first}`} left={units(1500)} above={-18} />
+      roadside={isDriving && (
+        <Strip span={2250}>
+          {[-130, 620, 1370].map(left => <Prop key={left} name="street-lamp" left={units(left)} above={28} />)}
+          <Prop name="bench" left={units(1120)} above={LANDSCAPE.roadside} />
+          <Prop name="signpost" left={units(1820)} above={LANDSCAPE.roadside} />
         </Strip>
-      }
+      )}
+      lawn={!isDriving && (
+        <Strip span={2100} pace={0.45}>
+          <Prop name={`tree-${first}`} left={units(-40)} above={18} shadow={0.5} />
+          <Prop name="bench" left={units(420)} above={LANDSCAPE.furniture} shadow />
+          <Prop name={`tree-${second}`} left={units(780)} above={16} shadow={0.5} />
+          <Prop name="signpost" left={units(1140)} above={LANDSCAPE.furniture} shadow />
+          <Prop name={`tree-${first}`} left={units(1500)} above={20} shadow={0.5} />
+        </Strip>
+      )}
     >
-      {playerType === 'jet-willie' ? (
+      {isDriving ? (
         <div className="lane absolute" style={{ left: units(30), bottom: units(FOREGROUND) }}>
-          <div className="ground-shadow absolute inset-x-0 bottom-0" />
-          <div className="running relative"><Character name="jet-willie" scale={0.6} /></div>
+          <div className="lane-shadow ground-shadow absolute inset-x-0 bottom-0" />
+          <svg width="0" height="0" className="absolute"><filter id="far-lane" colorInterpolationFilters="sRGB"><feColorMatrix values={FAR_COLOURS} /></filter></svg>
+          {/* There is some room under the wheels in the picture */}
+          <div className="running relative" style={{ marginBottom: units(-18 * 0.6) }}>
+            <Character name="jet-willie" scale={0.6} />
+            <div className="lane-far absolute inset-0" style={{ filter: 'url(#far-lane)' }}><Character name="jet-willie" scale={0.6} /></div>
+          </div>
         </div>
       ) : (
         <div className="absolute" style={{ left: units(86), bottom: units(FOREGROUND) }}>

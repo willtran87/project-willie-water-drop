@@ -48,13 +48,19 @@ describe('levels', () => {
     expect(isComplete(cleared(...goals))).toBe(true)
   })
 
-  it('has a checkpoint every 200 points before the target', () => {
+  it('has targets of 100 to 500 on every day', () => {
+    for (const day of [1, 2, 3, 4, 5]) {
+      expect(levels.filter(level => level.day === day).map(level => level.objective)).toEqual([100, 200, 300, 400, 500, null])
+    }
+  })
+
+  it('has a checkpoint every 100 points before the target', () => {
     const [first, last, bonus] = [11, 15, 16].map(id => getLevelById(id)!)
     expect(getCheckpoints(first)).toEqual([])
-    expect(getCheckpoints(last)).toEqual([200, 400, 600, 800])
+    expect(getCheckpoints(last)).toEqual([100, 200, 300, 400])
     expect(getCheckpoints(bonus)).toEqual([])
-    expect([0, 199, 200, 550, 999, 1000].map(score => getCheckpoint(last, score))).toEqual([0, 0, 200, 400, 800, 800])
-    expect(getCheckpoint(first, 200)).toBe(0)
+    expect([0, 99, 100, 250, 499, 500].map(score => getCheckpoint(last, score))).toEqual([0, 0, 100, 200, 400, 400])
+    expect(getCheckpoint(first, 100)).toBe(0)
     expect(getCheckpoint(bonus, 1700)).toBe(0)
   })
 

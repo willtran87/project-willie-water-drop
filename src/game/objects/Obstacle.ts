@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
-import { FAR_LANE_TINT, ROAD_LIFT } from './Player'
+import { FAR_LANE_TINT } from '../layout'
+import { ROAD_LIFT, ROAD_SHADOW_TINT } from './Player'
 
 export class Obstacle extends Phaser.Physics.Arcade.Sprite {
   private animKey: string | null = null
@@ -74,6 +75,7 @@ export class Obstacle extends Phaser.Physics.Arcade.Sprite {
       .setPosition(this.x + this.width / 2, this.floor)
       .setDisplaySize(this.width * 1.25 * (1 - height), 14 * (1 - height))
       .setAlpha((1 - height) * this.alpha * this.shade)
+      .setTint(this.getData('isBackground') ? ROAD_SHADOW_TINT : 0xffffff)
       .setDepth(this.depth - 1)
       .setVisible(true)
   }

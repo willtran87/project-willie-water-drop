@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { play } from '../../audio/effects'
 import { WILLIE_FRAMES, WILLIE_HEADROOM, WILLIE_MARGIN, WILLIE_WIDTH } from '../../art/willie'
 import { prefersStillness } from '../../components/ui/Water'
+import { FAR_LANE_TINT } from '../layout'
 import { prepareSprite } from '../textures'
 import { toReferenceFrames } from '../timing'
 
@@ -11,8 +12,9 @@ type PlayerType = 'willie' | 'jet-willie'
 const TRUCK_OVERHANG = 32
 // Day 5's background lane is drawn higher up, on the road
 export const ROAD_LIFT = 36
-// Cooler and darker, so whatever is in the background lane looks further away
-export const FAR_LANE_TINT = 0x9fa8cf
+// The road is dark already, so only a black shadow shows on it
+export const ROAD_SHADOW_TINT = 0x000000
+const LANE_DEPTH = { near: 100, far: 5 }
 
 // Willie counts as falling a little before the top of a jump, and falls at about the speed he took off with
 const FALLING_FROM = 250
@@ -52,7 +54,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (options.playerType === 'jet-willie') {
       this.setTexture('jet-willie-idle')
       this.setOrigin(0, 0)
-      this.setDepth(100)
+      this.setDepth(LANE_DEPTH.near)
       const body = this.body as Phaser.Physics.Arcade.Body
       body.setSize(350, 200)
       body.setOffset(0, TRUCK_OVERHANG)
@@ -79,9 +81,6 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       // Day 5 jet-willie: jump toggles between foreground/background lanes
       if (this.currentType === 'jet-willie') {
         this.inBackground = !this.inBackground
-        this.setDepth(this.inBackground ? 5 : 100)
-        if (this.inBackground) this.setTint(FAR_LANE_TINT)
-        else this.clearTint()
       }
 
       return true
@@ -100,6 +99,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   isInBackground(): boolean { return this.inBackground }
+  /** Whether he is drawn on the road, which he reaches a moment after setting off for it. */
+  isOnRoad(): boolean { return this.depth === LANE_DEPTH.far }
 
   /** Where the shadow falls: the ground under the player, and the height above it. */
   getFooting(ground: number) {
@@ -162,6 +163,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.lift += change
     this.y -= change
     this.body?.setOffset(0, TRUCK_OVERHANG + this.lift)
+
+    // The grass lies between the lanes, so he stays in front of it until his wheels are clear of it
+    const way = this.lift / ROAD_LIFT
+    this.setDepth(way > 0.5 ? LANE_DEPTH.far : LANE_DEPTH.near)
+    const { ValueToColor, Interpolate, GetColor } = Phaser.Display.Color
+    const { r, g, b } = Interpolate.ColorWithColor(ValueToColor(0xffffff), ValueToColor(FAR_LANE_TINT), 1, way)
+    this.setTint(GetColor(r, g, b))
   }
 
   startRunning() {
