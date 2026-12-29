@@ -29,8 +29,8 @@ export function EndingPage() {
         distant={<Prop name="water-tower-2" right="var(--tower)" above={-90} />}
       >
         <div className="ending-cast">
-          <Prop name="obsticle-4" left={fromMiddle(-255)} scale={1.15} shadow />
-          <Prop name="obsticle-4" left={fromMiddle(201)} scale={1.15} shadow />
+          <Prop name="hydrant-open" left={fromMiddle(-255)} scale={1.15} shadow />
+          <Prop name="hydrant-open" left={fromMiddle(201)} scale={1.15} shadow />
           <Prop name="willie-cool" left={fromMiddle(-36)} scale={1.4} shadow />
           <HydrantSpray />
         </div>

@@ -90,11 +90,11 @@ function DayView({ day }: { day: number }) {
       <section className="map-town">
         <DayScene day={day} stop={stop} weather={weather} />
         <div className={`map-title ${hasDarkSky(day, weather) ? 'text-white' : 'text-ink'}`}>
-          <h1 className="text-3xl font-semibold sm:text-5xl">{DAY_INFO[day].title}</h1>
-          <p className="mt-3 hidden max-w-md text-lg font-medium leading-snug text-pretty sm:[@media(height>=520px)]:block">{DAY_INFO[day].flavor}</p>
+          <h1 className="text-[2.6rem] leading-none sm:text-[4rem]">{DAY_INFO[day].title}</h1>
+          <p className="caption mt-4 hidden max-w-md px-4 py-2.5 text-[1.05rem] leading-snug text-pretty sm:[@media(height>=520px)]:block">{DAY_INFO[day].flavor}</p>
         </div>
       </section>
-      <section className="map-ground" style={{ background: css(mix(verge[0], rgb('#142030'), 0.35)), borderColor: hex(inLight(grass, WEATHER[weather].land)) }}>
+      <section className="map-ground" style={{ backgroundColor: css(mix(verge[0], rgb('#142030'), 0.35)), borderColor: hex(inLight(grass, WEATHER[weather].land)) }}>
         <ol ref={stops}>
           {levels.map((level, i) => (
             <LevelStop

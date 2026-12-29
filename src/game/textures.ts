@@ -1,5 +1,6 @@
 import type Phaser from 'phaser'
 import { spriteSheet } from '../art/canvas'
+import { HYDRANTS } from '../art/obstacles'
 import { orderSheet } from '../art/studio'
 import { PLACES } from '../art/places'
 import { daySprite, isDaySprite, SPRITES } from '../art/sprites'
@@ -7,7 +8,7 @@ import { WEATHER } from '../art/weather'
 import type { LevelConfig } from '../types'
 
 const TRAFFIC = ['vroom-vroom_small', 'vroom-vroom_big', 'jet-small', 'jet-big', 'meter-van', 'utility-truck']
-const ANIMATIONS = [
+const ANIMATIONS: { key: string; sprite: string; repeat?: number }[] = [
   { key: 'willie-run', sprite: 'willie' },
   { key: 'willie-land', sprite: 'willie-land', repeat: 0 },
   { key: 'willie-spin', sprite: 'willie-spin', repeat: 0 },
@@ -19,6 +20,7 @@ const ANIMATIONS = [
   { key: 'willie-jet', sprite: 'jet-willie' },
   { key: 'floating-water-meter', sprite: 'water-meter' },
   { key: 'floating-root-ball', sprite: 'root-ball' },
+  ...Object.keys(HYDRANTS).map(name => ({ key: `bob-${name}`, sprite: name })),
   { key: 'vroom-vroom', sprite: 'vroom-vroom_small' },
   { key: 'anim-vroom-big', sprite: 'vroom-vroom_big' },
   { key: 'anim-jet-small', sprite: 'jet-small' },
@@ -28,6 +30,7 @@ const ANIMATIONS = [
 ]
 
 const DAYLIGHT_ONLY = ['water-fountain', 'traffic-cone']
+const MENUS_ONLY = ['logo', 'paper', 'grain', 'willie-idle', 'hydrant-open']
 const NIGHT_ONLY = ['street-lamp', 'headlights']
 const LANDSCAPE = ['sky', 'sun', 'hills', 'town', 'landmark', 'road', 'lawn', 'ground', 'cloud-a', 'cloud-b', 'cloud-c']
 // What Willie does once a run is over, and how he waits in the menus
@@ -39,7 +42,7 @@ const TILED = /^(hills|town|river|road|lawn|ground)-|^rain$/
 /** Everything a level shows from the start. Drawing takes time, so nothing else is included. */
 export function levelSprites({ day, waterTower, playerType, obstacleTypes, weather, canDoubleJump }: LevelConfig): string[] {
   const { trees, river } = PLACES[day]
-  const unused = (name: string) => name === 'logo' || name === 'willie-idle' || TRAFFIC.includes(name) || FINALE.includes(name)
+  const unused = (name: string) => MENUS_ONLY.includes(name) || TRAFFIC.includes(name) || FINALE.includes(name)
     || (name === 'willie-spin' && !canDoubleJump)
     || (OBSTACLES.test(name) && !obstacleTypes.includes(name))
     || (name === 'rain' && weather !== 'rain')
@@ -70,7 +73,7 @@ export function prepareSprite({ textures, anims, registry }: Phaser.Scene, name:
 }
 
 // Soft gradients gain nothing from extra pixels, which would only make them slower to draw
-const detail = (name: string, density: number) => /^(sky|sun)-|^headlights$/.test(name) ? 1 : density
+const detail = (name: string, density: number) => /^sky-|^headlights$/.test(name) ? 1 : density
 
 /** Has a sprite drawn at the detail the game wants. */
 export const orderGameSheet = (name: string, density: number, urgent?: boolean) => orderSheet(name, detail(name, density), urgent)

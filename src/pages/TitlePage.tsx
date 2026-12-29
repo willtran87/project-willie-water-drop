@@ -70,7 +70,7 @@ function RunningScene({ level: { day, weather, playerType } }: { level: LevelCon
 
 /** The name of the game, with drops of water for the dots. */
 function Logo() {
-  const drop = <span className="logo-i">ı<Sprite name="logo" className="logo-drop" style={{ width: '0.2em', height: 'auto' }} /></span>
+  const drop = <span className="logo-i">ı<Sprite name="logo" className="logo-drop" style={{ width: '0.27em', height: 'auto' }} /></span>
   return (
     <h1 aria-label="Willie Water Drop" className="logo">
       <span aria-hidden="true">W{drop}ll{drop}e</span>
@@ -112,7 +112,7 @@ function HowToPlay({ onClose, onStartFresh }: { onClose: () => void; onStartFres
       <ol className="mt-5 space-y-3">
         {steps.map(({ sprite, text }) => (
           <li key={sprite} className="flex items-center gap-4 text-lg leading-snug">
-            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-mist"><Sprite name={sprite} scale={0.72} /></span>
+            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-[0.16rem] border-ink bg-[#a9d3d4]"><Sprite name={sprite} scale={0.72} /></span>
             {text}
           </li>
         ))}
@@ -165,7 +165,7 @@ function About({ onClose }: { onClose: () => void }) {
         water, sewer, storm water, streets, and fleet services running for the
         community.
       </p>
-      <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 font-semibold underline decoration-white/50 underline-offset-4">
+      <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 font-bold underline decoration-ink/40 underline-offset-4">
         <a href="https://www.awwa.org/communications-and-outreach/drinking-water-week/" target="_blank" rel="noopener noreferrer">Learn more at AWWA.org</a>
         <a href="https://www.bloomingtonmn.gov/eng/public-works-department" target="_blank" rel="noopener noreferrer">Visit Bloomington Public Works</a>
       </p>
@@ -197,7 +197,7 @@ export function TitlePage() {
           <GoLink to={`/game/${level.id}`} ref={play} className="button button-primary button-large col-span-2">
             {isFinished ? 'Bonus run ' : hasStarted ? 'Continue ' : 'Play'}
             {hasStarted && (
-              <span className="block font-sans text-base font-semibold opacity-80">
+              <span className="block text-xl leading-tight">
                 Day {level.day}{isFinished ? bestRun > 0 && `, best ${bestRun}` : `, ${LEVEL_NAMES[level.levelInDay]}`}
               </span>
             )}

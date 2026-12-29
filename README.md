@@ -96,7 +96,8 @@ src/
       LevelClearedOverlay.tsx # Win screen and next level, with a celebration for a whole day
     ui/
       Water.tsx            # Water that rises and drains between screens
-      Sign.tsx             # Panel for menus, questions and results
+      Sign.tsx             # Paper card for menus, questions and results
+      Film.tsx             # Grain of old film over every screen, and the paper the menus are painted on
       Gauge.tsx            # Pipe that fills with water, with a valve at each checkpoint
       HydrantSpray.tsx     # Water arching over Willie after a day, and in the ending
       LevelStop.tsx        # One level's valve on the day's water main
@@ -127,6 +128,10 @@ src/
   settings.ts              # Whether sound, music and the question timer are on
   types/
     index.ts               # TypeScript interfaces
+  assets/
+    lettering.woff         # The game's own alphabet, made by the script below
+lettering/
+  make.mjs                 # Draws the alphabet: node lettering/make.mjs
 offline/
   plugin.ts                # Adds the worker below to the build, with a list of files to save
   sw.js                    # Saves the game in the browser, so that it opens without a connection

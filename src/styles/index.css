@@ -1,28 +1,38 @@
 @import "tailwindcss";
 
-@theme {
-  --color-ink: #16324f;
-  --color-water: #2b66bd;
-  --color-water-deep: #1d4685;
-  --color-mist: #eaf2f1;
-  --color-pipe: #c5d5d5;
-  --color-leaf: #2f7a5d;
-  --color-hydrant: #b9372f;
-  --color-brass: #f0bd5e;
-  --color-brass-deep: #b98127;
-  --color-valve-shut: #5b7079;
-  --color-block-edge: #a9bcc4;
-
-  /* Gill Sans has been the voice of public notices for a century; the rest are its closest system
-     relatives. Its 1 looks like a capital I, so set scores and level numbers in the body font. */
-  --font-display: "Gill Sans Nova", "Gill Sans", "Gill Sans MT", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+/* The game's own alphabet, drawn by lettering/make.mjs. Its lower case letters are small capitals. */
+@font-face {
+  font-family: "Willie Lettering";
+  src: url("../assets/lettering.woff") format("woff");
+  font-display: block;
 }
 
-/* The same water main runs through the level map, the facts, and the gauges */
+@theme {
+  /* The same ink as the lines around Willie */
+  --color-ink: #151a2e;
+  --color-cream: #fff3d2;
+  --color-paper: #f5e4b8;
+  --color-water: #2b66bd;
+  --color-water-deep: #1d4685;
+  --color-leaf: #2f7a5d;
+  --color-hydrant: #c23a30;
+  --color-brass: #f5b83d;
+  --color-valve-shut: #5b6a70;
+
+  --font-display: "Willie Lettering", "Gill Sans", "Gill Sans MT", "Segoe UI", system-ui, sans-serif;
+  /* For whatever takes some reading, like the captions between the scenes of a silent film */
+  --font-body: Georgia, "Noto Serif", "Times New Roman", serif;
+  --default-font-family: var(--font-body);
+}
+
 :root {
-  --pipe: linear-gradient(#e9f1f0, #b9cbcc 55%, #8ea6aa);
-  --pipe-water: linear-gradient(#8fbdf6, #4b86e1 50%, #2a5fbd);
+  /* The same water main runs through the level map, the facts, and the gauges */
+  --pipe: linear-gradient(#e6dcc0 16%, #fffbea 16% 32%, #d3c6a4 32% 70%, #ab9c7a 70%);
+  --pipe-water: linear-gradient(#5596ec 16%, #bfdcfd 16% 32%, #3d7cda 32% 70%, #2a5fbd 70%);
+  /* Nothing drawn by hand has four corners the same */
+  --corners: 1.15rem 0.8rem 1.25rem 0.75rem / 0.8rem 1.2rem 0.75rem 1.1rem;
+  /* The marks of watercolour, which Film.tsx puts here once they have been painted */
+  --paper: none;
 }
 
 @layer base {
@@ -33,6 +43,7 @@
 
   body {
     background: var(--color-water);
+    font-variant-numeric: lining-nums;
     overscroll-behavior: none;
     user-select: none;
     -webkit-user-select: none;
@@ -42,7 +53,7 @@
 
   h1, h2, h3 {
     font-family: var(--font-display);
-    font-weight: 600;
+    font-weight: 400;
     text-wrap: balance;
   }
 
@@ -50,15 +61,28 @@
     cursor: pointer;
   }
 
-  /* What a menu has chosen: dark on light skies, white on everything else */
+  /* What a menu has chosen: dark on light skies, cream on dark ones, and red on paper */
   :focus-visible {
-    outline: 0.2rem solid var(--ring, var(--color-ink));
-    outline-offset: 0.25rem;
+    outline: 0.25rem solid var(--ring, var(--color-ink));
+    outline-offset: 0.35rem;
   }
 
-  .screen.text-white, .screen:has(.map-title.text-white), .hud.text-white, .sign, .map-ground {
-    --ring: white;
+  .screen.text-white, .screen:has(.map-title.text-white), .hud.text-white, .map-ground {
+    --ring: var(--color-cream);
   }
+
+  .sign { --ring: var(--color-hydrant); }
+}
+
+/* Large lettering is cream with a heavy line around it, so it reads on any sky */
+.logo, .headline, .map-title h1, .sign-title, .hud-words, .count-in {
+  color: var(--color-cream);
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  -webkit-text-stroke: 0.17em var(--color-ink);
+  paint-order: stroke fill;
+  filter: drop-shadow(0 0.06em 0 var(--color-ink));
 }
 
 /* Every screen fills the window, and nothing scrolls */
@@ -71,17 +95,21 @@
 
 /* The one large line on a screen that has no level map */
 .headline {
-  font-size: min(4.2rem, 11vw);
-  letter-spacing: -0.01em;
-  line-height: 1.05;
+  font-size: min(5rem, 13vw);
+  line-height: 0.95;
 }
 
 .corner {
   padding: max(0.9rem, env(safe-area-inset-top)) max(var(--margin), env(safe-area-inset-right)) 0 max(var(--margin), env(safe-area-inset-left));
 }
 
-/* Words straight on the sky need a little more depth than words on a button */
-.screen.text-ink, .map-title.text-ink, .hud.text-ink { color: #0d2136; }
+/* A few words on a slip of paper */
+.caption {
+  border: 0.16rem solid var(--color-ink);
+  border-radius: var(--corners);
+  background: var(--paper) 0 0 / 16rem var(--color-paper);
+  color: var(--color-ink);
+}
 
 /* CSS sizes the game, not Phaser: the canvas may hold more pixels than it is shown at */
 #phaser-game-container canvas {
@@ -93,44 +121,48 @@
   object-fit: cover;
 }
 
-/* ---- Buttons: solid blocks that go down when pressed ---- */
+/* ---- Buttons: inked blocks of paper that go down when pressed ---- */
 
-.button {
-  --face: white;
-  --edge: var(--color-block-edge);
-  display: inline-block;
-  border-radius: 0.875rem;
-  background: var(--face);
-  box-shadow: 0 0.3rem 0 var(--edge);
-  padding: 0.7rem 1.25rem;
+.button, .icon-button {
+  --face: var(--color-cream);
+  border: 0.2rem solid var(--color-ink);
+  border-radius: var(--corners);
+  /* Lit along the top, like everything else that is drawn in ink */
+  background: linear-gradient(rgb(255 255 255 / 0.5) 0.22rem, transparent 0.22rem calc(100% - 0.3rem), rgb(90 40 10 / 0.2) calc(100% - 0.3rem)) var(--face);
+  box-shadow: 0 0.32rem 0 var(--color-ink);
   color: var(--color-ink);
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.25;
-  text-align: center;
-  white-space: nowrap;
   transition: transform 0.08s, box-shadow 0.08s;
 }
 
-.button-primary {
-  --face: var(--color-brass);
-  --edge: var(--color-brass-deep);
+.button {
+  display: inline-block;
+  padding: 0.55rem 1.15rem 0.5rem;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
 }
 
+/* Every other one leans on its other side */
+.button:nth-child(even), .icon-button:nth-child(even) { --corners: 0.8rem 1.2rem 0.75rem 1.15rem / 1.15rem 0.75rem 1.2rem 0.8rem; }
+
+.button-primary { --face: var(--color-brass); }
+
 .button-large {
-  padding: 0.8rem 2rem;
-  font-size: 1.9rem;
+  padding: 0.6rem 2rem 0.5rem;
+  font-size: 2.5rem;
+  line-height: 1.1;
 }
 
 .text-button {
   padding: 0.35rem 0.75rem;
-  color: rgb(255 255 255 / 0.85);
+  color: rgb(21 26 46 / 0.8);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.text-button:hover { color: white; }
+.text-button:hover { color: var(--color-ink); }
 
 .setting-buttons {
   display: grid;
@@ -156,8 +188,8 @@
 a.button:hover,
 .icon-button:hover:enabled,
 a.icon-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 0.42rem 0 var(--edge);
+  transform: translateY(-2px) rotate(-0.6deg);
+  box-shadow: 0 0.45rem 0 var(--color-ink);
 }
 
 .button:active:enabled,
@@ -165,54 +197,66 @@ a.button:active,
 .icon-button:active:enabled,
 a.icon-button:active {
   transform: translateY(0.25rem);
-  box-shadow: 0 0.05rem 0 var(--edge);
+  box-shadow: 0 0.05rem 0 var(--color-ink);
 }
 
 .icon-button {
-  --edge: var(--color-block-edge);
   display: flex;
-  width: 3rem;
-  height: 3rem;
+  width: 3.1rem;
+  height: 3.1rem;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: 0.875rem;
-  background: white;
-  box-shadow: 0 0.3rem 0 var(--edge);
-  color: var(--color-ink);
-  transition: transform 0.08s, box-shadow 0.08s;
 }
 
-/* ---- Signs: panels like the blue signs in the park ---- */
+/* ---- Signs: title cards, printed on paper that has been around for a while ---- */
 
 .scrim {
-  background: rgb(13 32 54 / 0.5);
+  background: rgb(26 18 30 / 0.55);
   animation: appear 0.2s ease-out backwards;
 }
 
 .sign {
-  border-radius: 1.4rem;
-  background: var(--color-water);
-  color: white;
+  border: 0.26rem solid var(--color-ink);
+  border-radius: 1.7rem 1.35rem 1.8rem 1.3rem / 1.3rem 1.75rem 1.3rem 1.7rem;
+  background: radial-gradient(farthest-corner, transparent 45%, rgb(134 78 22 / 0.3)), var(--paper) 0 0 / 16rem, var(--color-paper);
+  box-shadow: 0 0.5rem 0 var(--color-ink);
+  color: var(--color-ink);
   animation: sign-in 0.35s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
 }
 
-/* The white line just inside the edge */
+/* The frame just inside the edge */
 .sign::after {
   content: "";
   position: absolute;
-  inset: 0.45rem;
-  border: 0.18rem solid rgb(255 255 255 / 0.9);
-  border-radius: 1rem;
+  inset: 0.5rem;
+  border: 0.13rem solid var(--color-ink);
+  border-radius: 1.2rem 0.95rem 1.25rem 0.9rem / 0.9rem 1.2rem 0.95rem 1.2rem;
   pointer-events: none;
 }
 
-.sign .button {
-  --edge: var(--color-water-deep);
+.sign-title {
+  --color-cream: #f4614c;
+  font-size: 2.5rem;
+  line-height: 1;
 }
 
-.sign .button-primary {
-  --edge: var(--color-brass-deep);
+/* A question is easier to read in small letters */
+.question {
+  font-family: var(--font-body);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+@media (width >= 640px) {
+  .sign-title { font-size: 3.2rem; }
+  .question { font-size: 1.65rem; }
+}
+
+.framed {
+  border: 0.2rem solid var(--color-ink);
+  border-radius: 1.05rem 0.8rem 0.5rem 0.5rem / 0.8rem 1.05rem 0.5rem 0.5rem;
 }
 
 .answer {
@@ -220,21 +264,20 @@ a.icon-button:active {
   min-height: 3.75rem;
   align-items: center;
   gap: 0.9rem;
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-size: 1.1rem;
+  font-weight: 700;
   text-align: left;
   white-space: normal;
 }
 
 .sign .answer-right {
   --face: var(--color-leaf);
-  --edge: #1c4d3a;
   color: white;
 }
 
 .sign .answer-wrong {
   --face: var(--color-hydrant);
-  --edge: #7a1f19;
   color: white;
 }
 
@@ -243,10 +286,12 @@ a.icon-button:active {
 }
 
 @keyframes sign-in {
-  from { opacity: 0; visibility: hidden; transform: translateY(28px) scale(0.96); }
+  from { opacity: 0; visibility: hidden; transform: translateY(28px) scale(0.94) rotate(-1.5deg); }
 }
 
 /* ---- Playing ---- */
+
+.hud-words { -webkit-text-stroke-width: 0.26em; letter-spacing: 0.035em; }
 
 .hud {
   padding: max(0.9rem, env(safe-area-inset-top)) max(var(--margin), env(safe-area-inset-right)) 0 max(var(--margin), env(safe-area-inset-left));
@@ -271,10 +316,10 @@ a.icon-button:active {
 
 .gauge {
   position: relative;
-  height: 0.875rem;
-  border-radius: 0.44rem;
+  height: 1.15rem;
+  border: 0.17rem solid var(--color-ink);
+  border-radius: 0.6rem;
   background: var(--pipe);
-  box-shadow: 0 0 0 2px rgb(22 50 79 / 0.55);
 }
 
 .gauge-water {
@@ -295,13 +340,13 @@ a.icon-button:active {
 .gauge-valve {
   position: absolute;
   top: 50%;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.35rem;
+  height: 1.35rem;
   transform: translate(-50%, -50%);
-  border: 0.2rem solid white;
+  border: 0.2rem solid var(--color-cream);
   border-radius: 50%;
   background: var(--color-valve-shut);
-  box-shadow: 0 0 0 2px rgb(22 50 79 / 0.55);
+  box-shadow: 0 0 0 0.16rem var(--color-ink);
 }
 
 .gauge-valve-open {
@@ -314,20 +359,19 @@ a.icon-button:active {
 }
 
 .gauge-golden {
-  background: linear-gradient(#f8d793, var(--color-brass) 50%, var(--color-brass-deep));
+  background: linear-gradient(#f3b338 16%, #fff0c4 16% 32%, #eda62a 32% 70%, #b97a1d 70%);
 }
 
 .score-meter {
   display: flex;
   flex-shrink: 0;
-  gap: 0.125rem;
-  border-radius: 0.55rem;
+  gap: 0.15rem;
+  border-radius: 0.75rem 0.6rem 0.8rem 0.55rem / 0.55rem 0.8rem 0.6rem 0.75rem;
   background: var(--color-ink);
   padding: 0.25rem;
   color: var(--color-ink);
-  font-size: 1.5rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
   line-height: 1;
 }
 
@@ -337,14 +381,14 @@ a.icon-button:active {
   height: 2.2rem;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(#cfdadb, white 28%, white 72%, #cfdadb);
+  background: linear-gradient(#d9c795 14%, var(--color-cream) 14% 84%, #d9c795 84%);
 }
 
 .score-meter span:first-child { border-radius: 0.3rem 0 0 0.3rem; }
 .score-meter span:last-child { border-radius: 0 0.3rem 0.3rem 0; }
 
 @media (width >= 640px) and (height >= 520px) {
-  .score-meter { font-size: 2rem; }
+  .score-meter { font-size: 2.35rem; }
   .score-meter span { width: 1.8rem; height: 2.9rem; }
 }
 
@@ -360,19 +404,17 @@ a.icon-button:active {
   animation: appear 0.2s ease-out backwards;
 }
 
-/* Set in the body font, because the display font's 1 looks like a capital I */
 .count-in {
   display: flex;
   width: 9rem;
   height: 9rem;
   align-items: center;
   justify-content: center;
+  border: 0.3rem solid var(--color-ink);
   border-radius: 50%;
   background: var(--color-water);
-  box-shadow: inset 0 0 0 0.45rem var(--color-water), inset 0 0 0 0.65rem white;
-  color: white;
-  font-size: 5rem;
-  font-weight: 700;
+  box-shadow: inset 0 0 0 0.4rem var(--color-water), inset 0 0 0 0.6rem var(--color-cream);
+  font-size: 6.4rem;
   line-height: 1;
   animation: count-in 0.25s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
 }
@@ -390,16 +432,22 @@ a.icon-button:active {
 }
 
 .logo {
-  margin-top: max(9.5dvh, 4.2rem);
-  font-size: min(16vw, 16dvh);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 0.88;
+  margin-top: max(8dvh, 4rem);
+  font-size: min(17vw, 19dvh);
+  line-height: 0.86;
 }
 
 .logo > span {
   display: block;
   white-space: nowrap;
+}
+
+/* His name bounces, and is in his headband's red */
+.logo > span:first-child {
+  --color-cream: #f4614c;
+  color: var(--color-cream);
+  font-size: 1.12em;
+  transform: rotate(-4deg);
 }
 
 .logo-i {
@@ -410,8 +458,8 @@ a.icon-button:active {
 .logo-drop {
   position: absolute;
   left: 50%;
-  bottom: 0.7em;
-  width: 0.2em;
+  bottom: 0.72em;
+  width: 0.27em;
   height: auto;
   max-width: none;
   transform: translateX(-50%);
@@ -430,7 +478,7 @@ a.icon-button:active {
   bottom: max(0.7rem, env(safe-area-inset-bottom));
   padding: 0.15rem 0.9rem;
   border-radius: 1rem;
-  color: white;
+  color: var(--color-cream);
   font-size: 0.95rem;
   text-wrap: balance;
 }
@@ -443,16 +491,16 @@ a.icon-button:active {
 }
 
 @media (width < 640px) {
-  .logo { margin-top: max(11dvh, 6.2rem); }
+  .logo { margin-top: max(11dvh, 6rem); }
   .credit { bottom: max(0.45rem, env(safe-area-inset-bottom)); padding-inline: 0.6rem; font-size: min(0.8rem, 3.4vw); white-space: nowrap; }
 }
 
 /* Low, wide windows, such as a phone on its side */
 @media (height < 520px) {
   .credit { bottom: 0.1rem; font-size: 0.8rem; }
-  .logo { margin-top: 5dvh; font-size: 19dvh; }
-  .title-menu { grid-template-columns: auto auto auto; width: auto; align-items: center; margin-top: 6dvh; }
-  .title-menu .button-large { grid-column: auto; padding: 0.6rem 1.6rem; font-size: 1.5rem; }
+  .logo { margin-top: 7.5dvh; font-size: 19.5dvh; }
+  .title-menu { grid-template-columns: auto auto auto; width: auto; align-items: center; margin-top: 5dvh; }
+  .title-menu .button-large { grid-column: auto; padding: 0.5rem 1.6rem 0.4rem; font-size: 1.9rem; }
   /* A second row beside the big button */
   .title-menu-full { gap: 0.8rem 1rem; }
   .title-menu-full .button-large { display: grid; align-content: center; grid-row: span 2; align-self: stretch; }
@@ -670,8 +718,10 @@ a.icon-button:active {
   /* The last of the grass, which changes with the light on the town above it */
   border-top: 0.875rem solid;
   transition: border-color 0.5s;
-  padding: 1.6rem 0 max(1.4rem, env(safe-area-inset-bottom));
-  color: white;
+  background: var(--paper) 0 0 / 22rem;
+  box-shadow: inset 0 0.22rem 0 var(--color-ink);
+  padding: 1.8rem 0 max(1.4rem, env(safe-area-inset-bottom));
+  color: var(--color-cream);
 }
 
 .map-ground ol,
@@ -714,8 +764,8 @@ a.icon-button:active {
 }
 
 .stop-label:focus-visible .valve {
-  outline: 0.25rem solid white;
-  outline-offset: 0.25rem;
+  outline: 0.25rem solid var(--color-cream);
+  outline-offset: 0.35rem;
 }
 
 /* What was pressed on the map comes along to the level's title card */
@@ -728,29 +778,32 @@ a.icon-button:active {
   align-items: center;
   justify-content: center;
   margin: 0 auto;
-  border: 0.3rem solid #dfe9e8;
+  border: 0.3rem solid #e6dcc0;
   border-radius: 50%;
-  background: white;
+  background: var(--color-cream);
+  box-shadow: 0 0 0 0.2rem var(--color-ink), inset 0 0 0 0.16rem var(--color-ink);
   color: var(--color-ink);
-  font-size: calc(var(--valve) * 0.42);
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: calc(var(--valve) * 0.52);
+  line-height: 1;
   transition: transform 0.12s;
 }
 
 a:hover > .valve, a:focus-visible > .valve { transform: scale(1.08); }
 a:active > .valve { transform: scale(0.95); }
 
-.valve-open { background: var(--color-water); color: white; }
+.valve-open { background: var(--color-water); color: var(--color-cream); }
 .valve-next { background: var(--color-brass); }
-.valve-shut { border-color: #8fa3aa; background: var(--color-valve-shut); color: #c3d0d3; }
+.valve-shut { border-color: #a39a84; background: var(--color-valve-shut); color: #d6cfb8; }
 
 /* The main runs behind the valves and out of both sides of the picture */
 .main-in, .main-out {
   position: absolute;
-  top: calc(var(--valve) / 2 - 0.75rem);
+  top: calc(var(--valve) / 2 - 0.9rem);
   /* A hair over half, so there is never a gap between one length and the next */
   width: calc(50% + 1px);
-  height: 1.5rem;
+  height: 1.8rem;
+  border-block: 0.2rem solid var(--color-ink);
   background: var(--pipe);
 }
 
@@ -768,24 +821,27 @@ a:active > .valve { transform: scale(0.95); }
   align-items: center;
   justify-content: center;
   gap: 0.3rem;
-  border: 0.18rem solid rgb(255 255 255 / 0.75);
-  border-radius: 0.75rem;
-  font-weight: 700;
+  border: 0.18rem solid var(--color-ink);
+  border-radius: 0.95rem 0.7rem 1rem 0.65rem / 0.65rem 1rem 0.7rem 0.95rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1;
   transition: transform 0.12s;
 }
 
 .day-tile:hover { transform: translateY(-2px); }
-.day-tile[aria-current] { border-color: var(--color-brass); box-shadow: 0 0 0 0.18rem var(--color-ink); }
+.day-tile[aria-current] { box-shadow: inset 0 0 0 0.2rem var(--color-brass), 0 0.25rem 0 var(--color-ink); }
 
 .day-done {
   position: absolute;
   top: -0.5rem;
   right: -0.5rem;
   display: flex;
-  width: 1.3rem;
-  height: 1.3rem;
+  width: 1.4rem;
+  height: 1.4rem;
   align-items: center;
   justify-content: center;
+  border: 0.13rem solid var(--color-ink);
   border-radius: 50%;
   background: var(--color-brass);
   color: var(--color-ink);
@@ -821,7 +877,7 @@ a:active > .valve { transform: scale(0.95); }
 }
 
 @media (height < 520px) {
-  .map-title h1 { font-size: 2rem; line-height: 2.9rem; }
+  .map-title h1 { font-size: 2.3rem; line-height: 3rem; }
   .map-title { padding-top: 0.9rem; padding-left: calc(max(var(--margin), env(safe-area-inset-left)) + 4.2rem); }
   .map-ground { border-top-width: 8px; padding: 0.8rem 0; }
   /* The day buttons fill the sky */
@@ -900,7 +956,6 @@ a:active > .valve { transform: scale(0.95); }
   height: 11rem;
   margin: 0.75rem 0.75rem 0;
   overflow: hidden;
-  border-radius: 0.75rem;
 }
 
 @media (width >= 640px) {
@@ -912,7 +967,7 @@ a:active > .valve { transform: scale(0.95); }
 @media (height < 520px) {
   .day-picture { --u: 0.02rem; height: 5.5rem; }
   .sign:has(.day-picture) { max-width: 36rem; }
-  .sign:has(.day-picture) h2 { font-size: 1.875rem; line-height: 2.6rem; }
+  .sign:has(.day-picture) h2 { font-size: 2.1rem; line-height: 2.6rem; }
   .week { justify-content: flex-end; margin-top: -2.6rem; }
 }
 
@@ -921,7 +976,14 @@ a:active > .valve { transform: scale(0.95); }
 .water {
   position: absolute;
   inset: 0;
-  background: linear-gradient(var(--color-water), var(--color-water) 25%, var(--color-water-deep));
+  background: var(--paper) 0 0 / 22rem, linear-gradient(var(--color-water), var(--color-water) 25%, var(--color-water-deep));
+}
+
+/* Rings spreading from the level's valve, as they do around the title of an old cartoon */
+.rings {
+  position: absolute;
+  inset: 0;
+  background: repeating-radial-gradient(circle at 50% 44%, rgb(160 208 255 / 0.17) 0 5.5rem, transparent 5.5rem 11rem);
 }
 
 /* Two rows of waves along the top, the paler one behind */
@@ -932,14 +994,14 @@ a:active > .valve { transform: scale(0.95); }
   inset: auto 0 calc(100% - 1px);
   height: 26px;
   background-size: 180px 100%;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 26' preserveAspectRatio='none'%3E%3Cpath fill='%232b66bd' d='M0 26V13C30 13 30 3 60 3s45 17 75 17 30-7 45-7v13z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 26' preserveAspectRatio='none'%3E%3Cpath fill='%232b66bd' d='M0 26V13C30 13 30 3 60 3s45 17 75 17 30-7 45-7v13z'/%3E%3Cpath fill='none' stroke='%23151a2e' stroke-width='5' d='M-9 13H0C30 13 30 3 60 3s45 17 75 17 30-7 45-7h9'/%3E%3C/svg%3E");
   animation: waves 0.9s linear infinite;
 }
 
 .water::before {
   height: 40px;
   background-size: 260px 100%;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 26' preserveAspectRatio='none'%3E%3Cpath fill='%237db0f2' d='M0 26V13C30 13 30 3 60 3s45 17 75 17 30-7 45-7v13z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 26' preserveAspectRatio='none'%3E%3Cpath fill='%2392c1f7' d='M0 26V13C30 13 30 3 60 3s45 17 75 17 30-7 45-7v13z'/%3E%3Cpath fill='none' stroke='%23151a2e' stroke-width='3.3' d='M-9 13H0C30 13 30 3 60 3s45 17 75 17 30-7 45-7h9'/%3E%3C/svg%3E");
   animation-direction: reverse;
   animation-duration: 1.3s;
 }
@@ -963,6 +1025,55 @@ a:active > .valve { transform: scale(0.95); }
 
 @keyframes waves-behind {
   to { background-position-x: 260px; }
+}
+
+/* ---- The film it was all shot on ---- */
+
+.film {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  background: radial-gradient(farthest-corner, transparent 62%, rgb(34 18 20 / 0.34));
+  pointer-events: none;
+}
+
+/* The same patch of grain, somewhere else in every frame */
+.film-grain {
+  position: absolute;
+  inset: -256px 0 0 -256px;
+  animation: film 0.8s steps(1) infinite;
+}
+
+@keyframes film {
+  12.5% { transform: translate(97px, 41px); }
+  25% { transform: translate(32px, 188px); }
+  37.5% { transform: translate(201px, 119px); }
+  50% { transform: translate(63px, 230px); }
+  62.5% { transform: translate(152px, 15px); }
+  75% { transform: translate(18px, 137px); }
+  87.5% { transform: translate(233px, 78px); }
+}
+
+/* Now and then a hair is caught in the projector */
+.film::after {
+  content: "";
+  position: absolute;
+  left: 71%;
+  bottom: 8%;
+  width: 5rem;
+  height: 7rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 112' fill='none' stroke='%23151a2e' stroke-linecap='round'%3E%3Cpath stroke-width='1.6' d='M12 6c26 14 34 40 18 58s-6 34 22 40'/%3E%3Cpath stroke-width='3' d='M66 20l2 3M20 92h1'/%3E%3C/svg%3E") no-repeat;
+  opacity: 0;
+  animation: hair 11s steps(1) infinite;
+}
+
+@keyframes hair {
+  30% { opacity: 0.5; }
+  30.8% { opacity: 0.5; transform: translate(-0.3rem, 0.4rem) rotate(3deg); }
+  31.6% { opacity: 0; }
+  74% { opacity: 0.45; transform: translate(-46vw, -50vh) rotate(130deg); }
+  75% { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

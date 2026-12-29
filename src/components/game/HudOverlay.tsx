@@ -48,13 +48,13 @@ export function HudOverlay({ level, score, best, onPause }: HudOverlayProps) {
           <PauseIcon />
         </button>
         <div className="relative min-w-0 max-w-xl flex-1">
-          <div className="mb-1.5 flex justify-between gap-3 text-[0.95rem] font-semibold leading-tight sm:text-lg">
-            <span className="truncate"><span className="hud-extra">Day {day}, </span>{LEVEL_NAMES[levelInDay]}</span>
-            <span className="shrink-0 tabular-nums">{objective ?? (isRecord ? 'New best' : best > 0 && <><span className="hud-extra">Best </span>{best}</>)}</span>
+          <div className="hud-words mb-1 flex justify-between gap-3 text-[1.1rem] leading-tight sm:text-[1.4rem]">
+            <span className="-m-1 truncate p-1"><span className="hud-extra">Day {day}, </span>{LEVEL_NAMES[levelInDay]}</span>
+            <span className="shrink-0">{objective ?? (isRecord ? 'New best' : best > 0 && <><span className="hud-extra">Best </span>{best}</>)}</span>
           </div>
           {/* A first bonus run has nothing to measure up to */}
           {goal > 0 && <Gauge level={score / goal} valves={getCheckpoints(level).map(valve => valve / goal)} golden={isRecord} />}
-          <p aria-live="polite" className="absolute left-0 top-full mt-2.5 font-semibold sm:text-lg">
+          <p aria-live="polite" className="hud-words absolute left-0 top-full mt-3 text-[1.25rem] sm:text-[1.6rem]">
             {checkpoint > 0 && score - checkpoint < CHECKPOINT_SHOWN_FOR && <span className="checkpoint">Checkpoint</span>}
           </p>
         </div>
@@ -81,7 +81,7 @@ function ScoreMeter({ score }: { score: number }) {
 function Hint({ shown, children }: { shown: boolean; children: string }) {
   return (
     <div className={`hint pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center gap-2 px-4 text-center transition-opacity duration-500 ${shown ? '' : 'opacity-0'}`}>
-      <p className="rounded-full bg-ink/80 px-5 py-2 text-lg font-semibold text-balance text-white">{children}</p>
+      <p className="caption px-5 py-1.5 text-lg font-bold text-balance">{children}</p>
       <p className="turn-hint text-sm text-white">Turn your phone sideways for a bigger picture</p>
     </div>
   )

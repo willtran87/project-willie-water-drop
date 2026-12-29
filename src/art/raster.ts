@@ -1,4 +1,5 @@
 import { clamp, grow, length, type Shape } from './shapes'
+import { onPaper, watercolour } from './watercolour'
 
 export type RGB = readonly [r: number, g: number, b: number]
 /** Colours from darkest to lightest. */
@@ -127,8 +128,12 @@ interface PaintOptions {
    * A line around the shape, a little heavier on the side away from the light. Opaque, and never clipped.
    * It suits shapes that know their distances well, which are quicker to draw this way.
    */
-  outline?: { color: RGB; weight: number }
+  outline?: Outline | false
+  /** Leaves out the marks of watercolour, where a picture has to meet a flat colour. */
+  dry?: boolean
 }
+
+interface Outline { color: RGB; weight: number }
 
 /** How far an outline leans away from the light, whichever way up the shape is. */
 const LEAN = [0.3, 0.45] as const
@@ -140,7 +145,14 @@ interface Placement {
   scale?: number
   flipX?: boolean
   rotate?: number
+  /** Paints in watercolour, like the backgrounds, instead of the flat colours of a cartoon's characters. From 0 to 1, how much it shows. */
+  wash?: number
+  /** A line around everything solid that isn't clipped or given an outline of its own. */
+  contour?: Outline
 }
+
+/** How far in from an edge watercolour dries darker, in units, and by how much. */
+const POOL = { reach: 2.6, strength: 0.2 }
 
 /** How many pixels either side of an edge to look closely at. Rough distance functions need more. */
 const [ROUGH, NEAT] = [3, 1.2]
@@ -166,15 +178,19 @@ export class Painter {
   private readonly originY: number
   private readonly light: readonly [number, number, number]
   private readonly lean: readonly [number, number]
+  private readonly wash: number
+  private readonly contour?: Outline
 
   constructor(
     private readonly raster: Raster,
-    { x = 0, y = 0, scale = 1, flipX = false, rotate = 0 }: Placement = {},
+    { x = 0, y = 0, scale = 1, flipX = false, rotate = 0, wash = 0, contour }: Placement = {},
     private readonly within?: Shape,
   ) {
     this.originX = x
     this.originY = y
     this.scale = scale
+    this.wash = wash
+    this.contour = contour
     this.flip = flipX ? -1 : 1
     this.cos = Math.cos(rotate)
     this.sin = Math.sin(rotate)
@@ -184,6 +200,12 @@ export class Painter {
       LIGHT[2],
     ]
     this.lean = [(LEAN[0] * this.cos + LEAN[1] * this.sin) * this.flip, -LEAN[0] * this.sin + LEAN[1] * this.cos]
+  }
+
+  /** The same painter, with another line around everything solid. */
+  outlined(contour: Outline): Painter {
+    const { originX: x, originY: y, scale, wash } = this
+    return new Painter(this.raster, { x, y, scale, wash, flipX: this.flip < 0, contour }, this.within)
   }
 
   /** Adds a picture painted earlier at the same size, moved down by a whole number of pixels. */
@@ -199,10 +221,12 @@ export class Painter {
       y: this.originY + y * this.scale,
       scale: this.scale * scale,
       flipX: this.flip < 0,
+      wash: this.wash,
+      contour: this.contour,
     }, inner)
   }
 
-  paint(shape: Shape, colors: Ramp, shade: Shade = flat(0), { alpha = 1, clip, outline }: PaintOptions = {}): this {
+  paint(shape: Shape, colors: Ramp, shade: Shade = flat(0), { alpha = 1, clip, outline = alpha === 1 && !clip && this.contour, dry = false }: PaintOptions = {}): this {
     const { scale, within, raster, cos, sin, flip, originX, originY, lean: [leanX, leanY] } = this
     const rim = outline ? outline.weight + LEAN_LENGTH : 0
     const [left, top, right, bottom] = this.pixelBounds(grow(shape, 1 / scale + rim))
@@ -210,13 +234,25 @@ export class Painter {
     const steps = blended(colors)
     const margin = outline ? NEAT : ROUGH
     const outside = margin / scale + rim
+    const { wash } = this
+    const paper = wash > 0 && !dry ? watercolour() : undefined
+    // Every picture is on a piece of paper of its own, so that marks don't line up from one layer to the next
+    const phase = this.raster.height * 37
+    const paint: [number, number, number] = [0, 0, 0]
     const line = outline && { box: shape.box, d: (x: number, y: number) => shape.d(x - leanX, y - leanY) - outline.weight }
     for (let py = top; py < bottom; py++) {
       for (let px = left; px < right; px++) {
         const wx = (px + 0.5 - originX) / scale
         const wy = (py + 0.5 - originY) / scale
-        const x = (wx * cos + wy * sin) * flip
-        const y = -wx * sin + wy * cos
+        let x = (wx * cos + wy * sin) * flip
+        let y = -wx * sin + wy * cos
+        let tone = 0
+        if (paper) {
+          const at = onPaper(x + phase, y)
+          x += paper.strayX[at]
+          y += paper.strayY[at]
+          tone = paper.tone[at]
+        }
         const d = shape.d(x, y)
         if (d > outside) {
           // Nothing for a while, so jump ahead. Half as far as it says is always safe.
@@ -234,7 +270,15 @@ export class Painter {
         if (cover > 0 && within) cover *= coverage(within, x, y, within.d(x, y), scale)
         if (cover <= 0) continue
         const strength = typeof alpha === 'number' ? alpha : clamp(alpha(x, y, d, surface))
-        raster.blend(px, py, steps[Math.round(clamp(shade(x, y, d, surface)) * STEPS)], cover * strength)
+        const color = steps[Math.round(clamp(shade(x, y, d, surface)) * STEPS)]
+        if (!paper) {
+          raster.blend(px, py, color, cover * strength)
+          continue
+        }
+        const pool = d > -POOL.reach ? (1 + d / POOL.reach) ** 2 * POOL.strength : 0
+        const dried = 1 + (tone - pool) * wash
+        for (let c = 0; c < 3; c++) paint[c] = Math.min(255, color[c] * dried)
+        raster.blend(px, py, paint, cover * strength)
       }
     }
     return this

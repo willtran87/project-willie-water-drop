@@ -47,10 +47,11 @@ export function LevelIntro({ level, best, started }: LevelIntroProps) {
   return (
     <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
       <Water state={state}>
-        <div className="flex h-full flex-col items-center justify-center px-6 text-center text-white">
+        <div className="rings" />
+        <div className="relative flex h-full flex-col items-center justify-center px-6 text-center text-cream">
           <div className="intro-valve"><Valve level={level} look="valve-next" /></div>
           <h1 className="headline">{opensDay ? DAY_INFO[day].title : name}</h1>
-          <p className="mt-3 text-xl">{goal}</p>
+          <p className="mt-4 text-xl font-bold text-balance">{goal}</p>
           <div className="mt-9 w-64"><Gauge level={started ? 1 : progress} /></div>
         </div>
       </Water>

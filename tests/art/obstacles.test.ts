@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HYDRANTS, METER_FRAMES, renderRootBall, renderWaterMeter, ROOT_FRAMES } from '../../src/art/obstacles'
+import { HYDRANT_FRAMES, HYDRANTS, METER_FRAMES, renderRootBall, renderWaterMeter, ROOT_FRAMES } from '../../src/art/obstacles'
 import { atDensity, type Raster } from '../../src/art/raster'
 import { DRIVE_FRAMES, renderJetWillie } from '../../src/art/vehicles'
 
@@ -24,9 +24,11 @@ describe('what Willie dodges and drives', () => {
     ['obsticle-1', 34, 70], ['obsticle-2', 68, 70], ['obsticle-3', 102, 70],
     ['obsticle-4', 50, 96], ['obsticle-5', 100, 96], ['obsticle-6', 150, 98],
   ])('keeps %s at %i by %i, standing on the bottom edge', (name, width, height) => {
-    const picture = HYDRANTS[name]()
-    expect([picture.width, picture.height]).toEqual([width, height])
-    expect(cutOff(atDensity(2, HYDRANTS[name]))).toEqual(['bottom'])
+    for (const draw of frames(HYDRANT_FRAMES, HYDRANTS[name])) {
+      const picture = draw()
+      expect([picture.width, picture.height]).toEqual([width, height])
+      expect(cutOff(atDensity(2, draw))).toEqual(['bottom'])
+    }
   })
 
   it.each([
