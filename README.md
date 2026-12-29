@@ -56,7 +56,8 @@ src/
     willie.ts              # Willie's poses and run cycle
     states.ts              # Willie as a block of ice and as a cloud of steam
     vehicles.ts            # Jet truck, vans, pickup and snowplow, each with a face and a bounce
-    obstacles.ts           # Hydrants, brave and startled, water meters, root ball, traffic cone
+    obstacles.ts           # Hydrants, water meters and a root ball: cross, startled, laughing, smug and sulking. A traffic cone
+    taps.ts                # A leaky tap, and one that has been shut off
     alphabet.ts            # The game's own letters, for the font and for the road signs
     signs.ts               # Boards beside the road
     scenery.ts             # Trees, clouds, water towers, street furniture
@@ -104,6 +105,8 @@ src/
       ObstacleSpawner.ts   # Spawn timing and placement logic
       RoadSigns.ts         # A rhyme beside the road, one sign at a time
       RunawayDuck.ts       # The rubber duck hidden in every level with a target
+      DuckParade.ts        # The ones already caught, following Willie around
+      LeakyTap.ts          # A tap that drips in time with the music
   components/
     game/
       PhaserGame.tsx       # Phaser lifecycle wrapper
@@ -234,7 +237,19 @@ Two of the bonus runs change what Willie is made of. None of this happens on lev
 
 Every level with a target hides one rubber duck in a soap bubble, 25 in all. Willie catches it by jumping at it, or by driving into it in the right lane at Jet-Willie. It is saved at once, whatever becomes of the run, and never comes back to that level. A duck he misses tries again 100 points later. A caught duck sits beside its level's valve on the map, and the town map shows one at every stop whose five have all been caught. They line up at the ending.
 
+Caught ducks follow Willie through every level, and copy each jump a moment later. There isn't much room behind him, so they climb on top of each other: all 25 make a wobbly stack taller than he is. A bump knocks them over. At Jet-Willie they run after the truck, and change lanes with it. They are only for show and never touch anything.
+
 A duck always takes the place of an obstacle, so jumping at one never lands Willie on anything.
+
+### Leaky Taps
+
+From the second level of a stop, a tap beside the path sometimes drips in time with the music. Landing on its handle shuts it off, and Willie springs up again. Running past it does no harm. Like a duck, a tap takes the place of an obstacle, and none turn up once a bonus run gets too fast to land on one safely. Jet-Willie has none, because a truck can't land on a handle.
+
+The ending adds up what they would have wasted in a year. It uses the figure from one of the trivia facts, that a faucet dripping once a second wastes more than 3,000 gallons a year. `src/data/taps.ts` says which one.
+
+### Names and Grudges
+
+Everything in Willie's way has a name, listed in `src/data/hydrants.ts`. After a bump, the card says who got him and keeps the score, such as "Gus 7, Willie 0". Until Willie clears that level, Gus looks smug whenever he turns up in it. Clearing it gives Willie a point, and Gus sulks on the card.
 
 ### Small Surprises
 
@@ -276,7 +291,7 @@ The game uses a hybrid React + Phaser architecture:
 
 - **React** handles routing, UI overlays (HUD, game over, trivia), and state persistence
 - **Phaser** handles rendering, physics, input, and gameplay logic
-- **Event bridge** (`gameEventEmitter`) connects the two — React emits `RESTART`, `PAUSE`, `RESUME`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `GAME_STARTED`, `SCORE_CHANGED`, `DUCK_CAUGHT`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
+- **Event bridge** (`gameEventEmitter`) connects the two — React emits `RESTART`, `PAUSE`, `RESUME`, `TRIVIA_ANSWERED`; Phaser emits `LOAD_PROGRESS`, `GAME_STARTED`, `SCORE_CHANGED`, `DUCK_CAUGHT`, `TAP_AHEAD`, `TAP_FIXED`, `PLAYER_DIED`, `OBJECTIVE_REACHED`
 - **`pendingLevelId`** tells each new game which level to start with. Every level gets a game of its own
 
 ### Sound and Music

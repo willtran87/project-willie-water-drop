@@ -2,6 +2,7 @@ import Phaser from 'phaser'
 import { LIDS } from '../../art/obstacles'
 import { play } from '../../audio/effects'
 import { FAR_LANE_TINT } from '../layout'
+import { grudge } from '../textures'
 import { ROAD_LIFT, ROAD_SHADOW_TINT } from './Player'
 
 // How long the lid of a startled hydrant is in the air, how high it goes, and how long its neighbour takes to notice
@@ -65,6 +66,14 @@ export class Obstacle extends Phaser.Physics.Arcade.Sprite {
       body.setSize(body.width - 10, body.height, false)
       body.setOffset(0, 5)
     }
+  }
+
+  /** Whoever had the last laugh can't keep it off their face. */
+  gloat() {
+    const look = grudge(this.kind)
+    if (!this.scene.anims.exists(look)) return
+    if (this.animKey) this.play(this.animKey = look)
+    else this.setTexture(look)
   }
 
   /** Day 5 only: puts the obstacle on the road behind the path, or on the path itself. */

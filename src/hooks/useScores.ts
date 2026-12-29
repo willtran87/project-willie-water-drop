@@ -13,6 +13,11 @@ interface ScoreState {
   objectiveReached: boolean
   /** The score at which this run caught the level's rubber duck. */
   duckAt?: number
+  /** How many leaky taps this run has shut off, and the score at the last one. */
+  taps: number
+  tapAt?: number
+  /** The score at which a tap came along that the player may not know what to do with. */
+  tapAheadAt?: number
 }
 
 export function useScores() {
@@ -23,6 +28,7 @@ export function useScores() {
     isRunning: false,
     isDead: false,
     objectiveReached: false,
+    taps: 0,
   })
 
   useEffect(() => {
@@ -42,6 +48,7 @@ export function useScores() {
         isRunning: true,
         isDead: false,
         objectiveReached: false,
+        taps: 0,
       })
     }
 
@@ -67,12 +74,16 @@ export function useScores() {
     }
 
     const onDuckCaught = () => setState(prev => ({ ...prev, duckAt: prev.score }))
+    const onTapAhead = () => setState(prev => ({ ...prev, tapAheadAt: prev.score }))
+    const onTapFixed = () => setState(prev => ({ ...prev, taps: prev.taps + 1, tapAt: prev.score }))
 
     gameEventEmitter.on(GameEvents.SCORE_CHANGED, onScoreChanged)
     gameEventEmitter.on(GameEvents.GAME_STARTED, onGameStarted)
     gameEventEmitter.on(GameEvents.PLAYER_DIED, onPlayerDied)
     gameEventEmitter.on(GameEvents.OBJECTIVE_REACHED, onObjectiveReached)
     gameEventEmitter.on(GameEvents.DUCK_CAUGHT, onDuckCaught)
+    gameEventEmitter.on(GameEvents.TAP_AHEAD, onTapAhead)
+    gameEventEmitter.on(GameEvents.TAP_FIXED, onTapFixed)
 
     return () => {
       gameEventEmitter.off(GameEvents.SCORE_CHANGED, onScoreChanged)
@@ -80,6 +91,8 @@ export function useScores() {
       gameEventEmitter.off(GameEvents.PLAYER_DIED, onPlayerDied)
       gameEventEmitter.off(GameEvents.OBJECTIVE_REACHED, onObjectiveReached)
       gameEventEmitter.off(GameEvents.DUCK_CAUGHT, onDuckCaught)
+      gameEventEmitter.off(GameEvents.TAP_AHEAD, onTapAhead)
+      gameEventEmitter.off(GameEvents.TAP_FIXED, onTapFixed)
     }
   }, [])
 

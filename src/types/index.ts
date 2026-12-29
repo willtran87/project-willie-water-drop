@@ -49,6 +49,14 @@ export interface LevelProgress {
   bestScore: number
   triviaCorrect: boolean
   attempts: number
+  /** The obstacle that Willie ran into there last, until he clears the level. */
+  rival?: string
+}
+
+/** How often an obstacle has stopped Willie, and how often he has cleared the level where it did. */
+export interface Tally {
+  theirs: number
+  willies: number
 }
 
 export interface GameState {
@@ -59,4 +67,8 @@ export interface GameState {
   facts: string[]
   /** The levels whose runaway rubber duck has been caught. */
   ducks: number[]
+  /** The score between Willie and each kind of obstacle that he has run into. */
+  bumps: Record<string, Tally>
+  /** How many leaky taps he has shut off. */
+  taps: number
 }

@@ -30,6 +30,8 @@ export class ObstacleSpawner {
   private config: LevelConfig
   /** May put something else where the next obstacle would have gone. Says whether it did. */
   standIn?: (x: number) => boolean
+  /** The kind of obstacle that Willie ran into last. */
+  rival?: string
 
   constructor(
     private scene: Phaser.Scene,
@@ -96,7 +98,7 @@ export class ObstacleSpawner {
       y = height - enemyHeight[this.config.playerType === 'jet-willie' ? 0 : Math.floor(Math.random() * 2)]
     }
 
-    obstacle.spawn(width + distance, y, type, animationOf(type), height)
+    this.place(obstacle, width + distance, y, type)
 
     // Day 5: randomly assign obstacle to foreground or background lane
     if (this.config.playerType === 'jet-willie') {
@@ -110,8 +112,13 @@ export class ObstacleSpawner {
     // Spawn each meter before fetching the next: getInactive() returns the same
     // obstacle until it is activated.
     heights.forEach((above, i) => {
-      this.getInactive().spawn(width + PAIR_DISTANCES[i], height - above, 'water-meter', 'floating-water-meter', height)
+      this.place(this.getInactive(), width + PAIR_DISTANCES[i], height - above, 'water-meter')
     })
+  }
+
+  private place(obstacle: Obstacle, x: number, y: number, type: string) {
+    obstacle.spawn(x, y, type, animationOf(type), this.config.canvasSize[1])
+    if (type === this.rival) obstacle.gloat()
   }
 
   private getInactive(): Obstacle {
@@ -137,7 +144,7 @@ export class ObstacleSpawner {
 
   /** Leaves everything where it is, so that nothing rolls on the spot. */
   halt() {
-    this.pool.forEach(({ anims, texture }) => { if (texture.key === 'root-ball') anims.pause() })
+    this.pool.forEach(({ anims, kind }) => { if (kind === 'root-ball') anims.pause() })
   }
 
   /** Clears the way ahead: nothing new appears, and what is already there fades out. */
