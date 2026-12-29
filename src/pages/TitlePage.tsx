@@ -173,7 +173,7 @@ function Settings({ onClose, onReset, hasStarted, hasDucks }: { onClose: () => v
       </div>
       <p id={words} role="status" className="mt-7 text-lg leading-snug [@media(height<520px)]:mt-4 [@media(height<520px)]:text-base">
         {hasStarted
-          ? <>Resetting erases every level cleared, best score{hasDucks ? ', water fact and rubber duck' : ' and water fact'} on this device, and hides the cast again. This can't be undone.</>
+          ? <>Resetting erases every level cleared, best score{hasDucks ? ', water fact and rubber duck' : ' and water fact'} on this device, and turns the cast back into silhouettes. This can't be undone.</>
           : isReset ? 'Your progress has been reset.' : 'There is no progress to reset yet.'}
       </p>
       <div className="mt-3 grid gap-7 [@media(height<520px)]:grid-cols-[3fr_2fr] [@media(height<520px)]:gap-4">

@@ -157,7 +157,7 @@ src/
     TitlePage.tsx          # Title screen, main menu and settings
     LevelSelectPage.tsx    # Map of the town, and one for each stop
     FactsPage.tsx          # Every water fact the player has found, on slips of paper taped to the table
-    CastPage.tsx           # Everybody the player has met, with their picture and what they have to do with water
+    CastPage.tsx           # Everybody there is to meet, with what they have to do with water and a picture or a silhouette
     GamePage.tsx           # Game + HUD + modals
     lazyGame.ts            # Fetches the game and its engine after the menus
     EndingPage.tsx         # What the player's trip came to, with the ducks they caught
@@ -316,9 +316,9 @@ Every level has three questions, and each boss's level has a fourth about him th
 
 ### The Cast
 
-**The cast** on the title screen shows a picture of everybody the player has met, with a short fact about what each of them has to do with water. There are 26 to meet. Until they have come into the picture during a level, there is only a question mark in their place. Willie is there from the start.
+**The cast** on the title screen has a card for everybody there is to meet, with a short fact about what each of them has to do with water. There are 26. All of the cards can be read from the start, but until a character has come into the picture during a level, their own picture is only a silhouette. Willie is there from the start.
 
-Whoever is met is saved at once. Players from before the cast existed start with everybody they must have seen on the levels they have played, and with whatever is in the way on those they have cleared. Birds and the periscope stay away for players who have asked their device for less motion, so the page doesn't count those as missing.
+Whoever is met is saved at once. Players from before the cast existed start with everybody they must have seen on the levels they have played, and with whatever is in the way on those they have cleared. Birds and the periscope stay away for players who have asked their device for less motion, so the page leaves those out until they have been met.
 
 `src/data/cast.ts` lists the characters, with the source of every fact. Whatever Willie runs into goes by its name from `src/data/hydrants.ts`, so each group of hydrants has a card of its own. Something new in Willie's way or on the road only needs an entry there. Anything else also has to be added to `lookAround()` in `PlayScene.ts`.
 
