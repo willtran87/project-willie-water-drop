@@ -17,7 +17,7 @@ interface SignProps {
   children: ReactNode
 }
 
-/** A panel over the game, like the blue signs in the park. */
+/** A card over the game, like the ones between the scenes of a silent film. */
 export function Sign({ title, perch, picture, delayMs = 0, aside, wide = false, children }: SignProps) {
   const id = useId()
   const ref = useRef<HTMLDivElement>(null)
@@ -58,7 +58,7 @@ export function Sign({ title, perch, picture, delayMs = 0, aside, wide = false, 
         {picture}
         <div className="p-6 sm:p-9 [@media(height<520px)]:p-6">
           <div className="flex items-start justify-between gap-5">
-            <h2 id={id} className={`font-semibold ${wide ? 'text-xl leading-snug sm:text-[1.7rem]' : 'text-3xl sm:text-4xl'}`}>{title}</h2>
+            <h2 id={id} className={wide ? 'question' : 'sign-title'}>{title}</h2>
             {aside}
           </div>
           {children}

@@ -41,10 +41,10 @@ describe('LevelSelectPage', () => {
     // Waterfall is next, and it rains there
     expect(light()).toBe('#b4c0cb')
     expect(title).toHaveClass('text-white')
-    expect(ground).toHaveStyle({ borderColor: 'rgb(44, 92, 82)' })
+    expect(ground).toHaveStyle({ borderColor: 'rgb(41, 80, 61)' })
     fireEvent.focus(screen.getByRole('link', { name: /Drip Start/ }))
     expect(light()).toBe('#ffffff')
     expect(title).toHaveClass('text-ink')
-    expect(ground).toHaveStyle({ borderColor: 'rgb(63, 122, 103)' })
+    expect(ground).toHaveStyle({ borderColor: 'rgb(58, 106, 77)' })
   })
 })

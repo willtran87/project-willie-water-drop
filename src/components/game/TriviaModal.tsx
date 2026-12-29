@@ -89,7 +89,7 @@ export function TriviaModal({ question, isRepeat = false, onAnswer, onContinue }
       <div className={`mt-6 grid gap-4 transition-opacity duration-300 sm:grid-cols-2 [@media(height<520px)]:grid-cols-2 ${stage === 'waiting' ? 'opacity-0' : ''}`}>
         {shown.map(i => (
           <button key={i} onClick={() => answer(i)} disabled={stage !== 'asking'} className={`button answer ${getOptionStyle(i)}`}>
-            <span className="opacity-60">{LETTERS[order.indexOf(i)]}</span>
+            <span className="font-display text-2xl font-normal leading-none">{LETTERS[order.indexOf(i)]}</span>
             <span>{options[i]}</span>
           </button>
         ))}
@@ -130,10 +130,10 @@ function Countdown({ timeLeft, timeLimit, hurry }: { timeLeft: number; timeLimit
     <div
       role="timer"
       aria-label={`${timeLeft} seconds left`}
-      className={`relative flex h-14 w-14 shrink-0 items-center justify-center text-lg font-semibold tabular-nums ${hurry ? 'text-brass' : 'text-white'}`}
+      className={`relative flex h-14 w-14 shrink-0 items-center justify-center font-display text-2xl leading-none ${hurry ? 'text-hydrant' : ''}`}
     >
-      <svg viewBox="0 0 56 56" aria-hidden="true" className="absolute inset-0 -rotate-90" fill="none" strokeWidth="4">
-        <circle cx="28" cy="28" r="25" className="stroke-white/20" />
+      <svg viewBox="0 0 56 56" aria-hidden="true" className="absolute inset-0 -rotate-90" fill="none" strokeWidth="5">
+        <circle cx="28" cy="28" r="25" className="stroke-ink/15" />
         <circle
           cx="28" cy="28" r="25" pathLength="1" stroke="currentColor"
           strokeDasharray={`${timeLeft / timeLimit} 1`}

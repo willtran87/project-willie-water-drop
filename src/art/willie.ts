@@ -448,12 +448,12 @@ export const renderWillie = (pose: Exclude<Pose, 'drive'>, frame = 0): Raster =>
 
 /** A small splash droplet for the jump and running particles. */
 export const renderDroplet = (): Raster => paintSprite(12, 14, p => {
-  p.paint(drop(6, 8.6, 3.6, 1.5), WATER, rounded(4))
+  p.paint(drop(6, 8.8, 3.3, 2), WATER, rounded(4), { outline: { color: INK[0], weight: 0.9 } })
 })
 
 /** The drop on its own, used as the game's logo. */
 export const renderLogo = (): Raster => paintSprite(40, 48, p => {
-  const shape = drop(20, 30, 14.5, 3, 0, 0.45)
-  p.paint(shape, WATER, (x, y) => 0.62 - ((x - 20) / 14.5) * 0.24 - ((y - 30) / 14.5) * 0.2)
+  const shape = drop(20, 30, 14.5, 3.4, 0, 0.45)
+  p.paint(shape, WATER, (x, y) => 0.62 - ((x - 20) / 14.5) * 0.24 - ((y - 30) / 14.5) * 0.2, { outline: { color: INK[0], weight: 2.6 } })
   p.paint(glint(20, 30, 10.4, 1.3), WHITE, flat(0), { alpha: 0.75 })
 })

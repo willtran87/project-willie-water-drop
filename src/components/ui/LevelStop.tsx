@@ -36,8 +36,8 @@ export function LevelStop({ level, progress, unlocked, supplied = false, current
   const content = (
     <>
       <Valve level={level} look={look} locked={!unlocked} />
-      <span className="mt-2 block font-display text-lg font-semibold leading-tight sm:text-xl">{LEVEL_NAMES[levelInDay]}</span>
-      <span className="mt-0.5 block text-sm leading-tight text-white/85 sm:text-base">
+      <span className="mt-3 block font-display text-[1.35rem] leading-none sm:text-[min(1.6rem,2.7vw)]">{LEVEL_NAMES[levelInDay]}</span>
+      <span className="mt-1 block text-sm leading-tight opacity-90 sm:text-base">
         {!unlocked
           ? `Clear level ${levelInDay - 1} first`
           : note ?? (hasBestScore

@@ -2,12 +2,15 @@ import Phaser from 'phaser'
 import { Obstacle } from './Obstacle'
 import { clampFrameDelta, toReferenceFrames } from '../timing'
 import { WEATHER } from '../../art/weather'
+import { prefersStillness } from '../../components/ui/Water'
 import type { LevelConfig, PairPattern } from '../../types'
 
-const ANIMATED_OBSTACLES: Record<string, { animKey: string }> = {
-  'water-meter': { animKey: 'floating-water-meter' },
-  'root-ball': { animKey: 'floating-root-ball' },
+const ANIMATIONS: Record<string, string> = {
+  'water-meter': 'floating-water-meter',
+  'root-ball': 'floating-root-ball',
 }
+/** Hydrants bob on the spot, which is only for show. */
+const animationOf = (type: string) => ANIMATIONS[type] ?? (prefersStillness() ? undefined : `bob-${type}`)
 
 // Far enough apart to land in between
 const PAIR_DISTANCES = [100, 600]
@@ -71,7 +74,6 @@ export class ObstacleSpawner {
     const obstacle = this.getInactive()
     const typeIndex = Math.floor(Math.random() * this.config.obstacleTypes.length)
     const type = this.config.obstacleTypes[typeIndex]
-    const animated = ANIMATED_OBSTACLES[type]
 
     const [width, height] = this.config.canvasSize
     const distance = Phaser.Math.Between(...this.config.spawnRange)
@@ -85,7 +87,7 @@ export class ObstacleSpawner {
       y = height - enemyHeight[this.config.playerType === 'jet-willie' ? 0 : Math.floor(Math.random() * 2)]
     }
 
-    obstacle.spawn(width + distance, y, type, animated?.animKey, height)
+    obstacle.spawn(width + distance, y, type, animationOf(type), height)
 
     // Day 5: randomly assign obstacle to foreground or background lane
     if (this.config.playerType === 'jet-willie') {

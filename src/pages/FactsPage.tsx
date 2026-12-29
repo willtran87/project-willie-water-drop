@@ -33,7 +33,7 @@ export function FactsPage() {
           <Prop name="willie-professor" right="var(--teacher)" scale={1.35} shadow />
         </Scene>
         <div className="map-title">
-          <h1 className="text-3xl font-semibold sm:text-5xl">Water facts</h1>
+          <h1 className="text-[2.6rem] leading-none sm:text-[4rem]">Water facts</h1>
         </div>
       </section>
       <section
@@ -42,7 +42,7 @@ export function FactsPage() {
         tabIndex={0}
         aria-label={`Facts from Day ${day}`}
         className="map-ground facts-ground"
-        style={{ background: css(mix(verge[0], rgb('#142030'), 0.35)), borderColor: css(verge[0]) }}
+        style={{ backgroundColor: css(mix(verge[0], rgb('#142030'), 0.35)), borderColor: css(verge[0]) }}
       >
         <p className="facts-count">
           <strong>{facts.length} of {QUESTION_COUNT} found.</strong>{facts.length < QUESTION_COUNT && ' Every level has three, so play it again for another.'}
@@ -65,8 +65,8 @@ export function FactsPage() {
                 <div className="facts-of-level">
                   {found.map(({ id, question, options, correctIndex, fact }) => (
                     <div key={id} className="fact">
-                      <p className="text-white/85">{question}</p>
-                      <p className="my-1 font-display text-xl font-semibold leading-tight">{options[correctIndex]}</p>
+                      <p className="opacity-90">{question}</p>
+                      <p className="my-1 text-lg font-bold leading-tight text-brass">{options[correctIndex]}</p>
                       <p>{fact}</p>
                     </div>
                   ))}

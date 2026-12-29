@@ -1,8 +1,10 @@
-import { circle, clamp, ellipse, intersect, length, line, polygon, polyline, rect, type Point, type Shape } from './shapes'
-import { ball, cylinder, flat, paintSprite, ramp, rounded, vertical, type Painter, type Raster } from './raster'
+import { circle, clamp, ellipse, intersect, length, line, polygon, polyline, rect, union, type Point, type Shape } from './shapes'
+import { ball, cylinder, flat, paintSprite, ramp, rounded, vertical, type Painter, type Ramp, type Raster } from './raster'
+import { FURNITURE } from './scenery'
 import { createRandom } from './noise'
-import { INK, inked } from './toon'
+import { gritted, INK, inked, openMouth, pieEye, stroke, type Pin } from './toon'
 
+export const HYDRANT_FRAMES = 6
 export const METER_FRAMES = 12
 export const ROOT_FRAMES = 8
 
@@ -15,53 +17,79 @@ const WHITE = ramp('#ffffff')
 const AROUND = 1.5
 const BETWEEN = 1
 
-/** Draws one hydrant in 50x96 units, standing on the bottom edge. `scale` is its size, so that every line is as heavy as the next. */
-function hydrant(p: Painter, scale: number) {
+const asIs: Pin = shape => shape
+
+/** Eyes that look at Willie, who is always to the left, under a pair of cross brows. */
+function glare(p: Painter, x: number, y: number, size: number, lids: Ramp) {
+  for (const side of [-1, 1]) {
+    pieEye(p, asIs, x + side * 5.3 * size, y, { rx: 4.5 * size, ry: 5.9 * size, pupil: 0.78 * size, lookX: -1.5 * size, lookY: 0.6 * size, lid: 0.26, lidColors: lids })
+    stroke(p, asIs, [[x + side * 1.5 * size, y - 3.4 * size], [x + side * 10.4 * size, y - 7.4 * size]], 1.15 * size)
+  }
+}
+
+export type HydrantMood = 'cross' | 'merry'
+
+/**
+ * Draws one hydrant in 50x96 units, standing on the bottom edge. `scale` is its size, so that every line is as heavy
+ * as the next. `sink` is how far its top half has squashed down, as it bobs to the music.
+ */
+function hydrant(p: Painter, scale: number, sink = 0, mood: HydrantMood = 'cross') {
   const cx = 25
   const iron = (r: number) => cylinder(cx, r)
   const [around, between] = [AROUND / scale, BETWEEN / scale]
   const span = (side: number, from: number, to: number, top: number, bottom: number, r: number) =>
-    rect(Math.min(cx + side * from, cx + side * to), top, Math.max(cx + side * from, cx + side * to), bottom, r)
-  const outlets = [-1, 1].map(side => ({ pipe: span(side, 9, 19, 36, 47, 1), cap: span(side, 17, 21.4, 34, 49, 1.6) }))
+    rect(Math.min(cx + side * from, cx + side * to), top + sink, Math.max(cx + side * from, cx + side * to), bottom + sink, r)
+  const outlets = [-1, 1].map(side => ({ pipe: span(side, 9, 19, 38, 49, 1), cap: span(side, 17, 21.4, 36, 51, 1.6) }))
   const foot = rect(6, 87, 44, 95, 1.6)
   const base = rect(10, 81, 40, 88, 1.4)
-  const barrel = rect(13, 22, 37, 82)
-  const collar = rect(10, 22, 40, 28, 1.6)
-  const nut = rect(21.5, 3, 28.5, 10, 1.4)
-  const bonnet = intersect(ellipse(cx, 22, 13.4, 15), rect(0, 0, 50, 22))
+  // It bulges a little as it squashes
+  const barrel = rect(12.6 - sink * 0.35, 22 + sink, 37.4 + sink * 0.35, 82, 2)
+  const collar = rect(10, 22 + sink, 40, 28 + sink, 1.6)
+  const nut = rect(21.5, 3 + sink, 28.5, 10 + sink, 1.4)
+  const bonnet = intersect(ellipse(cx, 22 + sink, 13.4, 15), rect(0, 0, 50, 22 + sink))
   for (const part of [...outlets.flatMap(({ pipe, cap }) => [pipe, cap]), foot, base, barrel, collar, nut, bonnet]) inked(p, part, RED, flat(0), around)
 
   // Side outlets sit behind the barrel
   for (const { pipe, cap } of outlets) {
-    p.paint(pipe, RED, vertical(34, 49, 0.75, 0.1))
-    inked(p, cap, RED, vertical(33, 50, 1, 0.2), between)
+    p.paint(pipe, RED, vertical(36, 51, 0.75, 0.1))
+    inked(p, cap, RED, vertical(35, 52, 1, 0.2), between)
   }
   inked(p, barrel, RED, iron(14), between)
   inked(p, base, RED, iron(20), between)
   inked(p, foot, RED, iron(24), between)
-  p.paint(rect(13, 28, 37, 32), RED_SHADE, flat(0), { alpha: 0.4 })
+  p.paint(rect(13, 28 + sink, 37, 32 + sink), RED_SHADE, flat(0), { alpha: 0.4 })
   // Operating nut, bonnet and collar
   p.paint(nut, RED, iron(5))
-  inked(p, bonnet, RED, ball(cx, 24, 15, 18), between)
+  inked(p, bonnet, RED, ball(cx, 24 + sink, 15, 18), between)
+  p.paint(line(17.6, 17 + sink, 20.4, 12.4 + sink, 1.1), WHITE, flat(0), { alpha: 0.6 })
   inked(p, collar, RED, iron(17), between)
-  // Front outlet
-  inked(p, circle(cx, 42, 8), STEEL, vertical(33, 51, 0.9, 0.35), between)
-  p.paint(circle(cx, 42, 5), STEEL, vertical(36, 48, 0.35, 0.8))
-  p.paint(circle(cx, 42, 1.9), STEEL, flat(0))
   // One long highlight down the barrel
-  p.paint(rect(16.4, 53, 18.2, 76, 0.9), WHITE, flat(0), { alpha: 0.35 })
+  p.paint(rect(15.6, 58, 17.4, 76, 0.9), WHITE, flat(0), { alpha: 0.4 })
+  // The front outlet makes a fine nose
+  if (mood === 'cross') {
+    glare(p, cx, 38.6 + sink, 1, RED)
+    gritted(p, asIs, cx, 61 + sink * 0.7, 7.6, 3.6)
+  } else {
+    for (const side of [-1, 1]) pieEye(p, asIs, cx + side * 5.3, 38 + sink, { rx: 4.5, ry: 6.2, pupil: 0.8, lidColors: RED })
+    openMouth(p, asIs, cx, 56 + sink * 0.7, 7.6, 7, 1.4)
+  }
+  inked(p, circle(cx, 49 + sink, 4.6), STEEL, vertical(44, 54, 0.95, 0.35), between)
+  p.paint(circle(cx, 49 + sink, 1.6), STEEL, flat(0))
 }
 
-const row = (width: number, height: number, ...hydrants: readonly (readonly [x: number, scale: number])[]) => (): Raster =>
+/** Down with a bump, and slowly up again. */
+const BOB = [0, 1.6, 2.4, 1.8, 1, 0.4]
+
+const row = (width: number, height: number, ...hydrants: readonly (readonly [x: number, scale: number])[]) => (frame = 0, mood?: HydrantMood): Raster =>
   paintSprite(width, height, p => {
-    // The line under the foot is what touches the path
-    for (const [x, scale] of hydrants) hydrant(p.at(x - 25 * scale, height - 95 * scale - AROUND - 0.3, scale), scale)
+    // The line under the foot is what touches the path. Neighbours bob in turn.
+    for (const [i, [x, scale]] of hydrants.entries()) hydrant(p.at(x - 25 * scale, height - 95 * scale - AROUND - 0.3, scale), scale, BOB[(frame + i * 3) % HYDRANT_FRAMES], mood)
   })
 
 const TALL = 0.98
 const SHORT = 0.7
 
-export const HYDRANTS: Record<string, () => Raster> = {
+export const HYDRANTS: Record<string, (frame?: number, mood?: HydrantMood) => Raster> = {
   'obsticle-1': row(34, 70, [17, SHORT]),
   'obsticle-2': row(68, 70, [17, SHORT], [51, SHORT]),
   'obsticle-3': row(102, 70, [17, SHORT], [51, 0.6], [85, SHORT]),
@@ -78,12 +106,11 @@ const METER_DIGITS: readonly Point[][] = [
   [[0, 0], [2, 0], [0.8, 4]],
 ]
 
-/** A tumbling water meter: a length of pipe with a cast body, bolted down, and a row of number wheels on top. */
+/** A tumbling water meter: a length of pipe with a cast body, bolted down, and a row of number wheels for teeth. */
 export function renderWaterMeter(frame: number): Raster {
   const bronze = ramp('#7d4a22', '#b9783a', '#e2ae6c')
   const steel = ramp('#5d6b78', '#9aa8b2', '#dbe3e6')
   const face = ramp('#dfe6e8', '#fbfaf5')
-  const hand = ramp('#cf4039')
   return paintSprite(90, 90, p => {
     const span = (side: number, from: number, to: number, half: number, r: number) =>
       rect(Math.min(side * from, side * to), -half, Math.max(side * from, side * to), half, r)
@@ -103,17 +130,14 @@ export function renderWaterMeter(frame: number): Raster {
       inked(p, circle(x, y, 2.2), steel, ball(x, y, 2.6, 2.6), 0.8)
     }
     inked(p, rect(-17, -16, 17, 16, 7), face, vertical(-16, 16, 0.4, 1), BETWEEN)
+    glare(p, 0, -6.4, 1.05, bronze)
     // Number wheels
-    p.paint(rect(-14.4, -10.4, 14.4, 2, 1.4), INK)
+    p.paint(rect(-14.8, 1.8, 14.8, 13.4, 2.6), INK)
     METER_DIGITS.forEach((strokes, i) => {
       const left = -13.2 + i * 6.8
-      p.paint(rect(left, -9.2, left + 6, 0.8, 0.5), WHITE)
-      p.paint(polyline(strokes.map(([x, y]): Point => [left + 1.9 + x * 1.1, -7.2 + y * 1.5]), 0.62), INK)
+      p.paint(rect(left, 2.9, left + 6, 12.3, 1), WHITE)
+      p.paint(polyline(strokes.map(([x, y]): Point => [left + 1.9 + x * 1.1, 4.7 + y * 1.45]), 0.62), INK)
     })
-    // A small red hand that turns with every drop
-    p.paint(circle(0, 8.8, 4.6), steel, flat(0.85))
-    p.paint(line(0, 8.8, 2.7, 5.9, 0.9, 0.4), hand)
-    p.paint(circle(0, 8.8, 1.1), INK)
   }, { x: 45, y: 45, rotate: (frame / METER_FRAMES) * Math.PI * 2 })
 }
 
@@ -153,6 +177,11 @@ export function renderRootBall(frame: number): Raster {
       p.paint(polyline(strand, 2.6 + BETWEEN, 1.5 + BETWEEN), INK, flat(0), { clip: circle(0, 0, 27) })
       p.paint(polyline(strand, 2.6, 1.5), root, rounded(3), { clip: circle(0, 0, 27) })
     }
+    // Something looks out from between them
+    inked(p, union(ellipse(0, -5, 14, 9.6), ellipse(0, 9, 11, 6.4)), soil, flat(0.1), BETWEEN)
+    glare(p, 0, -4.4, 1.05, root)
+    const teeth = Array.from({ length: 9 }, (_, i): Point => [-8 + i * 2, i % 2 ? 11.6 : 7.4])
+    inked(p, polygon([...teeth, [8, 12.4], [5, 14], [-5, 14], [-8, 12.4]], 0.3), ramp('#fff6dd'), flat(0), 0.7)
   }, { x: 42, y: 42, rotate: -(frame / ROOT_FRAMES) * Math.PI * 2 })
 }
 
@@ -164,7 +193,7 @@ export function renderTrafficCone(): Raster {
     p.paint(rect(4, 38, 28, 42, 1.6), orange, flat(0.25))
     p.paint(cone, orange, cylinder(16, 9))
     p.paint(rect(4, 18, 28, 25), STEEL, cylinder(16, 9), { clip: cone })
-  })
+  }, FURNITURE)
 }
 
 /** A soft shadow for anything standing on, or passing over, the path. */

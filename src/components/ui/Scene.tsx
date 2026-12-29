@@ -143,6 +143,21 @@ export function Prop({ name, left, right, above = 0, scale = 1, shadow = false, 
   )
 }
 
+/** The sun, or the moon on Day 5, with its face. */
+function Sun({ left, light }: { left: string; light: number }) {
+  const { day } = useContext(SceneContext)
+  const image = useSceneImage('sun')
+  if (!image) return null
+  return (
+    <img
+      src={image.url}
+      alt=""
+      className="fades absolute max-w-none -translate-x-1/2 translate-y-1/2"
+      style={{ opacity: light, left, bottom: units(400 - DAY_INKS[day].sun.y), width: units(image.width) }}
+    />
+  )
+}
+
 /** The day's sky, from the horizon up. */
 export function skyGradient(day: number, [low, middle, high]: readonly [string, string, string]) {
   const { sky } = DAY_INKS[day]
@@ -163,9 +178,10 @@ function Sky({ day, sunLeft, sunlight }: { day: number; sunLeft: string; sunligh
           left: sunLeft,
           bottom: units(400 - sun.y),
           width: units(sun.r * 12),
-          background: `radial-gradient(closest-side, ${css(sun.color)} 16.4%, ${css(sun.color, 0.32)} 17%, ${css(sun.color, 0.1)} 50%, transparent)`,
+          background: `radial-gradient(closest-side, ${css(sun.color, 0.42)} 17%, ${css(sun.color, 0.12)} 50%, transparent)`,
         }}
       />
+      <div className="absolute inset-0" style={{ background: `var(--paper) 0 0 / ${units(256)}` }} />
     </div>
   )
 }
@@ -267,6 +283,7 @@ export function Scene({ day, weather = 'clear', sunLeft = '24%', density = SHARP
       <div aria-hidden="true" className={`absolute inset-0 isolate overflow-hidden ${className}`}>
         <Sky day={day} sunLeft={sunLeft} sunlight={sun} />
         <div className={layer}>
+          <Sun left={sunLeft} light={sun} />
           {clouds && <Clouds kind="fair" moving={moving} />}
           {mayHave(overcast) && <Clouds kind="overcast" shown={overcast} moving={moving} />}
           <Layer name="hills" bottom={FOREGROUND + LANDSCAPE.hills} pace={0.01} />

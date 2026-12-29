@@ -1,0 +1,31 @@
+import { readFileSync } from 'node:fs'
+import { inflateSync } from 'node:zlib'
+import { describe, expect, it } from 'vitest'
+import { DAY_INFO } from '../src/data/days'
+import { LEVEL_NAMES } from '../src/data/levels'
+
+/** Every character the game's alphabet has a letter for, from the font's own table. */
+function charactersIn(path: string): Set<string> {
+  const file = readFileSync(path)
+  for (let at = 44; at < 44 + file.readUInt16BE(12) * 20; at += 20) {
+    if (file.toString('latin1', at, at + 4) !== 'cmap') continue
+    const [start, packed, size] = [4, 8, 12].map(offset => file.readUInt32BE(at + offset))
+    const stored = file.subarray(start, start + packed)
+    const cmap = packed < size ? inflateSync(stored) : stored
+    // One segment for each character, after a header of 12 bytes and another of 14
+    const segments = cmap.readUInt16BE(12 + 6) / 2
+    return new Set(Array.from({ length: segments - 1 }, (_, i) => String.fromCharCode(cmap.readUInt16BE(12 + 14 + i * 2))))
+  }
+  throw new Error('The font has no characters.')
+}
+
+describe('lettering', () => {
+  // Anything missing would be shown in another font, in the middle of a word
+  it('has every character of the names, numbers and buttons set in it', () => {
+    const letters = charactersIn('src/assets/lettering.woff')
+    const names = [...Object.values(LEVEL_NAMES), ...Object.values(DAY_INFO).map(({ title }) => title)]
+    const signs = ['Bump!', 'New best!', 'Erase your progress?', 'W\u0131ll\u0131e', '0123456789', "Day 2's: 100%, 3-2-1.", 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz']
+    const missing = [...names, ...signs].flatMap(text => [...text]).filter(character => !letters.has(character))
+    expect(missing).toEqual([])
+  })
+})

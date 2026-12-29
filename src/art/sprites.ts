@@ -1,7 +1,7 @@
 import type { Raster } from './raster'
-import { renderGround, renderHills, renderLawn, renderPuddle, renderRain, renderRiver, renderRoad, renderSky, renderSun, renderTown } from './backdrop'
+import { renderGround, renderHills, renderGrain, renderLawn, renderPaper, renderPuddle, renderRain, renderRiver, renderRoad, renderSky, renderSun, renderTown } from './backdrop'
 import { renderHeadlights, renderLandmark, renderStreetLamp } from './landmarks'
-import { HYDRANTS, METER_FRAMES, renderRootBall, renderShadow, renderTrafficCone, renderWaterMeter, ROOT_FRAMES } from './obstacles'
+import { HYDRANT_FRAMES, HYDRANTS, METER_FRAMES, renderRootBall, renderShadow, renderTrafficCone, renderWaterMeter, ROOT_FRAMES } from './obstacles'
 import { renderBench, renderCloud, renderFountain, renderSignpost, renderTree, renderWaterTower } from './scenery'
 import { DRIVE_FRAMES, renderJetBig, renderJetSmall, renderJetWillie, renderMeterVan, renderStepVanBig, renderStepVanSmall, renderUtilityTruck } from './vehicles'
 import { renderDroplet, renderLogo, renderWillie, WILLIE_FRAMES } from './willie'
@@ -74,8 +74,12 @@ export const SPRITES: Record<string, Sprite> = {
   'logo': still(renderLogo),
   'shadow': still(renderShadow),
   'rain': still(renderRain),
+  'paper': still(renderPaper),
+  'grain': still(renderGrain),
 
-  ...Object.fromEntries(Object.entries(HYDRANTS).map(([name, render]) => [name, still(render)])),
+  ...Object.fromEntries(Object.entries(HYDRANTS).map(([name, render]) => [name, animated(HYDRANT_FRAMES, 12, render)])),
+  // Opened for Willie once the work is done, so it is pleased to see him
+  'hydrant-open': still(() => HYDRANTS['obsticle-4'](0, 'merry')),
   'water-meter': animated(METER_FRAMES, 16, renderWaterMeter),
   'root-ball': animated(ROOT_FRAMES, 16, renderRootBall),
 

@@ -21,6 +21,20 @@ function hash(x: number, y: number, seed: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 
+/** Works something slow and smooth out every `step` units only, and fills in between, which is far quicker over a whole sky. */
+export function coarsely(width: number, height: number, step: number, value: (x: number, y: number) => number) {
+  const columns = Math.ceil(width / step) + 2
+  const rows = Math.ceil(height / step) + 2
+  const grid = Float32Array.from({ length: columns * rows }, (_, i) => value((i % columns) * step, Math.floor(i / columns) * step))
+  return (x: number, y: number) => {
+    const across = Math.min(Math.max(x / step, 0), columns - 1.001)
+    const down = Math.min(Math.max(y / step, 0), rows - 1.001)
+    const at = (down | 0) * columns + (across | 0)
+    const [u, v] = [across % 1, down % 1]
+    return (grid[at] * (1 - u) + grid[at + 1] * u) * (1 - v) + (grid[at + columns] * (1 - u) + grid[at + columns + 1] * u) * v
+  }
+}
+
 const fade = (t: number) => t * t * (3 - 2 * t)
 const wrap = (v: number, period: number) => ((v % period) + period) % period
 

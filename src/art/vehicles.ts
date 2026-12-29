@@ -1,5 +1,5 @@
 import { circle, custom, drop, grow, intersect, line, polygon, rect, union, type Shape } from './shapes'
-import { currentDensity, flat, paintSprite, ramp, vertical, type Painter, type Raster } from './raster'
+import { currentDensity, flat, paintSprite, ramp, rgb, vertical, type Painter, type Raster } from './raster'
 import { inked } from './toon'
 import { drawWillie, WATER, type Pose } from './willie'
 
@@ -30,9 +30,10 @@ const RED = ramp('#cf4640')
 const AMBER = ramp('#eda63c')
 const WHITE = ramp('#ffffff')
 
-/** Paints whatever has an edge of its own. Willie's truck is inked like he is, and the rest of the traffic is as soft as the town. */
+/** Paints whatever has an edge of its own. Willie's truck is inked like he is, and the rest of the traffic is painted like the town. */
 type PaintPart = typeof inked
 const plain: PaintPart = (p, shape, colors, shade) => { p.paint(shape, colors, shade) }
+const painted = (scale = 1) => ({ wash: 0.5, contour: { color: rgb('#33303f'), weight: 0.9 / scale } })
 // Heavily all the way round, and lightly where its parts meet
 const AROUND = 2.2
 const BETWEEN = 1.4
@@ -41,10 +42,10 @@ const BETWEEN = 1.4
 function wheel(p: Painter, cx: number, cy: number, r: number, frame: number, part = plain) {
   const turn = ((frame / DRIVE_FRAMES) * Math.PI * 2) / 5
   part(p, circle(cx, cy, r), DARK, flat(0), AROUND)
-  p.paint(circle(cx, cy, r * 0.56), RIM, vertical(cy - r * 0.5, cy + r * 0.5, 1, 0))
+  p.paint(circle(cx, cy, r * 0.62), RIM, vertical(cy - r * 0.5, cy + r * 0.5, 1, 0))
   for (let i = 0; i < 5; i++) {
     const a = turn + (i / 5) * Math.PI * 2
-    p.paint(circle(cx + Math.cos(a) * r * 0.33, cy + Math.sin(a) * r * 0.33, r * 0.09), DARK, flat(1))
+    p.paint(circle(cx + Math.cos(a) * r * 0.33, cy + Math.sin(a) * r * 0.33, r * 0.09), DARK, flat(1), { outline: false })
   }
 }
 
@@ -55,8 +56,8 @@ function livery(p: Painter, panel: Shape, y: number, size: number, length: numbe
     [left, y - size * 3, right, bottom],
     (x, py) => y - rise + Math.sin((x - left) / length + phase) * size - py,
   ))
-  p.paint(swell(size * 1.3, 0.9), PALE_BLUE)
-  p.paint(swell(0, 0), BLUE, vertical(y - size, bottom, 1, 0))
+  p.paint(swell(size * 1.3, 0.9), PALE_BLUE, flat(0), { outline: false })
+  p.paint(swell(0, 0), BLUE, vertical(y - size, bottom, 1, 0), { outline: false })
 }
 
 function emblem(p: Painter, x: number, y: number, r: number) {
@@ -145,7 +146,8 @@ const STEP_VAN: Truck = {
 
 type Placed = { x: number; y: number; scale?: number; flipX?: boolean }
 
-function renderTruck(truck: Truck, frame: number, [width, height]: readonly [number, number], place: Placed, driver?: Pose): Raster {
+function renderTruck(truck: Truck, frame: number, [width, height]: readonly [number, number], placed: Placed, driver?: Pose): Raster {
+  const place = driver ? placed : { ...placed, ...painted(placed.scale) }
   const { pane, left, right, wheels, silhouette = [] } = truck
   const part = driver ? inked : plain
   const key = `${left}-${width}-${place.flipX}-${driver ? 'inked' : 'plain'}`
@@ -181,7 +183,7 @@ export const renderStepVanSmall = (frame: number) => renderTruck(STEP_VAN, frame
 export const renderJetWillie = (pose: Pose, frame = 0) => renderTruck(JET_TRUCK, frame, BIG, { x: 0, y: 0 }, pose)
 
 function smallVehicle(key: string, [width, height]: readonly [number, number], frame: number, wheels: readonly number[], right: number, body: (p: Painter) => void): Raster {
-  const shell = reuse(key, () => paintSprite(width, height, body))
+  const shell = reuse(key, () => paintSprite(width, height, body, painted()))
   return paintSprite(width, height, p => {
     p.paint(rect(5, 62, right, 70, 2), DARK, flat(0.2))
     p.overlay(shell)
@@ -189,7 +191,7 @@ function smallVehicle(key: string, [width, height]: readonly [number, number], f
       p.paint(circle(x, 67, 10.6), DARK, flat(0), { clip: rect(0, 50, right, 68) })
       wheel(p, x, 67.5, 8.5, frame)
     }
-  })
+  }, painted())
 }
 
 /** Meter reader's van with a ladder on the roof. Drawn facing right, 125x80. */

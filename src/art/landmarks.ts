@@ -2,6 +2,7 @@ import { circle, clamp, drop, ellipse, intersect, line, polygon, rect, subtract,
 import { cylinder, flat, mix, paintSprite, ramp, vertical, type Painter, type Raster } from './raster'
 import { createRandom } from './noise'
 import { DAY_INKS, type DayInks } from './palette'
+import { FURNITURE } from './scenery'
 import { WATER } from './willie'
 
 export const LANDMARK_WIDTH = 380
@@ -140,7 +141,10 @@ function garage(p: Painter, inks: DayInks) {
 const LANDMARKS = [bandshell, treatmentPlant, stoneBridge, skyline, garage]
 
 /** The one building that tells you which day it is. */
-export const renderLandmark = (day: number): Raster => paintSprite(LANDMARK_WIDTH, BASE, p => LANDMARKS[day - 1](p, DAY_INKS[day]))
+export const renderLandmark = (day: number): Raster => paintSprite(LANDMARK_WIDTH, BASE, p => LANDMARKS[day - 1](p, DAY_INKS[day]), {
+  wash: 1,
+  contour: { color: mix(DAY_INKS[day].town, [30, 24, 34], 0.45), weight: 0.6 },
+})
 
 /** A street lamp and the light it throws, standing 12 units above the bottom edge. */
 export const renderStreetLamp = (): Raster => paintSprite(260, 200, p => {
@@ -163,7 +167,7 @@ export const renderStreetLamp = (): Raster => paintSprite(260, 200, p => {
   p.paint(rect(98.6, foot - 16, 105.4, foot, 1), iron, cylinder(102, 4))
   p.paint(polygon([[121, 26], [126, 21], [134, 21], [139, 26]], 1), iron, flat(0.4))
   p.paint(ellipse(lamp.x, 27.5, 7.5, 2.6), ramp('#fff3cf'))
-})
+}, FURNITURE)
 
 /** The jet truck's headlights. The lamp is at the middle of the left edge. */
 export const HEADLIGHTS = { width: 300, height: 130 }

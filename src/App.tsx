@@ -1,5 +1,6 @@
 import { Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router'
+import { Film } from './components/ui/Film'
 import { Water, WaterTransitions } from './components/ui/Water'
 import { useMenuKeys } from './hooks/useMenuKeys'
 import { useMenuSounds } from './hooks/useMenuSounds'
@@ -16,6 +17,7 @@ function App() {
   useEffect(fetchGameSoon, [])
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
+      <Film />
       <WaterTransitions>
         <Routes>
           <Route path="/" element={<TitlePage />} />
