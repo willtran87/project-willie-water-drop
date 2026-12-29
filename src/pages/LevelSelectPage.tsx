@@ -103,7 +103,7 @@ function TownMap() {
 
 /** One stop's part of town, with a valve for every level. */
 function DayMap({ day }: { day: number }) {
-  const { state: { ducks }, isLevelUnlocked, getProgress } = useGameProgress()
+  const { state: { ducks, progress }, isLevelUnlocked, getProgress } = useGameProgress()
   const levels = getLevelsByDay(day)
   const cleared = levels.map(level => isCleared(getProgress(level.id)))
   const next = cleared.findIndex((done, i) => !done && isLevelUnlocked(levels[i].id))
@@ -118,7 +118,8 @@ function DayMap({ day }: { day: number }) {
       day={day}
       // The town has the weather of whichever level Willie is standing at
       weather={levels[stop].weather}
-      supplied={levels.map((_, i) => i === 0 || cleared[i - 1])}
+      // The next stop opens without the bonus run, so the water doesn't wait for it either
+      supplied={[...levels.map((_, i) => i === 0 || cleared[i - 1]), isComplete(progress, day)]}
       stop={stop}
       current={current}
       legend={DAY_INFO[day].flavor}
