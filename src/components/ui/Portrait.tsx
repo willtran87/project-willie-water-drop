@@ -15,10 +15,10 @@ function Still({ name, scale, frame, whole, className = '', style }: { name: str
 }
 
 /** A character's picture for the cast, standing, floating or flying where it belongs. As a silhouette, it only shows the outline. */
-export function Portrait({ picture: { sprite, scale, backdrop, frame, face }, isSilhouette }: Pick<CastMember, 'picture'> & { isSilhouette?: boolean }) {
+export function Portrait({ picture: { sprite, scale, backdrop, frame, face, isRising }, isSilhouette }: Pick<CastMember, 'picture'> & { isSilhouette?: boolean }) {
   const tower = sprite.replace(/-\d$/, '')
   return (
-    <div className={`portrait portrait-${backdrop} ${isSilhouette ? 'portrait-silhouette' : ''}`}>
+    <div className={`portrait portrait-${backdrop} ${isRising ? 'portrait-rising' : ''} ${isSilhouette ? 'portrait-silhouette' : ''}`}>
       {face ? (
         <span className="portrait-tower">
           <Still name={sprite} scale={scale} />

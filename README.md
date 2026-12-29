@@ -316,9 +316,9 @@ Every level has three questions, and each boss's level has a fourth about him th
 
 ### The Cast
 
-**The cast** on the title screen has a card for everybody there is to meet, with a short fact about what each of them has to do with water. There are 26. All of the cards can be read from the start, but until a character has come into the picture during a level, their own picture is only a silhouette. Willie is there from the start.
+**The cast** on the title screen has a card for everybody there is to meet, with a short fact about what each of them has to do with water. There are 31, and the last five are the bosses. All of the cards can be read from the start, but until a character has come into the picture during a level, their own picture is only a silhouette. Willie is there from the start. A boss looks better once he has been helped.
 
-Whoever is met is saved at once. Players from before the cast existed start with everybody they must have seen on the levels they have played, and with whatever is in the way on those they have cleared. Birds and the periscope stay away for players who have asked their device for less motion, so the page leaves those out until they have been met.
+Whoever is met is saved at once. Players from before the cast existed start with everybody they must have seen on the levels they have played, and with the boss and whatever is in the way on those they have cleared. Birds and the periscope stay away for players who have asked their device for less motion, so the page leaves those out until they have been met.
 
 `src/data/cast.ts` lists the characters, with the source of every fact. Whatever Willie runs into goes by its name from `src/data/hydrants.ts`, so each group of hydrants has a card of its own. Something new in Willie's way or on the road only needs an entry there. Anything else also has to be added to `lookAround()` in `PlayScene.ts`.
 

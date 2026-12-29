@@ -54,7 +54,7 @@ const step = (frames: number) => {
 }
 
 const played = (name: string) => vi.mocked(play).mock.calls.filter(([effect]) => effect === name).length
-const events = { boss: vi.fn(), died: vi.fn(), reached: vi.fn() }
+const events = { boss: vi.fn(), died: vi.fn(), reached: vi.fn(), seen: vi.fn() }
 
 beforeEach(async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -63,6 +63,7 @@ beforeEach(async () => {
   gameEventEmitter.on(GameEvents.BOSS_CHANGED, events.boss)
   gameEventEmitter.on(GameEvents.PLAYER_DIED, events.died)
   gameEventEmitter.on(GameEvents.OBJECTIVE_REACHED, events.reached)
+  gameEventEmitter.on(GameEvents.CHARACTER_SEEN, events.seen)
   const booted = new Phaser.Game({
     type: Phaser.HEADLESS, width: 1000, height: 340, banner: false, audio: { noAudio: true }, physics: { default: 'arcade' }, scene: [PlayScene],
   })
@@ -78,6 +79,7 @@ afterEach(() => {
   gameEventEmitter.off(GameEvents.BOSS_CHANGED, events.boss)
   gameEventEmitter.off(GameEvents.PLAYER_DIED, events.died)
   gameEventEmitter.off(GameEvents.OBJECTIVE_REACHED, events.reached)
+  gameEventEmitter.off(GameEvents.CHARACTER_SEEN, events.seen)
   game?.destroy(true)
   step(1) // Phaser tears down on the next step
   game = undefined
@@ -159,6 +161,18 @@ describe.each(BOSSES)('the fight with %s', boss => {
     expect(events.died).not.toHaveBeenCalled()
     expect(played('relief')).toBe(1)
     expect(scene.fight.body.texture.key).toBe(`${boss}-fixed`)
+  })
+
+  it('joins the cast once he has come up, and only once', () => {
+    meet(boss)
+    const sightings = () => events.seen.mock.calls.filter(([name]) => name === boss).length
+    playOn(() => scene.fight.phase === 'rising')
+    step(20)
+    expect(sightings()).toBe(0)
+    playOn(() => scene.fight.phase === 'busy')
+    expect(sightings()).toBe(1)
+    playOn(() => scene.fight.turns === 1, boss)
+    expect(sightings()).toBe(1)
   })
 
   it('shows how it is done before it counts', () => {

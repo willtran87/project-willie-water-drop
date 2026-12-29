@@ -1777,6 +1777,8 @@ a:active > .valve { transform: scale(0.95); }
   content: "";
 }
 .portrait-creek::before { background: #6fa9b8; }
+/* In front of whoever comes up out of it */
+.portrait-rising::before { z-index: 1; }
 .portrait-sky, .portrait-night { align-items: center; }
 .portrait-night { background: #33415f; }
 .portrait-tower { align-self: flex-start; margin-top: 0.8rem; }
