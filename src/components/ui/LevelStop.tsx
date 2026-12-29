@@ -5,6 +5,11 @@ import { LockIcon } from './icons'
 import { Sprite } from './Sprite'
 import { GoLink } from './Water'
 
+/** What has been caught, swimming beside a valve. */
+export function DuckMark({ children }: { children?: string }) {
+  return <span className="stop-duck"><Sprite name="rubber-duck" scale={0.62} />{children && <span className="sr-only">{children}</span>}</span>
+}
+
 /** A level's own valve: its number, or a drop for the bonus run. */
 export function Valve({ level: { isBonus, levelInDay }, look = '', locked = false }: { level: LevelConfig; look?: string; locked?: boolean }) {
   return <span className={`valve ${look}`}>{locked ? <LockIcon /> : isBonus ? <Sprite name="logo" scale={0.8} /> : levelInDay}</span>
@@ -52,7 +57,7 @@ export function LevelStop({ level, progress, unlocked, supplied = false, current
         {/* The lock says as much to anyone who can see it */}
         <span className={unlocked ? 'map-note' : 'sr-only'}>{standing}</span>
       </span>
-      {hasDuck && <span className="stop-duck"><Sprite name="rubber-duck" scale={0.62} /><span className="sr-only">Rubber duck caught</span></span>}
+      {hasDuck && <DuckMark>Rubber duck caught</DuckMark>}
     </>
   ) : (
     <>

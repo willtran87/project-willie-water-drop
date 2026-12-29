@@ -541,15 +541,16 @@ a.icon-button:active {
   .title-menu .button-large { padding: 0.5rem 1.6rem 0.4rem; font-size: 1.9rem; }
 }
 
-/* The menu of somebody who has found a fact has one more button to fit in */
-@media (height < 520px) and (width < 740px) {
-  .title-menu-full { gap: 0.6rem; }
+/* The menu of somebody who has found a fact has one more button to fit in, and reaches as far as Willie, so it stays above him */
+@media (height < 520px) {
+  .title-screen:has(.title-menu-full) .logo { margin-top: 7dvh; font-size: 17dvh; }
+  .title-menu-full { gap: 0.6rem; margin-top: 3dvh; }
   .title-menu-full .button:not(.button-large) { padding-inline: 0.55rem; font-size: 1.15rem; }
-  .title-menu-full .button-large { padding-inline: 1rem; font-size: 1.6rem; }
+  .title-menu-full .button-large { padding-inline: 1rem; font-size: 1.5rem; }
 }
 
-@media (width < 640px) and (520px <= height < 640px) {
-  .title-menu-full { gap: 0.8rem 0.75rem; }
+@media (width < 640px) and (520px <= height < 700px) {
+  .title-menu-full { gap: 0.6rem 0.75rem; margin-top: 3.5dvh; }
   .title-menu-full .button { padding-block: 0.35rem 0.3rem; }
 }
 
@@ -1050,6 +1051,8 @@ a.icon-button:active {
 /* The smallest only have room for the news */
 @media (width < 640px) and (height < 600px) {
   .ending-tip { display: none; }
+  .ending-words > div { column-gap: 0.7rem; }
+  .ending-words .button { padding-inline: 0.5rem; font-size: 1.1rem; }
 }
 
 @media (height < 520px) {
@@ -1269,12 +1272,13 @@ a.icon-button:active {
 .map-stop .valve { border-width: 0.22rem; }
 .map-stop .stop-done { top: -0.3rem; right: calc(50% - var(--valve) / 2 - 0.5rem); }
 
-/* The level's rubber duck, sitting on top of its valve */
+/* A rubber duck at the foot of its valve, where Willie doesn't stand on it */
 .stop-duck {
   position: absolute;
-  left: 50%;
-  top: 0;
-  translate: -50% -74%;
+  /* Clear of the number, however small the valve is */
+  left: calc(50% - var(--valve) * 0.27);
+  top: calc(var(--valve) * 0.78);
+  translate: -100% -50%;
   pointer-events: none;
 }
 

@@ -20,6 +20,17 @@ describe('HudOverlay', () => {
     expect(screen.getByText('Checkpoint')).toBeInTheDocument()
   })
 
+  it('goes by whichever happened last when a duck and a checkpoint come together', () => {
+    const { rerender } = render(hud(12, 98, 95))
+    expect(screen.getByText('Rubber duck caught')).toBeInTheDocument()
+    rerender(hud(12, 101, 95))
+    expect(screen.getByText('Checkpoint')).toBeInTheDocument()
+    rerender(hud(12, 119, 95))
+    expect(screen.queryByText('Rubber duck caught')).not.toBeInTheDocument()
+    rerender(hud(12, 108, 105))
+    expect(screen.getByText('Rubber duck caught')).toBeInTheDocument()
+  })
+
   it.each([[16, STATE_INFO.ice.tip], [26, STATE_INFO.steam.tip]])('explains what is different on bonus run %i', (levelId, tip) => {
     render(hud(levelId, 0))
     expect(screen.getByText(tip)).toBeInTheDocument()

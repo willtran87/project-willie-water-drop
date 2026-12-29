@@ -9,17 +9,26 @@ const NEXT = 1.5
 const AGAIN = 22
 // Signs start out just past the edge of the picture
 const PAST_EDGE = 90
+// The shadow of a post, and of some of its board
+const SHADOW = { width: 48, height: 8 }
 
 interface Place {
   /** How high above the bottom of the level the lawn or the roadside is, and what is behind and in front of it. */
   above: number
   depth: number
   tint: number
+  /** Missing where nothing beside the road has one. */
+  shadow?: { depth: number; alpha: number }
+}
+
+interface Sign {
+  board: Phaser.GameObjects.Image
+  shadow?: Phaser.GameObjects.Image
 }
 
 /** A rhyme beside the road, one sign at a time. */
 export class RoadSigns {
-  private signs: Phaser.GameObjects.Image[] = []
+  private signs: Sign[] = []
   private next = 0
   private wait = FIRST
   private readonly names: string[]
@@ -31,10 +40,12 @@ export class RoadSigns {
 
   /** `edge` is how much of the level is in view, and `isTaken` says whether something else already stands at a place. */
   update(speed: number, dt: number, edge: number, isTaken: (x: number) => boolean) {
-    for (const sign of this.signs) sign.x -= speed * toReferenceFrames(dt)
-    this.signs = this.signs.filter(sign => {
-      if (sign.x > -sign.width) return true
-      sign.destroy()
+    this.signs = this.signs.filter(({ board, shadow }) => {
+      board.x -= speed * toReferenceFrames(dt)
+      shadow?.setX(board.x)
+      if (board.x > -board.width) return true
+      board.destroy()
+      shadow?.destroy()
       return false
     })
 
@@ -42,14 +53,21 @@ export class RoadSigns {
     if (speed <= 0 || !this.names.every(name => this.scene.textures.exists(name))) return
     this.wait -= dt / 1000
     if (this.wait > 0 || isTaken(edge + PAST_EDGE)) return
-    const { above, depth, tint } = this.place
-    this.signs.push(this.scene.add.image(edge + PAST_EDGE, this.config.canvasSize[1] - above, this.names[this.next]).setOrigin(0.5, 1).setDepth(depth).setTint(tint))
+    const { above, depth, tint, shadow } = this.place
+    const [x, y] = [edge + PAST_EDGE, this.config.canvasSize[1] - above]
+    this.signs.push({
+      board: this.scene.add.image(x, y, this.names[this.next]).setOrigin(0.5, 1).setDepth(depth).setTint(tint),
+      shadow: shadow && this.scene.add.image(x, y, 'shadow').setDepth(shadow.depth).setDisplaySize(SHADOW.width, SHADOW.height).setAlpha(shadow.alpha),
+    })
     this.next = (this.next + 1) % this.names.length
     this.wait = this.next === 0 ? AGAIN : NEXT
   }
 
   destroy() {
-    this.signs.forEach(sign => sign.destroy())
+    this.signs.forEach(({ board, shadow }) => {
+      board.destroy()
+      shadow?.destroy()
+    })
     this.signs = []
   }
 }

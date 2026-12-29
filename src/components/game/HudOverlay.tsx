@@ -35,6 +35,8 @@ export function HudOverlay({ level, score, startedFrom = 0, duckAt, best, onPaus
   const goal = objective ?? best
   const isRecord = isBonus && best > 0 && score > best
   const checkpoint = getCheckpoint(level, score)
+  const hasPassed = checkpoint > startedFrom && score - checkpoint < CHECKPOINT_SHOWN_FOR
+  const hasCaught = duckAt !== undefined && score - duckAt < DUCK_SHOWN_FOR
   useEffect(() => { if (isRecord) play('checkpoint') }, [isRecord])
   const ink = hasDarkSky(day, weather) ? 'text-white' : 'text-ink'
 
@@ -62,9 +64,10 @@ export function HudOverlay({ level, score, startedFrom = 0, duckAt, best, onPaus
           {/* A first bonus run has nothing to measure up to */}
           {goal > 0 && <Gauge level={score / goal} valves={getCheckpoints(level).map(valve => valve / goal)} golden={isRecord} />}
           <p aria-live="polite" className="hud-words absolute left-0 top-full mt-3 text-[1.25rem] sm:text-[1.6rem]">
-            {duckAt !== undefined && score - duckAt < DUCK_SHOWN_FOR
+            {/* Whichever happened last */}
+            {hasCaught && !(hasPassed && checkpoint > duckAt)
               ? <span key="duck" className="checkpoint">Rubber duck caught</span>
-              : checkpoint > startedFrom && score - checkpoint < CHECKPOINT_SHOWN_FOR && <span className="checkpoint">Checkpoint</span>}
+              : hasPassed && <span key="valve" className="checkpoint">Checkpoint</span>}
           </p>
         </div>
         <ScoreMeter score={score} />

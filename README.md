@@ -232,7 +232,7 @@ Two of the bonus runs change what Willie is made of. None of this happens on lev
 
 ### Runaway Rubber Ducks
 
-Every level with a target hides one rubber duck in a soap bubble, 25 in all. Willie catches it by jumping at it, or by driving into it in the right lane at Jet-Willie. It is saved at once, whatever becomes of the run, and never comes back to that level. A duck he misses tries again 100 points later. Caught ducks sit on their level's valve on the map, and line up at the ending.
+Every level with a target hides one rubber duck in a soap bubble, 25 in all. Willie catches it by jumping at it, or by driving into it in the right lane at Jet-Willie. It is saved at once, whatever becomes of the run, and never comes back to that level. A duck he misses tries again 100 points later. A caught duck sits beside its level's valve on the map, and the town map shows one at every stop whose five have all been caught. They line up at the ending.
 
 A duck always takes the place of an obstacle, so jumping at one never lands Willie on anything.
 
@@ -242,7 +242,7 @@ A duck always takes the place of an obstacle, so jumping at one never lands Will
 - Four signs along the road spell out a rhyme. Each rhyme says the same as one of the trivia facts, noted in `src/data/rhymes.ts`.
 - Every jump plays a note of the chord the band is playing. Landing right on the beat gets a cymbal, and a flower comes up beside the path.
 - Now and then the bird is a goose, a periscope comes up in the creek, or a snowplow goes by.
-- Willie, the sun, the water tower and the hydrant on the title screen can be poked.
+- Willie, the sun, the water tower, the hydrant and the truck on the title screen can be poked.
 
 They are drawn after a level has started, so that it doesn't take longer to load. Until one is ready it doesn't turn up. Lids, periscopes and birds stay away for players who have asked their device for less motion.
 

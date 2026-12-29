@@ -63,7 +63,7 @@ function LevelView({ level }: { level: LevelConfig }) {
   const { completeLevel, recordLevelAttempt, keepScore, catchDuck, addDeath, getProgress, state } = useGameProgress()
 
   // Whoever may turn up on a sign during the level
-  useCastAhead([...new Set(['willie-idle', ...level.obstacleTypes.map(whoLaughs)])], isRunning)
+  useCastAhead([...new Set([level.state ? `willie-${level.state}` : 'willie-idle', ...level.obstacleTypes.map(whoLaughs)])], isRunning)
 
   const [showTrivia, setShowTrivia] = useState(false)
   const [cleared, setCleared] = useState(false)
@@ -214,7 +214,7 @@ function LevelView({ level }: { level: LevelConfig }) {
       {pause === 'counting-in' && <ResumeCountdown onDone={handleResume} />}
       {/* A run can end in the same moment as it is paused */}
       {pause === 'paused' && isRunning && (
-        <PauseMenu onResume={() => setPause('counting-in')} onRestart={handleStartOver} onExit={handleExit} />
+        <PauseMenu state={level.state} onResume={() => setPause('counting-in')} onRestart={handleStartOver} onExit={handleExit} />
       )}
       {showTrivia && triviaQuestion && (
         <TriviaModal question={triviaQuestion} onAnswer={handleTriviaAnswer} onContinue={handleTriviaContinue} />

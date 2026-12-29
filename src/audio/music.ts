@@ -48,7 +48,8 @@ export function beatNow(): number {
 /** The notes of the chord being played, from its root up, for anyone who wants to join in. */
 export function chordNow(low = 'c5'): number[] {
   if (!wanted) return chordNotes('C', pitchOf(low))
-  const bar = beatNow() / BEATS_IN_BAR
+  // A song that is about to start hasn't got to its first beat yet
+  const bar = Math.max(0, beatNow()) / BEATS_IN_BAR
   const { chords } = wanted
   const harmony = chords[Math.floor(bar) % chords.length].split(' ')
   return chordNotes(harmony[Math.floor((bar % 1) * harmony.length)], pitchOf(low))

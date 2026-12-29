@@ -155,10 +155,10 @@ function HowToPlay({ onClose, onStartFresh }: { onClose: () => void; onStartFres
   )
 }
 
-function StartFresh({ onClose, onErase }: { onClose: () => void; onErase: () => void }) {
+function StartFresh({ onClose, onErase, hasDucks }: { onClose: () => void; onErase: () => void; hasDucks: boolean }) {
   return (
     <Sign title="Erase your progress?">
-      <p className="mt-3 text-lg leading-snug">Every level cleared, best score and water fact on this device will be gone. This can't be undone.</p>
+      <p className="mt-3 text-lg leading-snug">Every level cleared, best score{hasDucks ? ', water fact and rubber duck' : ' and water fact'} on this device will be gone. This can't be undone.</p>
       <div className="mt-7 flex flex-wrap gap-4">
         <button data-first data-back onClick={onClose} className="button button-primary flex-1">Keep it</button>
         <button onClick={onErase} className="button flex-1">Erase it</button>
@@ -237,7 +237,7 @@ export function TitlePage() {
       {isComplete(state.progress) && <div className="corner absolute left-0 top-0"><GoLink to="/ending" className="button">The ending</GoLink></div>}
       <CornerButtons onAddToHomeScreen={() => setSign('home-screen')} />
       {sign === 'how' && <HowToPlay onClose={close} onStartFresh={hasStarted ? () => setSign('start-fresh') : undefined} />}
-      {sign === 'start-fresh' && <StartFresh onClose={close} onErase={() => { eraseProgress(); close() }} />}
+      {sign === 'start-fresh' && <StartFresh hasDucks={state.ducks.length > 0} onClose={close} onErase={() => { eraseProgress(); close() }} />}
       {sign === 'about' && <About onClose={close} />}
       {sign === 'home-screen' && <AddToHomeScreen onClose={close} hasStarted={hasStarted} />}
     </main>

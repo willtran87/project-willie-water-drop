@@ -157,6 +157,7 @@ describe('title screen and maps', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Erase my progress' }))
     }
     ask()
+    expect(screen.getByText(/best score and water fact on this device/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Keep it' }))
     expect(localStorage.getItem('willie-water-drop')).toBe(saved)
 
@@ -164,6 +165,13 @@ describe('title screen and maps', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Erase it' }))
     expect(JSON.parse(localStorage.getItem('willie-water-drop')!).progress).toEqual({})
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    cleanup()
+
+    // Nobody has to give up a duck without being told
+    localStorage.setItem('willie-water-drop', JSON.stringify({ ...JSON.parse(saved), ducks: [11] }))
+    open()
+    ask()
+    expect(screen.getByText(/best score, water fact and rubber duck on this device/)).toBeInTheDocument()
   })
 
   it('names each screen for the tab, and starts a screen reader at its heading where nothing is highlighted', () => {
