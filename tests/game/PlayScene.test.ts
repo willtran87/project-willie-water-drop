@@ -379,6 +379,259 @@ describe('what goes on around Willie', () => {
     })
   })
 
+  describe('the parade of ducks he has caught', () => {
+    const follow = (levelId: number, ducks: number) => {
+      localStorage.setItem('willie-water-drop', JSON.stringify({ ducks: levels.filter(level => !level.isBonus).slice(0, ducks).map(({ id }) => id) }))
+      prepareSprite(scene, 'rubber-duck')
+      startLevel(levelId)
+      scene.obstacleSpawner.update = () => {}
+      step(60, 30)
+      return scene.parade.members.map(({ duck }: Internals) => duck)
+    }
+
+    it('lines up behind him, then on top of each other, and starts afresh with every run', () => {
+      const ducks = follow(12, 25)
+      expect(ducks).toHaveLength(25)
+      expect(ducks.every((duck: Internals) => duck.visible && duck.x > 0 && duck.x < scene.player.body.left)).toBe(true)
+      const [first, second, third, above] = ducks
+      expect([first.x > second.x, second.x > third.x]).toEqual([true, true])
+      expect(third.y).toBeGreaterThan(335)
+      expect(above.y).toBeLessThan(first.y - 9)
+      startLevel(12)
+      step(60, 2)
+      expect(scene.children.list.filter((object: Internals) => object.texture?.key === 'rubber-duck')).toHaveLength(25)
+      expect(follow(12, 0)).toEqual([])
+    })
+
+    it('jumps when he does, one after another', () => {
+      const ducks = follow(12, 3)
+      scene.handleJump()
+      const [willie, ...line] = [scene.player, ...ducks].map(() => ({ y: Infinity, at: 0 }))
+      for (let i = 0; i < 60; i++) {
+        step(60, 1)
+        for (const [who, peak] of [[scene.player, willie], ...ducks.map((duck: Internals, j: number) => [duck, line[j]])]) {
+          if (who.y < peak.y) Object.assign(peak, { y: who.y, at: i })
+        }
+      }
+      expect(line.map(({ at }) => at)).toEqual(line.map(({ at }) => at).sort((a, b) => a - b))
+      expect(line[0].at).toBeGreaterThan(willie.at + 3)
+      expect(line.every(({ y }) => y < 340 - 200)).toBe(true)
+      expect(ducks.every((duck: Internals) => duck.y > 335)).toBe(true)
+    })
+
+    it('has room for one more, straight after it is caught', () => {
+      follow(12, 2)
+      prepareSprite(scene, 'runaway-duck')
+      scene.duck.release(98, 340)
+      scene.catchDuck()
+      step(60, 1)
+      expect(scene.parade.size).toBe(3)
+      const { duck } = scene.parade.members[2]
+      expect(duck.visible).toBe(false) // still up there with its bubble
+      step(60, 100)
+      expect(duck.visible).toBe(true)
+      expect(duck.y).toBeGreaterThan(335)
+    })
+
+    it('follows the truck into the other lane', () => {
+      const ducks = follow(52, 2)
+      scene.handleJump()
+      step(60, 60)
+      expect(ducks.map((duck: Internals) => duck.tintTopLeft)).toEqual([FAR_LANE_TINT, FAR_LANE_TINT])
+      expect(ducks.every((duck: Internals) => duck.depth < 5 && Math.abs(duck.y - (420 - ROAD_LIFT)) < 4)).toBe(true)
+    })
+
+    it('waits for its picture to be drawn', () => {
+      localStorage.setItem('willie-water-drop', JSON.stringify({ ducks: [11, 12] }))
+      startLevel(13)
+      scene.obstacleSpawner.update = () => {}
+      step(60, 5)
+      expect(scene.parade.members).toEqual([])
+      prepareSprite(scene, 'rubber-duck')
+      step(60, 1)
+      expect(scene.parade.members[0].duck.x).toBeLessThan(0)
+      step(60, 60)
+      expect(scene.parade.members[0].duck.x).toBeGreaterThan(30)
+    })
+  })
+
+  describe('a leaky tap', () => {
+    const open = (levelId: number, taps = 0) => {
+      localStorage.setItem('willie-water-drop', JSON.stringify({ taps }))
+      for (const name of ['leaky-tap', 'leaky-tap-shut', 'droplet']) prepareSprite(scene, name)
+      startLevel(levelId)
+      const [ahead, fixed] = [vi.fn(), vi.fn()]
+      gameEventEmitter.once(GameEvents.TAP_AHEAD, ahead)
+      gameEventEmitter.once(GameEvents.TAP_FIXED, fixed)
+      return { ahead, fixed }
+    }
+    /** Jumps so that he comes down on it. */
+    const landOnIt = () => {
+      for (let i = 0; i < 200 && scene.tap.isLeaking; i++) {
+        if (scene.player.onGround() && (scene.tap.x - 98) / scene.gameSpeed < 33) scene.handleJump()
+        step(60, 1)
+      }
+    }
+
+    it.each([12, 15, 23, 35, 43])('is shut off by landing on its handle on level %i, and he springs up again', levelId => {
+      const { fixed } = open(levelId)
+      scene.obstacleSpawner.update = () => {}
+      scene.tapDue = 0
+      expect(scene.releaseTap(900)).toBe(true)
+      landOnIt()
+      expect(fixed).toHaveBeenCalledTimes(1)
+      expect(played('shutOff')).toBe(1)
+      expect(scene.tap.anims.getName()).toBe('leaky-tap-shut')
+      expect(scene.player.body.velocity.y).toBeLessThan(0)
+      const { x } = scene.tap
+      step(60, 60)
+      expect(scene.player.onGround()).toBe(true)
+      expect(scene.tap.x).toBeLessThan(x)
+    })
+
+    it('is not fussy about how he lands on it', () => {
+      open(12)
+      const { left, right } = scene.player.body
+      const lands = (at: number, above: number) => {
+        scene.tap.release(at, 340)
+        // Where he was a moment ago
+        scene.tap.wasAt = above + 5
+        return scene.tap.isLandedOnBy({ body: { left, right, bottom: 340 - above, velocity: { y: 300 } } })
+      }
+      // Beside either end of the handle, and well below the top of it
+      expect([lands(left - 40, 60), lands(right + 40, 60), lands(left + 27, 25)]).toEqual([true, true, true])
+      // But not next to it, or down on the path
+      expect([lands(right + 60, 60), lands(left + 27, 10)]).toEqual([false, false])
+    })
+
+    it('does nothing to him when he runs past, or jumps up behind it', () => {
+      const { fixed } = open(12)
+      scene.obstacleSpawner.update = () => {}
+      const died = vi.fn()
+      gameEventEmitter.once(GameEvents.PLAYER_DIED, died)
+      scene.collider.active = true
+      scene.tap.release(500, 340)
+      step(60, 60)
+      scene.tap.release(110, 340)
+      scene.handleJump()
+      step(60, 40)
+      gameEventEmitter.off(GameEvents.PLAYER_DIED, died)
+      expect([fixed.mock.calls, died.mock.calls]).toEqual([[], []])
+      expect(scene.tap.isOut).toBe(false)
+    })
+
+    it('drips on every beat, but keeps still for players who want less motion', () => {
+      open(12)
+      scene.obstacleSpawner.update = () => {}
+      let beat = 0
+      const clock = vi.spyOn(performance, 'now').mockImplementation(() => beat * 500) // half a second to a beat
+      scene.tap.release(900, 340)
+      const seen = new Set()
+      for (let i = 0; i < 82; i++) {
+        beat += 0.05
+        step(60, 1)
+        seen.add(scene.tap.frame.name)
+      }
+      expect(played('leak')).toBe(4)
+      expect(seen.size).toBe(6)
+
+      window.matchMedia = () => Object.assign(new EventTarget(), { matches: true }) as MediaQueryList
+      scene.tap.release(900, 340)
+      beat += 0.8
+      step(60, 1)
+      const still = [scene.tap.frame.name, scene.tap.drop.visible]
+      // There is none in these tests otherwise
+      Reflect.deleteProperty(window, 'matchMedia')
+      expect(still).toEqual([5, false])
+      clock.mockRestore()
+    })
+
+    it('says what to do with it, until the player knows', () => {
+      const first = open(12)
+      scene.tapDue = 0
+      scene.releaseTap(500)
+      expect(first.ahead).toHaveBeenCalledTimes(1)
+      const later = open(12, 1)
+      scene.tapDue = 0
+      scene.releaseTap(500)
+      expect(later.ahead).not.toHaveBeenCalled()
+    })
+
+    it('turns up once at a time, where he has long enough to get to it and can land on it', () => {
+      open(13)
+      expect(scene.tapDue).toBeLessThanOrEqual(80)
+      expect(scene.releaseTap(500)).toBe(false)
+      scene.score = scene.tapDue
+      expect(scene.releaseTap(500)).toBe(true)
+      scene.score = scene.tapDue
+      expect(scene.releaseTap(500)).toBe(false) // there is one already
+      for (const levelId of [11, 41, 52, 55]) {
+        open(levelId)
+        expect(scene.tapDue).toBe(Infinity)
+      }
+    })
+
+    it('leaves time to come down again before the next obstacle, at any speed', () => {
+      for (const [levelId, score] of [[12, 100], [15, 280], [25, 400], [35, 400], [36, 1200]]) {
+        open(levelId)
+        scene.score = score
+        scene.gameSpeed = getSpeed(getLevelById(levelId)!, score)
+        scene.duckDue = Infinity
+        scene.tapDue = 0
+        let nearest = Infinity
+        for (let i = 0; i < 60 * 6; i++) {
+          step(60, 1)
+          scene.tapDue = scene.tap.isOut ? Infinity : scene.tapDue
+          if (!scene.tap.isOut) continue
+          for (const o of scene.obstacleSpawner.pool) if (o.active && o.x > scene.tap.x) nearest = Math.min(nearest, o.x - scene.tap.x)
+        }
+        expect(nearest).toBeLessThan(3000)
+        // The hop takes 0.28 seconds, and then he needs a moment to jump again
+        expect(nearest).toBeGreaterThan(0.5 * 60 * scene.gameSpeed)
+      }
+    })
+  })
+
+  describe('whoever had the last laugh', () => {
+    const rivalry = (levelId: number, rival?: string) => {
+      localStorage.setItem('willie-water-drop', JSON.stringify({ progress: { [levelId]: { rival } } }))
+      for (const name of ['obsticle-2', 'startled-obsticle-2', 'grudge-obsticle-2', 'obsticle-1', 'hydrant-lid', 'water-meter', 'grudge-water-meter']) prepareSprite(scene, name)
+      startLevel(levelId)
+      scene.obstacleSpawner.update = () => {}
+      const meet = (type: string) => {
+        const obstacle = scene.obstacleSpawner.getInactive()
+        scene.obstacleSpawner.place(obstacle, 260, 340, type)
+        return obstacle
+      }
+      return meet
+    }
+
+    it('is smug about it, but no harder to get past', () => {
+      const usual = rivalry(12)('obsticle-2')
+      expect(usual.texture.key).toBe('obsticle-2')
+      const box = ({ body, kind }: Internals) => [kind, body.width, body.height, body.offset.x, body.offset.y]
+      const before = box(usual)
+
+      const meet = rivalry(12, 'obsticle-2')
+      const smug = meet('obsticle-2')
+      expect(smug.texture.key).toBe('grudge-obsticle-2')
+      expect(box(smug)).toEqual(before)
+      expect(meet('obsticle-1').texture.key).toBe('obsticle-1')
+      // Only until Willie goes over
+      smug.startle()
+      expect(smug.texture.key).toBe('startled-obsticle-2')
+      smug.settle()
+      expect(smug.anims.getName()).toBe('grudge-obsticle-2')
+      smug.recycle()
+      smug.spawn(260, 340, 'obsticle-2', 'bob-obsticle-2')
+      expect(smug.texture.key).toBe('obsticle-2')
+    })
+
+    it('can be a meter as well', () => {
+      expect(rivalry(43, 'water-meter')('water-meter').texture.key).toBe('grudge-water-meter')
+    })
+  })
+
   describe('when he is not liquid', () => {
     const peak = (presses: number[]) => {
       let highest = 0
@@ -434,7 +687,7 @@ describe('what goes on around Willie', () => {
         // 98 units high and 140 wide, coming at the slowest pace there is
         let clear = 0
         scene.handleJump()
-        for (let i = 0; i < 80; i++) {
+        for (let i = 0; i < 82; i++) {
           step(60, 1)
           if (340 - scene.player.body.bottom > 98) clear++
         }

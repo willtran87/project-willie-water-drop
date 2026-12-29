@@ -14,6 +14,8 @@ const HINT_UNTIL = 70
 // How far past a checkpoint its name stays up
 const CHECKPOINT_SHOWN_FOR = 18
 const DUCK_SHOWN_FOR = 24
+// Long enough for the tap to get to Willie
+const TAP_SHOWN_FOR = 30
 
 interface HudOverlayProps {
   level: LevelConfig
@@ -22,6 +24,10 @@ interface HudOverlayProps {
   startedFrom?: number
   /** The score at which this run caught the level's rubber duck. */
   duckAt?: number
+  /** The score at which this run last shut off a leaky tap. */
+  tapAt?: number
+  /** The score at which a tap came along, if the player has never shut one off. */
+  tapAheadAt?: number
   /** The best score before this run, which is what bonus runs try to beat. */
   best: number
   /** Missing when there is nothing to pause. */
@@ -29,14 +35,21 @@ interface HudOverlayProps {
 }
 
 /** Lies over the sky while a level is played. */
-export function HudOverlay({ level, score, startedFrom = 0, duckAt, best, onPause }: HudOverlayProps) {
+export function HudOverlay({ level, score, startedFrom = 0, duckAt, tapAt, tapAheadAt, best, onPause }: HudOverlayProps) {
   const { day, levelInDay, objective, isBonus, weather, state } = level
   const tip = state ? STATE_INFO[state].tip : levelInDay === 1 ? DAY_INFO[day].tip ?? howToJump() : undefined
   const goal = objective ?? best
   const isRecord = isBonus && best > 0 && score > best
   const checkpoint = getCheckpoint(level, score)
-  const hasPassed = checkpoint > startedFrom && score - checkpoint < CHECKPOINT_SHOWN_FOR
-  const hasCaught = duckAt !== undefined && score - duckAt < DUCK_SHOWN_FOR
+  const news = [
+    { at: checkpoint > startedFrom ? checkpoint : undefined, shownFor: CHECKPOINT_SHOWN_FOR, text: 'Checkpoint' },
+    { at: tapAheadAt, shownFor: TAP_SHOWN_FOR, text: 'Land on the tap' },
+    { at: tapAt, shownFor: DUCK_SHOWN_FOR, text: 'Leaky tap shut off' },
+    { at: duckAt, shownFor: DUCK_SHOWN_FOR, text: 'Rubber duck caught' },
+  ]
+  // Whichever happened last
+  const latest = news.reduce<typeof news[number] | undefined>((latest, item) =>
+    item.at !== undefined && score - item.at < item.shownFor && item.at >= (latest?.at ?? 0) ? item : latest, undefined)
   useEffect(() => { if (isRecord) play('checkpoint') }, [isRecord])
   const ink = hasDarkSky(day, weather) ? 'text-white' : 'text-ink'
 
@@ -64,10 +77,7 @@ export function HudOverlay({ level, score, startedFrom = 0, duckAt, best, onPaus
           {/* A first bonus run has nothing to measure up to */}
           {goal > 0 && <Gauge level={score / goal} valves={getCheckpoints(level).map(valve => valve / goal)} golden={isRecord} />}
           <p aria-live="polite" className="hud-words absolute left-0 top-full mt-3 text-[1.25rem] sm:text-[1.6rem]">
-            {/* Whichever happened last */}
-            {hasCaught && !(hasPassed && checkpoint > duckAt)
-              ? <span key="duck" className="checkpoint">Rubber duck caught</span>
-              : hasPassed && <span key="valve" className="checkpoint">Checkpoint</span>}
+            {latest && <span key={latest.text} className="checkpoint">{latest.text}</span>}
           </p>
         </div>
         <ScoreMeter score={score} />

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
-import { isDuckFound, completeLevel, eraseProgress, keepScore, recordLevelAttempt, useGameProgress } from '../../src/hooks/useGameProgress'
+import { countTaps, isDuckFound, completeLevel, eraseProgress, keepScore, recordLevelAttempt, rivalAt, useGameProgress } from '../../src/hooks/useGameProgress'
 
 describe('useGameProgress', () => {
   beforeEach(() => {
@@ -162,6 +162,49 @@ describe('useGameProgress', () => {
     expect(metAfter({ ducks: [11], met: ['goose', 'nobody', 7] })).toEqual(['goose', 'rubber-duck'])
   })
 
+  it('keeps the score with whoever Willie runs into, until he gets the better of them', () => {
+    const { result } = renderHook(() => useGameProgress())
+    const bump = (level: number, kind?: string) => act(() => { result.current.addDeath(level, kind) })
+    bump(12, 'obsticle-4')
+    bump(12, 'obsticle-4')
+    bump(13, 'water-meter')
+    bump(13)
+    bump(13, 'lamp post')
+    expect(result.current.state.bumps).toEqual({ 'obsticle-4': { theirs: 2, willies: 0 }, 'water-meter': { theirs: 1, willies: 0 } })
+    expect([rivalAt(11), rivalAt(12), rivalAt(13)]).toEqual([undefined, 'obsticle-4', 'water-meter'])
+    expect(result.current.state.totalDeaths).toBe(5)
+
+    // A wrong answer settles nothing, and clearing it again finds nobody to beat
+    act(() => { result.current.completeLevel(12, 200, false) })
+    expect(rivalAt(12)).toBe('obsticle-4')
+    act(() => { result.current.completeLevel(12, 200, true) })
+    act(() => { result.current.completeLevel(12, 200, true) })
+    expect(rivalAt(12)).toBeUndefined()
+    expect(result.current.state.bumps['obsticle-4']).toEqual({ theirs: 2, willies: 1 })
+    expect(rivalAt(13)).toBe('water-meter')
+    act(() => { result.current.eraseProgress() })
+    expect(result.current.state.bumps).toEqual({})
+  })
+
+  it('makes sense of whatever is saved about bumps and taps', () => {
+    localStorage.setItem('willie-water-drop', JSON.stringify({
+      progress: { 11: { rival: 'obsticle-1' }, 12: { rival: 'nobody' }, 13: { rival: 4 } },
+      bumps: { 'obsticle-1': { theirs: 3 }, 'obsticle-2': null, nobody: { theirs: 9, willies: 9 } },
+      taps: 'many',
+    }))
+    const { state } = renderHook(() => useGameProgress()).result.current
+    expect(state.bumps).toEqual({ 'obsticle-1': { theirs: 3, willies: 0 }, 'obsticle-2': { theirs: 0, willies: 0 } })
+    expect([rivalAt(11), rivalAt(12), rivalAt(13)]).toEqual(['obsticle-1', undefined, undefined])
+    expect(state.taps).toBe(0)
+  })
+
+  it('counts leaky taps', () => {
+    const { result } = renderHook(() => useGameProgress())
+    act(() => { result.current.fixTaps(2) })
+    act(() => { result.current.fixTaps(1) })
+    expect([result.current.state.taps, countTaps()]).toEqual([3, 3])
+  })
+
   it('gives players from before there were facts the ones they have earned', () => {
     const done = { completed: true, bestScore: 400, triviaCorrect: true, attempts: 1 }
     localStorage.setItem('willie-water-drop', JSON.stringify({ progress: { 11: done, 16: done, 21: { ...done, triviaCorrect: false } }, facts: ['11-1', 7, '12-3'] }))
@@ -203,7 +246,7 @@ describe('useGameProgress', () => {
         act(() => {
           result.current.completeLevel(11, 500, true, 5)
           result.current.recordLevelAttempt(12, 120, 2)
-          result.current.addDeath()
+          result.current.addDeath(11, 'obsticle-4')
         })
       }).not.toThrow()
       expect(() => act(() => recordLevelAttempt(11, 300, 1))).not.toThrow()

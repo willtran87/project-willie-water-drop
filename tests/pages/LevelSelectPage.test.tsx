@@ -95,6 +95,20 @@ describe('LevelSelectPage', () => {
     localStorage.setItem('willie-water-drop', JSON.stringify({ progress, totalJumps: 0, totalDeaths: 0, facts: [] }))
     const { container } = render(<MemoryRouter initialEntries={['/levels?stop=1']}><LevelSelectPage /></MemoryRouter>)
     expect(container.querySelectorAll('.pipe-full')).toHaveLength(3)
-    expect(container.querySelectorAll('.pipe-dry')).toHaveLength(3)
+    // Three more levels, and then the way to the next stop
+    expect(container.querySelectorAll('.pipe-dry')).toHaveLength(4)
+  })
+
+  it('lets the water through to the next stop once that is open, with or without the bonus run', () => {
+    clear(...upTo(1))
+    const { container } = render(<MemoryRouter initialEntries={['/levels?stop=1']}><LevelSelectPage /></MemoryRouter>)
+    expect(container.querySelectorAll('.pipe-full')).toHaveLength(7)
+    expect(container.querySelectorAll('.pipe-dry')).toHaveLength(0)
+  })
+
+  it('has nowhere further to go from the last stop', () => {
+    clear(...upTo(5))
+    const { container } = render(<MemoryRouter initialEntries={['/levels?stop=5']}><LevelSelectPage /></MemoryRouter>)
+    expect(container.querySelectorAll('.pipe-full')).toHaveLength(6)
   })
 })

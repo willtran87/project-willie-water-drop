@@ -1,6 +1,6 @@
 import type Phaser from 'phaser'
 import { spriteSheet } from '../art/canvas'
-import { HYDRANTS, LAUGHING } from '../art/obstacles'
+import { HYDRANTS, LAUGHING, SMUG, SULKING } from '../art/obstacles'
 import { orderSheet } from '../art/studio'
 import { PLACES } from '../art/places'
 import { daySprite, FILM_SPRITES, isDaySprite, SPRITES } from '../art/sprites'
@@ -10,6 +10,8 @@ import type { LevelConfig } from '../types'
 
 const TRAFFIC = ['vroom-vroom_small', 'vroom-vroom_big', 'jet-small', 'jet-big', 'meter-van', 'utility-truck']
 const BLOOMING = Object.keys(SPRITES).filter(name => name.startsWith('bloom-'))
+/** What somebody looks like when they had the last laugh. They are only drawn if they did. */
+export const grudge = (kind: string) => `grudge-${kind}`
 interface Animation { key: string; sprite: string; repeat?: number }
 const ANIMATIONS: Animation[] = [
   { key: 'willie-run', sprite: 'willie' },
@@ -26,12 +28,15 @@ const ANIMATIONS: Animation[] = [
   { key: 'floating-water-meter', sprite: 'water-meter' },
   { key: 'floating-root-ball', sprite: 'root-ball' },
   ...Object.keys(HYDRANTS).flatMap(name => [{ key: `bob-${name}`, sprite: name }, { key: `startled-${name}`, sprite: `startled-${name}` }]),
+  ...Object.keys(SMUG).map(name => ({ key: grudge(name), sprite: grudge(name) })),
   { key: 'bird', sprite: 'bird' },
   { key: 'ducks', sprite: 'ducks' },
   { key: 'runaway-duck', sprite: 'runaway-duck' },
   { key: 'goose', sprite: 'goose' },
   ...BLOOMING.map(name => ({ key: name, sprite: name, repeat: 0 })),
   { key: 'periscope', sprite: 'periscope', repeat: 0 },
+  { key: 'leaky-tap', sprite: 'leaky-tap' },
+  { key: 'leaky-tap-shut', sprite: 'leaky-tap-shut', repeat: 0 },
   { key: 'anim-snowplow', sprite: 'snowplow' },
   { key: 'vroom-vroom', sprite: 'vroom-vroom_small' },
   { key: 'anim-vroom-big', sprite: 'vroom-vroom_big' },
@@ -42,9 +47,9 @@ const ANIMATIONS: Animation[] = [
 ]
 
 const DAYLIGHT_ONLY = ['water-fountain', 'traffic-cone', 'bird']
-const MENUS_ONLY = ['logo', 'town-wide', 'town-tall', 'flag', 'paper', 'grain', 'stars', 'hydrant-open', ...Object.keys(LAUGHING), ...Object.keys(FILM_SPRITES)]
+const MENUS_ONLY = ['logo', 'town-wide', 'town-tall', 'flag', 'paper', 'grain', 'stars', 'hydrant-open', ...Object.keys(LAUGHING), ...Object.keys(SULKING).map(name => `sulking-${name}`), ...Object.keys(FILM_SPRITES)]
 // What may turn up once a level is under way
-const EXTRAS = /^(startled-|rhyme-|bloom-|(hydrant-lid|r(unaway|ubber)-duck|goose|periscope|snowplow)$)/
+const EXTRAS = /^(startled-|grudge-|rhyme-|bloom-|(hydrant-lid|r(unaway|ubber)-duck|goose|periscope|snowplow|leaky-tap(-shut)?)$)/
 const NIGHT_ONLY = ['street-lamp', 'headlights', 'firefly']
 const LANDSCAPE = ['sky', 'sun', 'sun-face', 'tower-face', 'hills', 'town', 'landmark', 'road', 'lawn', 'ground', 'meadow', 'fringe', 'cloud-a', 'cloud-b', 'cloud-c']
 // What Willie does once a run is over, and how he waits for the next one
@@ -88,11 +93,12 @@ export function extraSprites(config: LevelConfig): string[][] {
   const hydrants = !isOnFoot ? [] : [...new Set(obstacleTypes)].filter(name => name in HYDRANTS)
   const rhyme = rhymeOf(config)
   return [
-    // The first level is over in ten seconds, so there is no time to lose
+    // The first level is over in ten seconds, so there is no time to lose. The ones already caught come along everywhere.
+    ['rubber-duck'],
     ...isBonus ? [] : [['rubber-duck', 'runaway-duck']],
     RHYMES[day][rhyme].map((_, sign) => signName(day, rhyme, sign)),
     ...hydrants.map(name => ['hydrant-lid', `startled-${name}`]),
-    ...isOnFoot ? [BLOOMING, ['snowplow']] : [],
+    ...isOnFoot ? [['leaky-tap', 'leaky-tap-shut'], BLOOMING, ['snowplow']] : [],
     ...isOnFoot && weather !== 'rain' ? [['goose']] : [],
     ...PLACES[day].river ? [['periscope']] : [],
   ]

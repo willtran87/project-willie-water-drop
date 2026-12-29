@@ -26,9 +26,10 @@ const mocks = vi.hoisted(() => ({
   completeLevel: vi.fn(),
   recordLevelAttempt: vi.fn(),
   addDeath: vi.fn(),
+  fixTaps: vi.fn(),
   getProgress: vi.fn(),
   isLevelUnlocked: vi.fn(() => true),
-  gameState: { progress: {} as Record<number, object>, facts: [] as string[] },
+  gameState: { progress: {} as Record<number, object>, facts: [] as string[], bumps: {} as Record<string, object> },
   keepScore: vi.fn(),
   meet: vi.fn(),
 }))
@@ -68,6 +69,7 @@ vi.mock('../../src/hooks/useGameProgress', () => ({
     keepScore: mocks.keepScore,
     addDeath: mocks.addDeath,
     meet: mocks.meet,
+    fixTaps: mocks.fixTaps,
     getProgress: mocks.getProgress,
     isLevelUnlocked: mocks.isLevelUnlocked,
     state: mocks.gameState,
@@ -103,6 +105,7 @@ describe('GamePage', () => {
     mocks.completeLevel.mockClear()
     mocks.recordLevelAttempt.mockClear()
     mocks.addDeath.mockClear()
+    mocks.fixTaps.mockClear()
     mocks.keepScore.mockClear()
     mocks.meet.mockClear()
     mocks.on.mockClear()
@@ -110,7 +113,7 @@ describe('GamePage', () => {
     mocks.emit.mockClear()
     mocks.getProgress.mockReset()
     mocks.setPendingLevel.mockClear()
-    mocks.gameState = { progress: {}, facts: [] }
+    mocks.gameState = { progress: {}, facts: [], bumps: {} }
   })
 
   afterEach(() => {
@@ -264,6 +267,38 @@ describe('GamePage', () => {
     mocks.getProgress.mockReturnValue({ completed: true, bestScore: 100, triviaCorrect: true, attempts: 1 })
     renderGame(51)
     expect(mocks.setPendingLevel).toHaveBeenLastCalledWith(51, 0)
+  })
+
+  it('says who got him, and keeps the score', async () => {
+    mocks.scoreState = { ...mocks.scoreState, score: 57, isRunning: false, isDead: true, hitBy: 'obsticle-4' }
+    mocks.gameState = { progress: {}, facts: [], bumps: { 'obsticle-4': { theirs: 7, willies: 0 } } }
+    renderGame(12)
+    expect(mocks.addDeath).toHaveBeenCalledWith(12, 'obsticle-4')
+    const sign = await screen.findByRole('dialog', { name: 'Bump!' })
+    expect(sign).toHaveTextContent('Gus got you. You scored 57 of the 200 you need.')
+    expect(sign).toHaveTextContent('Gus 7, Willie 0')
+  })
+
+  it('has whoever got him last sulk once he clears the level', () => {
+    mocks.scoreState = { ...mocks.scoreState, objectiveReached: true, score: 200, isRunning: false }
+    mocks.getProgress.mockReturnValue({ rival: 'obsticle-2' })
+    mocks.gameState = { progress: {}, facts: [], bumps: { 'obsticle-2': { theirs: 3, willies: 1 } } }
+    renderGame(12)
+    fireEvent.click(screen.getByText('Answer Correct'))
+    fireEvent.click(screen.getByText('Go on'))
+    expect(screen.getByRole('dialog', { name: 'Level cleared' })).toHaveTextContent('Pip and Squeak are sulking. Pip and Squeak 3, Willie 1.')
+  })
+
+  it('counts each leaky tap once', () => {
+    const shut = (taps: number) => { mocks.scoreState = { ...mocks.scoreState, taps } }
+    shut(0)
+    const { rerender } = renderGame(12)
+    for (const taps of [1, 1, 2, 0, 1]) {
+      shut(taps)
+      rerender(gameAt(12))
+    }
+    // The last one was in another run
+    expect(mocks.fixTaps.mock.calls).toEqual([[1], [1], [1]])
   })
 
   it('celebrates after correct trivia, then goes on to the next level or back to the map', () => {

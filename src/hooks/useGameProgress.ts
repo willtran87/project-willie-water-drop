@@ -1,7 +1,8 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import type { GameState, LevelProgress } from '../types'
+import type { GameState, LevelProgress, Tally } from '../types'
 import { CAST, metSoFar, newFaces } from '../data/cast'
 import { getLevelById, isUnlocked, levels } from '../data/levels'
+import { NO_BUMPS, RIVALS } from '../data/hydrants'
 import { getQuestions } from '../data/trivia'
 import { load, save } from '../storage'
 
@@ -9,11 +10,13 @@ const STORAGE_KEY = 'willie-water-drop'
 const HAS_DUCK = new Set(levels.filter(level => !level.isBonus).map(({ id }) => id))
 /** How many runaway rubber ducks there are. */
 export const DUCK_COUNT = HAS_DUCK.size
-const EMPTY_STATE: GameState = { progress: {}, totalJumps: 0, totalDeaths: 0, facts: [], ducks: [], met: [] }
+const EMPTY_STATE: GameState = { progress: {}, totalJumps: 0, totalDeaths: 0, facts: [], ducks: [], met: [], bumps: {}, taps: 0 }
 
 function normalizeNumber(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0
 }
+
+const isRival = (value: unknown) => typeof value === 'string' && value in RIVALS
 
 function normalizeState(value: unknown): GameState {
   if (!value || typeof value !== 'object') return EMPTY_STATE
@@ -32,6 +35,7 @@ function normalizeState(value: unknown): GameState {
         bestScore: normalizeNumber(entry.bestScore),
         triviaCorrect: entry.triviaCorrect === true,
         attempts: normalizeNumber(entry.attempts),
+        ...isRival(entry.rival) && { rival: entry.rival },
       }
     })
   }
@@ -40,6 +44,8 @@ function normalizeState(value: unknown): GameState {
   const cleared = Object.keys(progress).filter(id => progress[Number(id)].triviaCorrect).flatMap(id => getQuestions(Number(id))[0]?.id ?? [])
   const ducks = Array.isArray(raw.ducks) ? raw.ducks.filter(id => HAS_DUCK.has(id)) : []
   const met = Array.isArray(raw.met) ? raw.met.filter(id => CAST.some(member => member.id === id)) : []
+  const bumps = Object.entries(raw.bumps ?? {}).filter(([kind]) => isRival(kind))
+    .map(([kind, tally]) => [kind, { theirs: normalizeNumber(tally?.theirs), willies: normalizeNumber(tally?.willies) }])
   const saved = Array.isArray(raw.facts) ? raw.facts.filter(id => typeof id === 'string') : []
 
   return {
@@ -51,6 +57,8 @@ function normalizeState(value: unknown): GameState {
     ducks: [...new Set(ducks)],
     // Nobody used to keep count of them
     met: [...new Set([...met, ...metSoFar(progress, ducks)])],
+    bumps: Object.fromEntries(bumps),
+    taps: normalizeNumber(raw.taps),
   }
 }
 
@@ -109,20 +117,36 @@ export function keepScore(levelId: number, score: number) {
   if (score > (currentState().progress[levelId]?.bestScore ?? 0)) update(state => withLevel(state, levelId, score, () => ({})))
 }
 
-/** Counts a run that reached its target. Only the right answer clears the level. */
-export function completeLevel(levelId: number, score: number, triviaCorrect: boolean, jumps = 0, questionId?: string) {
-  update(state => ({
-    ...withLevel(state, levelId, score, before => ({
-      completed: triviaCorrect || before.completed,
-      triviaCorrect: triviaCorrect || before.triviaCorrect,
-      attempts: before.attempts + 1,
-    })),
-    totalJumps: state.totalJumps + jumps,
-    facts: triviaCorrect && questionId && !state.facts.includes(questionId) ? [...state.facts, questionId] : state.facts,
-  }))
+const withBump = ({ bumps }: GameState, kind: string, side: keyof Tally): GameState['bumps'] => {
+  const tally = bumps[kind] ?? NO_BUMPS
+  return { ...bumps, [kind]: { ...tally, [side]: tally[side] + 1 } }
 }
 
+/** Counts a run that reached its target. Only the right answer clears the level, and gets the better of whoever was in the way. */
+export function completeLevel(levelId: number, score: number, triviaCorrect: boolean, jumps = 0, questionId?: string) {
+  update(state => {
+    const rival = triviaCorrect ? rivalAt(levelId) : undefined
+    return {
+      ...withLevel(state, levelId, score, before => ({
+        completed: triviaCorrect || before.completed,
+        triviaCorrect: triviaCorrect || before.triviaCorrect,
+        attempts: before.attempts + 1,
+        ...rival && { rival: undefined },
+      })),
+      totalJumps: state.totalJumps + jumps,
+      facts: triviaCorrect && questionId && !state.facts.includes(questionId) ? [...state.facts, questionId] : state.facts,
+      bumps: rival ? withBump(state, rival, 'willies') : state.bumps,
+    }
+  })
+}
+
+/** Whoever had the last laugh in a level that Willie has still to get the better of. */
+export const rivalAt = (levelId: number) => currentState().progress[levelId]?.rival
+
 export const isDuckFound = (levelId: number) => currentState().ducks.includes(levelId)
+
+/** How many rubber ducks are following Willie around. */
+export const countDucks = () => currentState().ducks.length
 
 /** Keeps the rubber duck of a level, whatever becomes of the rest of the run. */
 export function catchDuck(levelId: number) {
@@ -134,8 +158,19 @@ export function meet(sprites: readonly string[]) {
   if (newFaces(sprites, currentState().met).length > 0) update(state => ({ ...state, met: [...state.met, ...newFaces(sprites, state.met)] }))
 }
 
-export function addDeath() {
-  update(state => ({ ...state, totalDeaths: state.totalDeaths + 1 }))
+export const countTaps = () => currentState().taps
+
+/** Counts leaky taps that have been shut off. */
+export function fixTaps(count: number) {
+  update(state => ({ ...state, taps: state.taps + count }))
+}
+
+/** Counts a bump, and remembers what Willie ran into. */
+export function addDeath(levelId: number, kind?: string) {
+  update(state => ({
+    ...isRival(kind) ? { ...withLevel(state, levelId, 0, () => ({ rival: kind })), bumps: withBump(state, kind!, 'theirs') } : state,
+    totalDeaths: state.totalDeaths + 1,
+  }))
 }
 
 export function eraseProgress() {
@@ -152,5 +187,5 @@ export function useGameProgress() {
   }, [state])
   const getProgress = useCallback((levelId: number): LevelProgress | undefined => state.progress[levelId], [state])
 
-  return { state, isLevelUnlocked, getProgress, recordLevelAttempt, keepScore, completeLevel, catchDuck, meet, addDeath, eraseProgress }
+  return { state, isLevelUnlocked, getProgress, recordLevelAttempt, keepScore, completeLevel, catchDuck, meet, fixTaps, addDeath, eraseProgress }
 }

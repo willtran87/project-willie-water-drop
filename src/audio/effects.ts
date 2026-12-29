@@ -125,6 +125,18 @@ const EFFECTS = {
     }
     chordNow('c6').concat(chordNow('c7')[0]).forEach((pitch, i) => INSTRUMENTS.marimba(out, at + 0.24 + i * 0.07, frequency(pitch), 0.2, 0.1))
   },
+  /** A leaky tap, which keeps better time than it should, and is in tune as well. */
+  leak(out, at) {
+    drop(out, at, frequency(chordNow('c6')[0]) / 1.5, 0.2, 0.07)
+  },
+  /** A rusty handle going round, and what a relief that is. */
+  shutOff(out, at) {
+    for (const [i, pitch] of [820, 980, 1180].entries()) {
+      tone(out, at + i * 0.075, { wave: 'sawtooth', pitch, to: pitch * 1.3, glide: 0.05, attack: 0.012, decay: 0.05, level: 0.04 })
+    }
+    INSTRUMENTS.woodblock(out, at + 0.24, 520, 0, 0.3)
+    chordNow('c5').concat(chordNow('c6')[0]).forEach((pitch, i) => INSTRUMENTS.marimba(out, at + 0.28 + i * 0.06, frequency(pitch), 0.2, 0.13))
+  },
   /** A puff of steam, which is as close as it gets to a jump. */
   puff(out, at) {
     joinIn(out, at, 1)

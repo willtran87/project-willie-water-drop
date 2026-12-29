@@ -60,8 +60,8 @@ function LevelView({ level }: { level: LevelConfig }) {
   useSong(DAY_SONGS[level.day])
   useScreenName(`${DAY_INFO[level.day].title}: ${LEVEL_NAMES[level.levelInDay]}`)
   useRain(level.weather === 'rain')
-  const { isDead, hitBy, objectiveReached, score, jumps, startedFrom, isRunning, duckAt } = useScores()
-  const { completeLevel, recordLevelAttempt, keepScore, catchDuck, addDeath, getProgress, state } = useGameProgress()
+  const { isDead, hitBy, objectiveReached, score, jumps, startedFrom, isRunning, duckAt, taps, tapAt, tapAheadAt } = useScores()
+  const { completeLevel, recordLevelAttempt, keepScore, catchDuck, fixTaps, addDeath, getProgress, state } = useGameProgress()
 
   useMeetings(level, isRunning)
 
@@ -76,6 +76,8 @@ function LevelView({ level }: { level: LevelConfig }) {
   const [onlyQuestionLeft] = useState(() => isOnlyQuestionLeft(level, getProgress(level.id)))
   const [wasComplete] = useState(() => ({ stop: isComplete(state.progress, level.day), game: isComplete(state.progress) }))
   const isStopDone = !wasComplete.stop && isComplete(state.progress, level.day)
+  // Whoever had the last laugh, once Willie has got the better of them
+  const [beaten, setBeaten] = useState<string>()
   const attemptRecordedRef = useRef(false)
   const latestAttemptRef = useRef({
     score: 0,
@@ -139,12 +141,19 @@ function LevelView({ level }: { level: LevelConfig }) {
       attemptRecordedRef.current = true
       latestAttemptRef.current.shouldRecord = false
       recordLevelAttempt(level.id, score, jumps)
-      addDeath()
+      addDeath(level.id, hitBy)
     }
-  }, [isDead, level, score, jumps, recordLevelAttempt, addDeath])
+  }, [isDead, hitBy, level, score, jumps, recordLevelAttempt, addDeath])
 
   const hasDuck = duckAt !== undefined
   useEffect(() => { if (hasDuck) catchDuck(level.id) }, [hasDuck, level, catchDuck])
+
+  const savedTapsRef = useRef(0)
+  useEffect(() => {
+    const more = taps - savedTapsRef.current
+    savedTapsRef.current = taps
+    if (more > 0) fixTaps(more)
+  }, [taps, fixTaps])
 
   const handleTriviaAnswer = useCallback((correct: boolean) => {
     gameEventEmitter.emit(GameEvents.TRIVIA_ANSWERED, correct)
@@ -152,8 +161,9 @@ function LevelView({ level }: { level: LevelConfig }) {
     if (!correct) return
     attemptRecordedRef.current = true
     latestAttemptRef.current.shouldRecord = false
+    setBeaten(getProgress(level.id)?.rival)
     completeLevel(level.id, score, true, jumps, triviaQuestion?.id)
-  }, [level, score, jumps, triviaQuestion, completeLevel])
+  }, [level, score, jumps, triviaQuestion, completeLevel, getProgress])
 
   const handleTriviaContinue = useCallback(() => {
     setShowTrivia(false)
@@ -212,7 +222,7 @@ function LevelView({ level }: { level: LevelConfig }) {
   return (
     <main className="screen">
       <PhaserGame className="h-full w-full" />
-      <HudOverlay level={level} score={score} startedFrom={startedFrom} duckAt={duckAt} best={best} onPause={isRunning && pause !== 'paused' ? handlePause : undefined} />
+      <HudOverlay level={level} score={score} startedFrom={startedFrom} duckAt={duckAt} tapAt={tapAt} tapAheadAt={tapAheadAt} best={best} onPause={isRunning && pause !== 'paused' ? handlePause : undefined} />
       <LevelIntro level={level} best={best} onlyQuestionLeft={onlyQuestionLeft} started={isRunning} />
       {pause === 'counting-in' && <ResumeCountdown onDone={handleResume} />}
       {/* A run can end in the same moment as it is paused */}
@@ -228,6 +238,8 @@ function LevelView({ level }: { level: LevelConfig }) {
           score={score}
           jumps={startedFrom ? undefined : jumps}
           progress={state.progress}
+          beaten={beaten}
+          bumps={state.bumps}
           isStopDone={isStopDone}
           isLast={!wasComplete.game && isComplete(state.progress)}
           // Another stop opens on its map, to see where Willie has got to
@@ -237,7 +249,7 @@ function LevelView({ level }: { level: LevelConfig }) {
         />
       )}
       {isDead && (
-        <GameOverOverlay hitBy={hitBy} level={level} score={score} best={best} onRestart={handleCarryOn} onExit={handleExit} />
+        <GameOverOverlay hitBy={hitBy} bumps={state.bumps} level={level} score={score} best={best} onRestart={handleCarryOn} onExit={handleExit} />
       )}
     </main>
   )

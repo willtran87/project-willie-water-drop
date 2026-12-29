@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { HYDRANT_FRAMES, HYDRANTS, LAUGH_FRAMES, LAUGHING, LIDS, METER_FRAMES, renderRootBall, renderWaterMeter, ROOT_FRAMES, STARTLED_FRAMES, whoLaughs } from '../../src/art/obstacles'
+import { HYDRANT_FRAMES, HYDRANTS, LAUGH_FRAMES, LAUGHING, LIDS, METER_FRAMES, renderRootBall, renderWaterMeter, ROOT_FRAMES, SMUG, STARTLED_FRAMES, SULKING, whoLaughs } from '../../src/art/obstacles'
+import { LEAK_FRAMES, renderLeakyTap, renderShutTap, SHUT_FRAMES, TAP_SIZE } from '../../src/art/taps'
 import { atDensity, type Raster } from '../../src/art/raster'
 import { SPRITES } from '../../src/art/sprites'
 import { DRIVE_FRAMES, renderJetBig, renderJetSmall, renderJetWillie, renderMeterVan, renderStepVanBig, renderStepVanSmall, renderUtilityTruck } from '../../src/art/vehicles'
@@ -46,6 +47,26 @@ describe('what Willie dodges and drives', () => {
       expect(above).toBeGreaterThan(20)
       expect(above).toBeLessThan(calm.height)
     }
+  })
+
+  it.each(Object.keys(SMUG))('keeps %s the same size when it is smug, and all of it in the picture when it sulks', kind => {
+    const { frames: count, render } = SMUG[kind]
+    expect(count).toBe(SPRITES[kind].frames)
+    const [smug, usual] = [render(0), SPRITES[kind].render(0)]
+    expect([smug.width, smug.height]).toEqual([usual.width, usual.height])
+    expect(cutOff(smug)).toEqual(kind in HYDRANTS ? ['bottom'] : [])
+    for (const draw of frames(HYDRANT_FRAMES, SULKING[kind])) expect(cutOff(draw()).filter(side => side !== 'bottom')).toEqual([])
+  })
+
+  it('stands a tap on the bottom edge, with its handle where Willie lands', () => {
+    for (const draw of [...frames(LEAK_FRAMES, renderLeakyTap), ...frames(SHUT_FRAMES, renderShutTap)]) {
+      const picture = draw()
+      expect([picture.width, picture.height]).toEqual([TAP_SIZE.width, TAP_SIZE.height])
+      expect(cutOff(picture).filter(side => side !== 'bottom')).toEqual([])
+    }
+    const { data, width, height } = renderLeakyTap(0)
+    const top = Array.from({ length: height }, (_, y) => y).find(y => data[(y * width + TAP_SIZE.middle) * 4 + 3] > 200)!
+    expect(Math.abs(height - top - TAP_SIZE.handle)).toBeLessThan(5)
   })
 
   it.each([
