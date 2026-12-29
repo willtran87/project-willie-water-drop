@@ -524,8 +524,125 @@ a.icon-button:active {
 @media (height < 520px) {
   .credit { bottom: 0.1rem; font-size: 0.8rem; }
   .logo { margin-top: 7.5dvh; font-size: 19.5dvh; }
-  .title-menu { grid-template-columns: auto auto auto; width: auto; align-items: center; margin-top: 5dvh; }
-  .title-menu .button-large { grid-column: auto; padding: 0.5rem 1.6rem 0.4rem; font-size: 1.9rem; }
+  .title-menu { grid-template-columns: none; grid-auto-flow: column; width: auto; align-items: center; margin-top: 5dvh; }
+  .title-menu .button { grid-column: auto; }
+  .title-menu .button-large { padding: 0.5rem 1.6rem 0.4rem; font-size: 1.9rem; }
+}
+
+/* The menu of somebody who has found a fact has one more button to fit in */
+@media (height < 520px) and (width < 740px) {
+  .title-menu-full { gap: 0.6rem; }
+  .title-menu-full .button:not(.button-large) { padding-inline: 0.55rem; font-size: 1.15rem; }
+  .title-menu-full .button-large { padding-inline: 1rem; font-size: 1.6rem; }
+}
+
+@media (width < 640px) and (520px <= height < 640px) {
+  .title-menu-full { gap: 0.8rem 0.75rem; }
+  .title-menu-full .button { padding-block: 0.35rem 0.3rem; }
+}
+
+/* ---- The opening, a film with black above and below the picture ---- */
+
+.opening {
+  background: #000;
+  color: var(--color-cream);
+}
+
+.opening-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Low in the picture, where it is mostly ground */
+.opening-captions {
+  position: absolute;
+  inset-inline: 1rem;
+  bottom: calc(var(--bar) + 1.6dvh);
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.opening-caption {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 5.6dvh, 3.4rem);
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
+  letter-spacing: 0.02em;
+  -webkit-text-stroke: 0.2em var(--color-ink);
+  paint-order: stroke fill;
+  animation: caption-in 0.5s ease-out;
+}
+
+@keyframes caption-in {
+  from { opacity: 0; transform: translateY(0.35em); }
+}
+
+/* On an upright phone there is more black than picture, so the words go there */
+@media (max-aspect-ratio: 4/5) {
+  .opening-captions { top: calc(100% - var(--bar) + 1.2rem); bottom: auto; }
+  .opening-caption { font-size: clamp(1.5rem, 7.6vw, 3rem); }
+}
+
+.opening-title {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.opening-title .logo {
+  margin: 0;
+  font-size: min(17vw, 25dvh);
+  animation: title-slam 0.42s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes title-slam {
+  0% { opacity: 0; transform: scale(3.4) rotate(5deg); }
+  55% { opacity: 1; transform: scale(0.93) rotate(-1deg); }
+  78% { transform: scale(1.035); }
+}
+
+.opening-gate {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(1rem, 4dvh, 2rem);
+  padding: 1.5rem;
+  text-align: center;
+  animation: appear 0.8s ease-out;
+}
+
+.opening-gate .headline { text-wrap: balance; }
+
+.opening-buttons { opacity: 0.6; transition: opacity 0.2s; }
+.opening-buttons:hover, .opening-buttons:focus-within { opacity: 1; }
+
+/* A thin line of water that fills up */
+.opening-wait {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: min(60vw, 16rem);
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: rgb(125 176 242 / 0.22);
+  translate: -50% -50%;
+}
+
+.opening-wait span {
+  display: block;
+  height: 100%;
+  background: #4b86e1;
+  transform-origin: 0 50%;
+  transition: scale 0.2s;
 }
 
 /* A landscape comes into view in one piece, once all of it has been drawn */
@@ -755,6 +872,7 @@ a.icon-button:active {
 @media (width < 640px) {
   .title-screen { --tower: -3%; --sun-drop: 92; }
   .title-tower { translate: 0 max(0px, 24.2rem - 46dvh); }
+  .title-screen:has(.title-menu-full) .title-tower { translate: 0 max(0px, 28.6rem - 46dvh); }
   .ending { --tower: -3%; --sun-drop: 84; }
   .ending-tower { translate: 0 calc(var(--u) * 88); }
 }

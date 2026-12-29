@@ -64,6 +64,7 @@ src/
     maps.ts                # The map of the town, one of each stop, and the way through them
     backdrop.ts            # Sky, hills, town, river, road, ground, puddles and rain for each stop
     weather.ts             # How each kind of weather changes the light
+    film.ts                # What only the opening needs: the main from the inside, valves, a tap and the other drops
     sprites.ts             # List of sprites by name
     sheet.ts               # Draws one sprite, with all its frames, as plain pixels
     canvas.ts              # Turns sprites into images for Phaser and React
@@ -76,6 +77,15 @@ src/
     effects.ts             # Jumps, splashes, fanfares, buttons and water
     music.ts               # Plays the songs, and builds them up during a level
     mixer.ts               # Loudness, echo and the underwater muffle
+  opening/                 # The film that opens the game
+    script.ts              # When everything happens, and the captions
+    shots.ts               # The shots, from first to last, and every sprite they need
+    set.ts                 # The town, the main, the storm and those who play in them
+    stage.ts               # The camera, light, splashes, and sprites kept ready for it
+    score.ts               # The music, written down like the songs
+    sounds.ts              # Drips, slamming valves, thunder, the truck...
+    orchestra.ts           # Plays both in step with the film
+    projector.ts           # Shows the film as sharply as the device can manage
   game/
     textures.ts            # Registers a level's sprites and animations with Phaser
     layout.ts              # Picture size and shape, and sharper drawing on high-resolution screens
@@ -100,6 +110,7 @@ src/
       TriviaModal.tsx      # Trivia question UI
       LevelClearedOverlay.tsx # Win screen and next level, with a celebration for a whole stop
     ui/
+      Logo.tsx             # The name of the game
       Water.tsx            # Water that rises and drains between screens
       Sign.tsx             # Paper card for menus, questions and results, often with a character on top
       Film.tsx             # Grain of old film over every screen, and the paper the menus are painted on
@@ -115,6 +126,8 @@ src/
       Scene.tsx            # A stop's landscape for the menus in any weather, still or moving
       whenDrawn.ts         # Waits until the screen's pictures are complete
   pages/
+    Guard.tsx              # Asks whether to play the opening or skip it, every time the game is loaded
+    OpeningPage.tsx        # The opening, with that question, its captions and a way out
     TitlePage.tsx          # Title screen and main menu
     LevelSelectPage.tsx    # Map of the town, and one for each stop
     FactsPage.tsx          # Every water fact the player has found, on slips of paper taped to the table
@@ -151,6 +164,10 @@ public/
 ```
 
 ## Gameplay
+
+### The Opening
+
+Every time the game is loaded, it first asks whether to play a 90-second film or skip it: the night the water stopped, and how the last drop in town set out to open the valves again. Either way, the title screen comes next, even if a level was loaded. The film can also be skipped at any time while it plays, with **Skip** or Escape, and seen again with **Replay opening** on the title screen. Players who have asked their device for less movement see a steadier version.
 
 ### Controls
 
@@ -238,7 +255,16 @@ There are no sound files. Songs are written as text in `src/audio/songs.ts` and 
 - Rain is heard behind the music on rainy levels, even with the music turned off.
 - Whenever water or a sign covers the game, the music and the rain are muffled as if under water.
 - Fanfares, and the sad trombone after a bump, are tuned to the key of the song that is playing.
-- Browsers only allow sound once the player has pressed something, so the title screen is silent until then.
+- Browsers only allow sound once the player has pressed something, which the choice before the opening takes care of.
+
+### The Opening Film
+
+The opening isn't a video. It is drawn live from the game's own sprites, and every frame depends on nothing but the time, so `film(stage, t)` in `src/opening/shots.ts` can show any moment of it.
+
+- The music has 96 beats a minute, or 192 once Willie starts running, and every cut falls on a beat. Change times in `src/opening/script.ts`, which the pictures, the music and the sounds all share.
+- The film follows the clock of the music, so the two can't drift apart.
+- It starts once the sprites for its first half are ready. The rest are drawn while it plays.
+- Sprites are kept on the graphics card. A device that still can't keep up gets a picture with fewer pixels.
 
 ### Canvas Sizing
 

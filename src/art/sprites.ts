@@ -1,6 +1,7 @@
 import type { Raster } from './raster'
 import { renderFringe, renderGround, renderHills, renderGrain, renderLawn, renderMeadow, renderPaper, renderPuddle, renderRain, renderRiver, renderRoad, renderSky, renderTown } from './backdrop'
 import { BIRD_FRAMES, DUCK_FRAMES, renderBird, renderDucks, renderFirefly, renderPuff } from './critters'
+import { DRIP_FRAMES, LAST_DROP_FRAMES, renderDrip, renderEarth, renderGate, renderHousing, renderLastDrop, renderMain, renderScaredDrip, renderTap, renderWheel } from './film'
 import { renderHeadlights, renderLandmark, renderStreetLamp } from './landmarks'
 import { renderFlag, renderMap } from './maps'
 import { HYDRANT_FRAMES, HYDRANTS, LAUGH_FRAMES, LAUGHING, METER_FRAMES, renderRootBall, renderShadow, renderTrafficCone, renderWaterMeter, ROOT_FRAMES } from './obstacles'
@@ -44,6 +45,7 @@ const DAY_SPRITES: Record<string, (day: number) => Raster> = {
   'meadow': day => renderMeadow(day, seed),
   'fringe': day => renderFringe(day, seed),
   'puddle': renderPuddle,
+  'earth': renderEarth,
   'cloud-a': day => renderCloud(0, day),
   'cloud-b': day => renderCloud(1, day),
   'cloud-c': day => renderCloud(2, day),
@@ -63,6 +65,21 @@ const MOVING_DAY_SPRITES: Record<string, (day: number) => Sprite> = {
   'sun-shocked': day => animated(SUN_FRAMES.shocked, 12, frame => renderSunFace(day, 'shocked', frame)),
   'sun-cheering': day => animated(SUN_FRAMES.cheering, 12, frame => renderSunFace(day, 'cheering', frame)),
   'tower-face': day => animated(TOWER_FACE_FRAMES, 6, frame => renderTowerFace(day, frame)),
+}
+
+/** Whatever only the opening shows. */
+export const FILM_SPRITES: Record<string, Sprite> = {
+  'willie-afraid': willie('afraid', 12),
+  'willie-resolved': willie('resolved', 10),
+  'drip': animated(DRIP_FRAMES, 12, renderDrip),
+  'drip-scared': animated(DRIP_FRAMES, 14, renderScaredDrip),
+  'last-drop': animated(LAST_DROP_FRAMES, 1, renderLastDrop),
+  'main': still(renderMain),
+  'gate': still(renderGate),
+  'housing': still(renderHousing),
+  'wheel': still(renderWheel),
+  'tap': still(renderTap),
+  'street-lamp-out': still(() => renderStreetLamp(false)),
 }
 
 export const daySprite = (name: string, day: number) => `${name}-${day}`
@@ -119,8 +136,10 @@ export const SPRITES: Record<string, Sprite> = {
   'signpost': still(renderSignpost),
   'traffic-cone': still(renderTrafficCone),
   'water-fountain': still(renderFountain),
-  'street-lamp': still(renderStreetLamp),
+  'street-lamp': still(() => renderStreetLamp()),
   'headlights': still(renderHeadlights),
+
+  ...FILM_SPRITES,
 
   ...Object.fromEntries([1, 2, 3, 4, 5].flatMap(day => [
     ...Object.entries(DAY_SPRITES).map(([name, render]) => [daySprite(name, day), still(() => render(day))]),

@@ -9,6 +9,7 @@ import { useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices, howToJump } from '../hooks/useMenuKeys'
 import { useDrawAhead } from '../hooks/useSpriteImage'
 import { getContinueLevel, isComplete } from '../data/levels'
+import { Logo } from '../components/ui/Logo'
 import { SettingButton } from '../components/ui/SettingButton'
 import { FullScreenIcon, LeaveFullScreenIcon } from '../components/ui/icons'
 import { Character, css, Prop, Scene, Strip, units } from '../components/ui/Scene'
@@ -83,17 +84,6 @@ function RunningScene({ level: { day, weather, playerType } }: { level: LevelCon
         <Prop name="obsticle-1" left={units(735)} scale={1.15} shadow />
       </Strip>
     </Scene>
-  )
-}
-
-/** The name of the game, with drops of water for the dots. */
-function Logo() {
-  const drop = <span className="logo-i">ı<Sprite name="logo" className="logo-drop" style={{ width: '0.27em', height: 'auto' }} /></span>
-  return (
-    <h1 aria-label="Willie Water Drop" className="logo">
-      <span aria-hidden="true">W{drop}ll{drop}e</span>
-      <span aria-hidden="true">Water Drop</span>
-    </h1>
   )
 }
 
@@ -216,10 +206,11 @@ export function TitlePage() {
       <RunningScene level={level} />
       <div className="relative flex h-full flex-col items-center px-5 text-center">
         <Logo />
-        <div className="title-menu">
+        <div className={`title-menu ${hasFacts ? 'title-menu-full' : ''}`}>
           <GoLink to="/levels" ref={play} className="button button-primary button-large col-span-2">Play</GoLink>
-          <button onClick={() => setSign('how')} className={`button ${hasFacts ? '' : 'col-span-2'}`}>How to play</button>
+          <button onClick={() => setSign('how')} className="button">How to play</button>
           {hasFacts && <GoLink to="/facts" className="button">Water facts</GoLink>}
+          <GoLink to="/opening" className={`button ${hasFacts ? 'col-span-2' : ''}`}>Replay opening</GoLink>
         </div>
         <button onClick={() => setSign('about')} className="credit" style={{ background: css(DAY_INKS[level.day].verge[0]) }}>
           Made for Drinking Water Week in Bloomington, Minnesota
