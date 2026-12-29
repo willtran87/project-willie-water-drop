@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { WaterTransitions } from '../../src/components/ui/Water'
 import { levels } from '../../src/data/levels'
 import { EndingPage } from '../../src/pages/EndingPage'
+import { FactsPage } from '../../src/pages/FactsPage'
 import { LevelSelectPage } from '../../src/pages/LevelSelectPage'
 import { TitlePage } from '../../src/pages/TitlePage'
 
@@ -18,6 +19,7 @@ const open = (path = '/') => render(
         <Route path="/" element={<TitlePage />} />
         <Route path="/levels" element={<LevelSelectPage />} />
         <Route path="/ending" element={<EndingPage />} />
+        <Route path="/facts" element={<FactsPage />} />
       </Routes>
     </WaterTransitions>
   </MemoryRouter>,
@@ -103,6 +105,30 @@ describe('title screen and level map', () => {
       open('/levels')
       for (const day of [1, 2, 3, 4, 5]) expect(screen.getByLabelText(new RegExp(`^Day ${day},.*, complete$`))).toBeInTheDocument()
     })
+  })
+
+  it('collects the facts, and opens at the latest', () => {
+    open()
+    expect(screen.queryByText('Water facts')).not.toBeInTheDocument()
+    cleanup()
+
+    const done = { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 }
+    localStorage.setItem('willie-water-drop', JSON.stringify({ progress: { 11: done, 21: done, 22: done }, facts: ['11-1', '21-1', '22-1', '22-2', '22-3'] }))
+    open()
+    expect(screen.getByRole('link', { name: 'Water facts' })).toHaveAttribute('href', '/facts')
+    cleanup()
+
+    open('/facts')
+    expect(screen.getByLabelText(/^Day 2,/)).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByText(/^5 of 75 found/)).toBeInTheDocument()
+    expect(screen.getByText('Evaporation')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Play again for another' })).toHaveAttribute('href', '/game/21')
+    expect(screen.getByRole('link', { name: 'Play to find one' })).toHaveAttribute('href', '/game/23')
+    expect(screen.getByText('Clear level 4 first')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByLabelText(/^Day 1,/))
+    expect(screen.getByText('Less than 1%')).toBeInTheDocument()
+    expect(screen.queryByText('Evaporation')).not.toBeInTheDocument()
   })
 
   it('starts again from Day 1, but only after asking', () => {

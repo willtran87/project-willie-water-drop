@@ -1,4 +1,4 @@
-import { isOff, onSettingsChange } from './settings'
+import { isOff, onSettingsChange } from '../settings'
 
 export interface Mixer {
   context: BaseAudioContext

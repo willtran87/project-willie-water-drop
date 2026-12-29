@@ -3,7 +3,7 @@ import { ball, cylinder, flat, paintSprite, ramp, rounded, vertical, type Painte
 import { createRandom } from './noise'
 
 export const METER_FRAMES = 12
-export const ROOT_FRAMES = 4
+export const ROOT_FRAMES = 8
 
 const RED = ramp('#8a1f27', '#c93833', '#e2604f')
 const RED_SHADE = ramp('#7f2026')
@@ -57,56 +57,87 @@ export const HYDRANTS: Record<string, () => Raster> = {
   'obsticle-6': row(150, 98, [24, TALL], [60, 0.62], [96, TALL], [132, 0.62]),
 }
 
-/** A tumbling water meter: a glass dial in a brass body between two pipe unions. */
+/** The number wheels of a meter, reading 0457, as strokes on a grid two wide and four high. */
+const METER_DIGITS: readonly Point[][] = [
+  [[0, 0], [2, 0], [2, 4], [0, 4], [0, 0]],
+  [[2, 4], [2, 0], [0, 2.6], [2.4, 2.6]],
+  [[2, 0], [0, 0], [0, 1.8], [2, 1.8], [2, 4], [0, 4]],
+  [[0, 0], [2, 0], [0.8, 4]],
+]
+
+/** A tumbling water meter: a length of pipe with a cast body, bolted down, and a row of number wheels on top. */
 export function renderWaterMeter(frame: number): Raster {
-  const brass = ramp('#8c5a24', '#c98f3d', '#edc678')
-  const dial = ramp('#dfe6e8', '#fbfaf5')
-  const needle = ramp('#cf4039')
+  const bronze = ramp('#7d4a22', '#b9783a', '#e2ae6c')
+  const steel = ramp('#5d6b78', '#9aa8b2', '#dbe3e6')
+  const face = ramp('#dfe6e8', '#fbfaf5')
+  const hand = ramp('#cf4039')
   return paintSprite(90, 90, p => {
     for (const side of [-1, 1]) {
       const span = (from: number, to: number, half: number, r: number) =>
         rect(Math.min(side * from, side * to), -half, Math.max(side * from, side * to), half, r)
-      p.paint(span(16, 40, 6, 1.5), brass, rounded(8))
-      p.paint(span(26, 31, 8.6, 1.5), brass, rounded(9))
-      p.paint(span(36, 41, 8, 1.5), brass, rounded(9))
+      // Pipe, then the six-sided nut that joins it to the meter
+      p.paint(span(30, 43, 9.5, 1), steel, vertical(-10, 10, 1, 0.05))
+      p.paint(span(25, 35, 14, 1.6), bronze, vertical(-14, 14, 0.95, 0.1))
+      p.paint(span(25.6, 34.4, 5.2, 0.4), bronze, flat(0.72))
+      for (const y of [-5.2, 5.2]) p.paint(line(side * 25.6, y, side * 34.4, y, 0.5), bronze, flat(0))
     }
-    p.paint(circle(0, 0, 21), brass, rounded(12))
-    p.paint(circle(0, 0, 16.4), brass, flat(0))
-    p.paint(circle(0, 0, 15.2), dial, vertical(-15, 15, 0.4, 1))
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2
-      const inner = i % 3 === 0 ? 10.4 : 11.8
-      p.paint(line(Math.cos(a) * inner, Math.sin(a) * inner, Math.cos(a) * 13, Math.sin(a) * 13, 0.55), INK)
+    // The body, with a bolt at each corner
+    p.paint(rect(-27, -21, 27, 21, 9), bronze, rounded(9))
+    for (const [x, y] of [[-21, -15], [21, -15], [-21, 15], [21, 15]]) {
+      p.paint(circle(x, y, 3), bronze, flat(0))
+      p.paint(circle(x - 0.4, y - 0.5, 2.2), steel, ball(x, y, 2.6, 2.6))
     }
-    p.paint(line(-2, 3, 4.6, -8.6, 1, 0.5), needle)
-    p.paint(circle(0, 0, 1.9), INK)
+    p.paint(rect(-18.5, -17.5, 18.5, 17.5, 8), bronze, flat(0.05))
+    p.paint(rect(-17, -16, 17, 16, 7), face, vertical(-16, 16, 0.4, 1))
+    // Number wheels
+    p.paint(rect(-14.4, -10.4, 14.4, 2, 1.4), INK)
+    METER_DIGITS.forEach((strokes, i) => {
+      const left = -13.2 + i * 6.8
+      p.paint(rect(left, -9.2, left + 6, 0.8, 0.5), WHITE)
+      p.paint(polyline(strokes.map(([x, y]): Point => [left + 1.9 + x * 1.1, -7.2 + y * 1.5]), 0.62), INK)
+    })
+    // A small red hand that turns with every drop
+    p.paint(circle(0, 8.8, 4.6), steel, flat(0.85))
+    p.paint(line(0, 8.8, 2.7, 5.9, 0.9, 0.4), hand)
+    p.paint(circle(0, 8.8, 1.1), INK)
   }, { x: 45, y: 45, rotate: (frame / METER_FRAMES) * Math.PI * 2 })
 }
 
-/** Tree roots dug out of a pipe: branches that fork at random from an earthy core. */
+/** Tree roots dug out of a pipe, rolling along: a tangle wound round a clod of earth, with loose ends sticking out. */
 export function renderRootBall(frame: number): Raster {
-  const root = ramp('#5f4430', '#8d6847', '#b9916a')
-  const soil = ramp('#49352a', '#6b4f3c')
-  return paintSprite(92, 77, p => {
+  const root = ramp('#6b4a30', '#a37a4f', '#d3ab79')
+  const soil = ramp('#3d2c22', '#5c4433')
+  return paintSprite(84, 84, p => {
     const random = createRandom(5)
-    const branch = (x: number, y: number, angle: number, width: number, depth: number) => {
+    /** A root that wanders on from a point, getting thinner. */
+    const grow = (x: number, y: number, angle: number, steps: number, bend: number): Point[] => {
       const points: Point[] = [[x, y]]
-      for (let i = 0; i < 4; i++) {
-        angle += random.between(-0.4, 0.4)
+      for (let i = 0; i < steps; i++) {
+        angle += bend + random.between(-0.22, 0.22)
         x += Math.cos(angle) * 4
-        y += Math.sin(angle) * 3.4
+        y += Math.sin(angle) * 4
         points.push([x, y])
       }
-      p.paint(polyline(points, width, width * 0.65), root, rounded(width * 1.5))
-      if (depth === 0) return
-      for (const turn of [-0.6, 0.55]) branch(x, y, angle + turn + random.between(-0.2, 0.2), width * 0.65, depth - 1)
+      return points
     }
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2 + random.between(-0.2, 0.2)
-      branch(Math.cos(a) * 9, Math.sin(a) * 8, a, 2.6, 1)
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + random.between(-0.25, 0.25)
+      const loose = grow(Math.cos(a) * 22, Math.sin(a) * 22, a + 0.5, 4, 0.12)
+      p.paint(polyline(loose, 2.5, 0.9), root, rounded(3))
+      const [x, y] = loose[2]
+      p.paint(polyline(grow(x, y, a - 0.5, 2, 0), 1.5, 0.7), root, rounded(2))
     }
-    p.paint(ellipse(0, 0, 19, 16), soil, ball(0, 0, 21, 18))
-  }, { x: 46, y: 38.5, rotate: (frame / ROOT_FRAMES) * Math.PI * 2 * 0.12 })
+    p.paint(circle(0, 0, 27), soil, ball(0, 0, 30, 30))
+    // The tangle, clipped to the ball it is wound round
+    for (let i = 0; i < 15; i++) {
+      const a = i * 2.4
+      const start = 27 - (i % 3) * 7
+      // Every third one goes across the middle instead of round the edge
+      const strand = i % 3 === 0 ? grow(Math.cos(a) * 27, Math.sin(a) * 27, a + 2.75, 13, 0.05) : grow(Math.cos(a) * start, Math.sin(a) * start, a + 1.9, 11, 0.13)
+      p.paint(polyline(strand, 3.4, 2), soil, flat(0), { clip: circle(0, 0, 28) })
+      p.paint(polyline(strand, 2.6, 1.5), root, rounded(3), { clip: circle(0, 0, 28.5) })
+    }
+  }, { x: 42, y: 42, rotate: -(frame / ROOT_FRAMES) * Math.PI * 2 })
 }
 
 /** A traffic cone; decoration only. */

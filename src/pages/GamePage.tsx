@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams } from 'react-router'
-import { useSong } from '../audio/music'
+import { useRain, useSong } from '../audio/music'
 import { DAY_SONGS } from '../audio/songs'
 import { PhaserGame } from '../components/game/PhaserGame'
 import { HudOverlay } from '../components/game/HudOverlay'
@@ -15,7 +15,7 @@ import { useScores } from '../hooks/useScores'
 import { saveLevelAttemptSnapshot, useGameProgress } from '../hooks/useGameProgress'
 import { gameEventEmitter, GameEvents, setPendingLevel } from '../game/events'
 import { getLevelById, isComplete } from '../data/levels'
-import { trivia } from '../data/trivia'
+import { pickQuestion } from '../data/trivia'
 import type { LevelConfig } from '../types'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -30,6 +30,7 @@ export function GamePage() {
 function LevelView({ level }: { level: LevelConfig }) {
   const go = useGo()
   useSong(DAY_SONGS[level.day])
+  useRain(level.weather === 'rain')
   const { isDead, objectiveReached, score, jumps, startedFrom, isRunning } = useScores()
   const { completeLevel, recordLevelAttempt, addDeath, getProgress, state } = useGameProgress()
 
@@ -39,7 +40,7 @@ function LevelView({ level }: { level: LevelConfig }) {
   const [pause, setPause] = useState<'none' | 'paused' | 'counting-in'>('none')
   // Kept from before the run, so a new best can be told apart
   const [best, setBest] = useState(() => getProgress(level.id)?.bestScore ?? 0)
-  const [wasComplete] = useState(() => isComplete(state.progress))
+  const [wasComplete] = useState(() => ({ day: isComplete(state.progress, level.day), game: isComplete(state.progress) }))
   const attemptRecordedRef = useRef(false)
   const latestAttemptRef = useRef({
     levelId: null as number | null,
@@ -48,7 +49,8 @@ function LevelView({ level }: { level: LevelConfig }) {
     shouldRecord: false,
   })
 
-  const triviaQuestion = trivia[level.id]
+  // The same one until it is answered correctly
+  const [triviaQuestion] = useState(() => pickQuestion(level.id, state.facts, getProgress(level.id)?.attempts ?? 0))
   const levelSelectUrl = `/levels?day=${level.day}`
 
   useEffect(() => {
@@ -115,8 +117,8 @@ function LevelView({ level }: { level: LevelConfig }) {
     gameEventEmitter.emit(GameEvents.TRIVIA_ANSWERED, correct)
     attemptRecordedRef.current = true
     latestAttemptRef.current.shouldRecord = false
-    completeLevel(level.id, score, correct, jumps)
-  }, [level, score, jumps, completeLevel])
+    completeLevel(level.id, score, correct, jumps, triviaQuestion?.id)
+  }, [level, score, jumps, triviaQuestion, completeLevel])
 
   // After a wrong answer, the last stretch leads back to the question
   const handleTriviaContinue = useCallback((correct: boolean) => {
@@ -184,7 +186,8 @@ function LevelView({ level }: { level: LevelConfig }) {
           score={score}
           jumps={startedFrom ? undefined : jumps}
           progress={state.progress}
-          isLast={!wasComplete && isComplete(state.progress)}
+          isDayDone={!wasComplete.day && isComplete(state.progress, level.day)}
+          isLast={!wasComplete.game && isComplete(state.progress)}
           onNext={id => go(`/game/${id}`)}
           onEnding={() => go('/ending')}
           onExit={handleExitToLevels}

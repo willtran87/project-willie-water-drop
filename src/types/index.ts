@@ -1,3 +1,6 @@
+/** What the sky is doing during a level. `puddles` is fine weather after a shower. */
+export type Weather = 'clear' | 'puddles' | 'breezy' | 'cloudy' | 'rain'
+
 export interface LevelConfig {
   id: number
   day: number
@@ -9,6 +12,8 @@ export interface LevelConfig {
   spawnRateMultiplier: number
   obstacleTypes: string[]
   obstaclePattern: 'random' | 'grouped'
+  /** Which arrangements of two meters appear, when they come in pairs. */
+  pairs: readonly PairPattern[]
   /** How far beyond the right edge obstacles start out. */
   spawnRange: [number, number]
   backgroundColor: string
@@ -18,13 +23,18 @@ export interface LevelConfig {
   canvasSize: [number, number]
   waterTower: string
   isBonus: boolean
+  weather: Weather
 }
 
+/** Two water meters: a high one first, a low one first, or both in the middle. */
+export type PairPattern = 'high-first' | 'low-first' | 'level'
+
 export interface TriviaQuestion {
+  /** Level and place in its list, such as `11-1`. Saved with the player's progress, so it must not change. */
+  id: string
   question: string
   options: string[]
   correctIndex: number
-  timeLimit: number
   /** Explains the answer, whichever one was picked. */
   fact: string
 }
@@ -40,4 +50,6 @@ export interface GameState {
   progress: Record<number, LevelProgress>
   totalJumps: number
   totalDeaths: number
+  /** The ids of the questions answered correctly. */
+  facts: string[]
 }

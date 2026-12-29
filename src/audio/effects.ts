@@ -44,6 +44,11 @@ const EFFECTS = {
     tone(out, at, { pitch: 230, to: 120, glide: 0.06, decay: 0.1, level: 0.14 })
     noise(out, at, { filter: 'bandpass', pitch: 1800, to: 900, decay: 0.09, level: 0.05 })
   },
+  /** Running through a puddle. */
+  splash(out, at) {
+    noise(out, at, { filter: 'bandpass', pitch: 1100, to: 3400, focus: 0.6, attack: 0.012, decay: 0.2, level: 0.1 })
+    for (let i = 0; i < 3; i++) drop(out, at + 0.03 + i * 0.045, 480 + Math.random() * 520, 0.08, 0.06)
+  },
   /** The jet truck moving over to the other lane. */
   changeLane(out, at) {
     noise(out, at, { filter: 'bandpass', pitch: 700, to: 3000, focus: 1.1, attack: 0.05, decay: 0.4, level: 0.24 })

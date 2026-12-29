@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Phaser from 'phaser'
+import { ROAD_LIFT } from '../../src/game/objects/Player'
 import { PlayScene } from '../../src/game/scenes/PlayScene'
 import { PreloadScene } from '../../src/game/scenes/PreloadScene'
 import { play } from '../../src/audio/effects'
 import { gameEventEmitter, GameEvents } from '../../src/game/events'
 import { addSpriteTexture } from '../../src/game/textures'
-import { getLevelById } from '../../src/data/levels'
-import { pixelsPerUnit, resetWebGLSupportCache } from '../../src/game/layout'
-import { isOff } from '../../src/audio/settings'
+import { getLevelById, getSpeed } from '../../src/data/levels'
+import { pixelsPerUnit, resetWebGLSupportCache, viewWidth } from '../../src/game/layout'
+import { isOff } from '../../src/settings'
 import { clampFrameDelta, MAX_FRAME_DELTA_MS, toReferenceFrames } from '../../src/game/timing'
 
 // These tests run the real Phaser engine in headless mode, stepping it by hand.
@@ -113,14 +114,114 @@ describe('PlayScene', () => {
     })
   })
 
-  it.each([[0, 0], [1, 0.4], [2, 0.9]])('spawns two separate meters for Day 4 pattern %i', (_pattern, random) => {
-    startLevel(41)
+  it.each([[43, 0, [90, 340]], [43, 0.9, [340, 90]], [45, 0.9, [290, 290]]])('spawns two separate meters on level %i for a roll of %d', (levelId, random, heights) => {
+    startLevel(levelId)
     vi.spyOn(Math, 'random').mockReturnValue(random)
     scene.obstacleSpawner.spawnGrouped()
 
     const active = scene.obstacleSpawner.pool.filter((o: Internals) => o.active)
     expect(active).toHaveLength(2)
-    expect(active[0].x).not.toBe(active[1].x)
+    expect(active[1].x - active[0].x).toBe(500)
+    expect(active.map((o: Internals) => o.y)).toEqual(heights)
+  })
+
+  it('keeps everything on Day 5 down in its lane', () => {
+    startLevel(55)
+    const [, height] = getLevelById(55)!.canvasSize
+    for (let i = 0; i < 60; i++) {
+      scene.obstacleSpawner.spawnSingle()
+      const obstacle = scene.obstacleSpawner.pool.find((o: Internals) => o.active)
+      expect(height - obstacle.y - (obstacle.getData('isBackground') ? ROAD_LIFT : 0)).toBeLessThanOrEqual(22)
+      obstacle.recycle()
+    }
+  })
+
+  it('brings the weather with each level, and clears it up for the next', () => {
+    startLevel(15)
+    expect(scene.rain.visible).toBe(true)
+    expect(scene.sun.alpha).toBe(0)
+    expect(scene.puddles).not.toHaveLength(0)
+    step(60, 30)
+    startLevel(21)
+    expect(scene.rain.visible).toBe(false)
+    expect(scene.sun.alpha).toBe(1)
+    expect(scene.puddles).toHaveLength(0)
+  })
+
+  it('splashes once in each puddle', () => {
+    startLevel(12)
+    scene.obstacleSpawner.update = () => {}
+    vi.mocked(play).mockClear()
+    const splash = vi.spyOn(scene.jumpParticles, 'emitParticleAt')
+    for (let i = 0; i < 600 && scene.strips[0].travelled < 1000; i++) step(60, 1)
+    expect(splash).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(play).mock.calls.filter(([effect]) => effect === 'splash')).toHaveLength(1)
+  })
+
+  it('keeps the rain, the clouds and the traffic going after a bump, but not what stands in the way', async () => {
+    startLevel(15)
+    await vi.waitFor(() => expect(scene.traffic).not.toHaveLength(0))
+    step(60, 90)
+    const roots = scene.obstacleSpawner.pool[0]
+    roots.spawn(500, 340, 'root-ball', 'floating-root-ball')
+    step(60, 2)
+    const { vehicle } = scene.traffic[scene.trafficTurn]
+    expect(vehicle.visible).toBe(true)
+    const look = () => ({ rain: scene.rain.tilePositionY, cloud: scene.clouds[2].x, van: vehicle.x, path: scene.ground.tilePositionX, roots: [roots.x, roots.frame.name] })
+
+    scene.onPlayerHit()
+    const before = look()
+    step(60, 30)
+    const after = look()
+    expect(after.rain).toBeLessThan(before.rain)
+    expect(after.cloud).toBeLessThan(before.cloud)
+    expect(after.van).toBeGreaterThan(before.van)
+    expect(after.path).toBe(before.path)
+    expect(after.roots).toEqual(before.roots)
+    // The splashes were carried along by the path
+    expect(scene.pathSpeed).toBe(0)
+
+    gameEventEmitter.emit(GameEvents.PAUSE)
+    step(60, 2)
+    const paused = look()
+    step(60, 30)
+    expect(look()).toEqual(paused)
+  })
+
+  it.each([15, 51])('starts closer on a phone held upright, and always leaves time to react on level %i', levelId => {
+    const level = getLevelById(levelId)!
+    const front = level.playerType === 'jet-willie' ? 500 : 104
+    const [width] = level.canvasSize
+    const views = Array.from({ length: 50 }, (_, i) => {
+      const speed = 10 + i * 0.36
+      const view = viewWidth(level, 390 / 844, speed)
+      if (view < width) expect((view - front) / (speed * 60)).toBeGreaterThanOrEqual(0.69)
+      return view
+    })
+    expect(views[0]).toBeLessThan(width)
+    expect(views.at(-1)).toBe(width)
+    expect([...views].sort((a, b) => a - b)).toEqual(views)
+    expect(viewWidth(level, 1.8, 10)).toBe(width)
+  })
+
+  it('steps back as a level speeds up', () => {
+    game!.registry.set('aspect', 390 / 844)
+    startLevel(15)
+    const closest = scene.view
+    const animate = vi.fn()
+    Object.assign(game!.canvas, { animate })
+    game!.registry.set('aspect', 395 / 844)
+    game!.registry.set('aspect', 390 / 844)
+    expect(animate).not.toHaveBeenCalled()
+    scene.score = 399
+    scene.incrementScore()
+    expect(animate).toHaveBeenCalledOnce()
+    expect(scene.view).toBeGreaterThan(closest)
+    expect(scene.view).toBe(viewWidth(scene.config, 390 / 844, getSpeed(scene.config, 800)))
+    restart()
+    expect(scene.view).toBeGreaterThan(closest)
+    gameEventEmitter.emit(GameEvents.RESTART, true)
+    expect(scene.view).toBe(closest)
   })
 
   it('jumps once per key press, even while Space is held', () => {
@@ -246,8 +347,10 @@ describe('PlayScene', () => {
     scene.scale.resize = vi.fn()
     game!.registry.set('aspect', 2.5)
     game!.registry.set('aspect', 375 / 700)
-    expect(scene.scale.resize).toHaveBeenLastCalledWith(1000, 1867)
-    expect(scene.cameras.main.scrollY).toBeLessThan(-1000)
+    // Upright, it starts closer, in the same proportions
+    expect(scene.scale.resize).toHaveBeenLastCalledWith(scene.view, Math.round(scene.view * 1.867))
+    expect(scene.view).toBeLessThan(1000)
+    expect(scene.cameras.main.scrollY).toBeLessThan(-600)
     step(60, 30)
     expect(level()).toEqual(before)
   })
@@ -262,11 +365,11 @@ describe('PlayScene', () => {
     restart()
     expect(started).toHaveBeenLastCalledWith({ levelId: 15, from: 800 })
     expect(scene.score).toBe(800)
-    expect(scene.gameSpeed).toBeCloseTo(18)
+    expect(scene.gameSpeed).toBeCloseTo(getSpeed(scene.config, 800))
 
     gameEventEmitter.emit(GameEvents.RESTART, true)
     expect(started).toHaveBeenLastCalledWith({ levelId: 15, from: 0 })
-    expect(scene.gameSpeed).toBe(10)
+    expect(scene.gameSpeed).toBe(scene.config.startSpeed)
     gameEventEmitter.off(GameEvents.GAME_STARTED, started)
   })
 
@@ -461,7 +564,8 @@ describe('sprites', () => {
     startLevel(11)
     await vi.waitFor(() => expect(scene.traffic).not.toHaveLength(0), 15000)
 
-    for (const levelId of [11, 21, 31, 41, 51]) {
+    // The last level of a day has everything in it, and the rain
+    for (const levelId of [15, 25, 35, 45, 55]) {
       // Match the level's canvas up front: headless mode has no renderer to resize
       const [width, height] = getLevelById(levelId)!.canvasSize
       Object.assign(game!.canvas, { width, height })
@@ -469,12 +573,12 @@ describe('sprites', () => {
       step(60, 2)
 
       const shown = [...scene.children.list]
-      for (const type of [...getLevelById(levelId)!.obstacleTypes, 'root-ball']) {
+      for (const type of getLevelById(levelId)!.obstacleTypes) {
         const obstacle = scene.obstacleSpawner.getInactive()
         obstacle.spawn(500, 300, type)
         shown.push(obstacle)
       }
-      const textures = shown.filter(object => object.texture).map(object => object.texture.key)
+      const textures = shown.filter(object => object.texture && object.visible).map(object => object.texture.key)
       for (const pose of ['hurt', 'reachObjective', 'celebrate', 'sob']) {
         scene.player[pose]()
         textures.push(scene.player.texture.key)

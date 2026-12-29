@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { hasDarkSky } from '../../src/art/weather'
 import { getCheckpoint, getCheckpoints, getContinueLevel, getLevelById, getNextLevel, getSpeed, isComplete, levels } from '../../src/data/levels'
 
 const cleared = (...ids: number[]) => Object.fromEntries(ids.map(id => [id, { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 }]))
@@ -63,6 +64,24 @@ describe('levels', () => {
       expect(getSpeed(level, 400)).toBeGreaterThan(level.startSpeed)
       expect(getSpeed(level, 1e6)).toBeLessThanOrEqual(28)
     }
+  })
+
+  it('gives each level of a day its own weather, obstacles and pace', () => {
+    for (const day of [1, 2, 3, 4, 5]) {
+      const runs = levels.filter(level => level.day === day && !level.isBonus)
+      expect(runs.map(({ weather }) => weather)).toEqual(['clear', 'puddles', 'breezy', 'cloudy', 'rain'])
+      for (let i = 1; i < runs.length; i++) {
+        expect(runs[i].startSpeed).toBeGreaterThan(runs[i - 1].startSpeed)
+        const mix = ({ obstacleTypes, pairs }: typeof runs[0]) => JSON.stringify(day === 4 ? pairs : obstacleTypes)
+        expect(mix(runs[i])).not.toBe(mix(runs[i - 1]))
+      }
+    }
+  })
+
+  it('writes on every sky in whichever colour can be read', () => {
+    expect([1, 2, 3, 4, 5].map(day => hasDarkSky(day))).toEqual([false, false, false, true, true])
+    expect([1, 2, 3, 4, 5].map(day => hasDarkSky(day, 'cloudy'))).toEqual([false, true, false, true, true])
+    expect([1, 2, 3, 4, 5].every(day => hasDarkSky(day, 'rain'))).toBe(true)
   })
 
   it('has unique IDs', () => {

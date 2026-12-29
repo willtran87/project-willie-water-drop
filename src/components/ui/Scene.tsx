@@ -2,13 +2,16 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type C
 import { DAY_INKS } from '../../art/palette'
 import { PLACES } from '../../art/places'
 import { daySprite, isDaySprite, SPRITES } from '../../art/sprites'
+import { WEATHER } from '../../art/weather'
 import type { RGB } from '../../art/raster'
 import { FOREGROUND, LANDSCAPE, townLine } from '../../game/layout'
 import { useSpriteImage } from '../../hooks/useSpriteImage'
+import type { Weather } from '../../types'
 
 // Scenes are laid out in the game's own units, measured up from the bottom edge.
 // The --u custom property says how large a unit is, so CSS can resize a whole scene.
 export const units = (count: number) => `calc(var(--u) * ${count})`
+const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`
 export const css = ([r, g, b]: RGB, alpha = 1) => `rgb(${r} ${g} ${b} / ${alpha})`
 
 // Pixels drawn per unit. More than the screen can show would only take longer to draw.
@@ -35,9 +38,6 @@ function useSceneImage(name: string, whole = false) {
   }, [isReady, waiting])
   return image
 }
-
-/** Whether text on this day's sky should be white. */
-export const hasDarkSky = (day: number) => day >= 4
 
 /** How something goes by in a moving scene: `span` units, then over again. The motion itself is in the CSS. */
 const passing = (span: number, pace: number) => ({ '--span': span, '--time': `${span / (SPEED * pace)}s` }) as CSSProperties
@@ -140,16 +140,17 @@ export function skyGradient(day: number, [low, middle, high]: readonly [string, 
   return `linear-gradient(to top, ${css(sky[2])} ${low}, ${css(sky[1])} ${middle}, ${css(sky[0])} ${high})`
 }
 
-function Sky({ day, sunLeft }: { day: number; sunLeft: string }) {
+function Sky({ day, sunLeft, sunlight }: { day: number; sunLeft: string; sunlight: number }) {
   const { sun } = DAY_INKS[day]
   return (
     <div
       className="absolute inset-0"
-      style={{ background: skyGradient(day, [units(130), units(265), units(420)]) }}
+      style={{ background: skyGradient(day, [units(130), `var(--sky-middle, ${units(265)})`, `var(--sky-top, ${units(420)})`]) }}
     >
       <div
-        className="absolute aspect-square -translate-x-1/2 translate-y-1/2"
+        className="fades absolute aspect-square -translate-x-1/2 translate-y-1/2"
         style={{
+          opacity: sunlight,
           left: sunLeft,
           bottom: units(400 - sun.y),
           width: units(sun.r * 12),
@@ -160,8 +161,51 @@ function Sky({ day, sunLeft }: { day: number; sunLeft: string }) {
   )
 }
 
+/** The clouds of an overcast day. They come and go with the weather. */
+function Overcast({ shown, moving }: { shown: boolean; moving: boolean }) {
+  const clouds = (
+    <>
+      <Prop name="cloud-b" left="46%" above={282} />
+      <Prop name="cloud-c" left="60%" above={228} />
+      <Prop name="cloud-a" left="87%" above={200} />
+    </>
+  )
+  return (
+    <div className="fades absolute inset-0" style={{ opacity: shown ? 1 : 0 }}>
+      {moving ? <Strip span={1700} pace={0.04}>{clouds}</Strip> : clouds}
+    </div>
+  )
+}
+
+/** The puddles that rain leaves on the path. */
+function Puddles({ shown, moving }: { shown: boolean; moving: boolean }) {
+  const puddles = (
+    <>
+      <Prop name="puddle" left="24%" above={-21} />
+      <Prop name="puddle" left="66%" above={-25} scale={1.25} />
+    </>
+  )
+  return (
+    <div className="fades absolute inset-0" style={{ opacity: shown ? 1 : 0 }}>
+      {moving ? <Strip span={1400}>{puddles}</Strip> : puddles}
+    </div>
+  )
+}
+
+function Rain() {
+  const image = useSceneImage('rain')
+  return image && <div className="rain" style={{ backgroundImage: `url(${image.url})` }} />
+}
+
+/** The colour of the light, laid over the whole landscape as the game does to each part of it. */
+function Light({ weather }: { weather: Weather }) {
+  const { sky: [top, horizon], land } = WEATHER[weather]
+  return <div className="light" style={{ '--top': hex(top), '--horizon': hex(horizon), '--land': hex(land) } as CSSProperties} />
+}
+
 interface SceneProps {
   day: number
+  weather?: Weather
   sunLeft?: string
   /** Pixels drawn per unit; small scenes need fewer. */
   density?: number
@@ -179,7 +223,7 @@ interface SceneProps {
 }
 
 /** A view of Bloomington on one of the game's five days. Decorative, so hidden from screen readers. */
-export function Scene({ day, sunLeft = '24%', density = SHARP, className = '', landmark, moving = false, distant, lawn, children }: SceneProps) {
+export function Scene({ day, weather = 'clear', sunLeft = '24%', density = SHARP, className = '', landmark, moving = false, distant, lawn, children }: SceneProps) {
   const waiting = useRef(new Set<object>()).current
   const [isDrawn, setDrawn] = useState(false)
   const context = useMemo(() => ({ day, density, waiting }), [day, density, waiting])
@@ -194,13 +238,18 @@ export function Scene({ day, sunLeft = '24%', density = SHARP, className = '', l
   }, [isDrawn, waiting])
 
   const { river, distantLandmark } = PLACES[day]
+  const { sun, overcast, wet } = WEATHER[weather]
+  // A moving scene keeps the same weather, so it only needs what it starts with
+  const mayHave = (feature: boolean) => feature || !moving
+  const layer = `landscape absolute inset-0 ${isDrawn ? moving ? 'moving' : '' : 'opacity-0'}`
   const standing = landmark && <Prop name="landmark" left={landmark} above={LANDSCAPE.landmark} />
   const building = moving ? <Strip span={1900} pace={0.05}>{standing}</Strip> : standing
   return (
     <SceneContext value={context}>
-      <div aria-hidden="true" className={`absolute inset-0 overflow-hidden ${className}`}>
-        <Sky day={day} sunLeft={sunLeft} />
-        <div className={`landscape absolute inset-0 ${isDrawn ? moving ? 'moving' : '' : 'opacity-0'}`}>
+      <div aria-hidden="true" className={`absolute inset-0 isolate overflow-hidden ${className}`}>
+        <Sky day={day} sunLeft={sunLeft} sunlight={sun} />
+        <div className={layer}>
+          {mayHave(overcast) && <Overcast shown={overcast} moving={moving} />}
           <Layer name="hills" bottom={FOREGROUND + LANDSCAPE.hills} pace={0.01} />
           {distant}
           {distantLandmark && building}
@@ -211,7 +260,13 @@ export function Scene({ day, sunLeft = '24%', density = SHARP, className = '', l
           {lawn}
           <Layer name="lawn" bottom={FOREGROUND + LANDSCAPE.lawn} pace={0.45} />
           <Layer name="ground" bottom={0} pace={1} />
+          {mayHave(wet) && <Puddles shown={wet} moving={moving} />}
+        </div>
+        {mayHave(weather !== 'clear') && <Light weather={weather} />}
+        {/* Whatever stands on the path keeps its own colours, as it does in the game */}
+        <div className={layer}>
           {children}
+          {weather === 'rain' && <Rain />}
         </div>
       </div>
     </SceneContext>

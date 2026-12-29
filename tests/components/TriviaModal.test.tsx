@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
-import { act, render, screen, fireEvent } from '@testing-library/react'
+import { act, cleanup, render, screen, fireEvent } from '@testing-library/react'
+import { getTimeLimit } from '../../src/data/trivia'
 import { TriviaModal } from '../../src/components/game/TriviaModal'
 
 const question = {
+  id: '11-1',
   question: 'What percentage of Earth\'s water is fresh?',
   options: ['Less than 1%', 'About 3%', 'About 10%', 'About 25%'],
   correctIndex: 0,
-  timeLimit: 15,
   fact: 'Most of it is salty or frozen.',
 }
+const SECONDS = getTimeLimit(question)
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 
 function ask(isRepeat = false) {
@@ -19,7 +21,10 @@ function ask(isRepeat = false) {
 }
 
 describe('TriviaModal', () => {
-  beforeEach(() => { vi.useFakeTimers() })
+  beforeEach(() => {
+    localStorage.clear()
+    vi.useFakeTimers()
+  })
   afterEach(() => { vi.useRealTimers() })
 
   it('renders the question and all options', () => {
@@ -77,7 +82,7 @@ describe('TriviaModal', () => {
   it('moves the answers when a question comes back, but not their letters', async () => {
     const { onAnswer } = ask(true)
     await wait(1000)
-    const answers = screen.getAllByRole('button').map(button => button.textContent!)
+    const answers = screen.getAllByRole('button').map(button => button.textContent!).filter(text => /^[A-D]/.test(text))
     expect(answers.map(answer => answer[0]).join('')).toBe('ABCD')
     expect(answers.map(answer => answer.slice(1)).sort()).toEqual([...question.options].sort())
     expect(answers[0]).not.toContain(question.options[0])
@@ -94,17 +99,33 @@ describe('TriviaModal', () => {
     await wait(60000)
     hidden.mockRestore()
     await wait(3000)
-    expect(screen.getByRole('timer')).toHaveAccessibleName('12 seconds left')
+    expect(screen.getByRole('timer')).toHaveAccessibleName(`${SECONDS - 3} seconds left`)
     expect(onAnswer).not.toHaveBeenCalled()
   })
 
   it('counts as wrong when the time runs out', async () => {
     const { onAnswer } = ask()
     await wait(1000)
-    await wait(14500)
+    await wait(SECONDS * 1000 - 500)
     expect(onAnswer).not.toHaveBeenCalled()
     await wait(1000)
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith(false)
     expect(screen.getByText(question.fact, { exact: false })).toHaveTextContent("Time's up.")
+  })
+
+  it('takes as long as it takes once the timer is off, and next time too', async () => {
+    const { onAnswer } = ask()
+    await wait(1000)
+    fireEvent.click(screen.getByText('Turn the timer off'))
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+    await wait(120000)
+    expect(onAnswer).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Less than 1%'))
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
+
+    cleanup()
+    ask()
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+    expect(screen.queryByText('Turn the timer off')).not.toBeInTheDocument()
   })
 })

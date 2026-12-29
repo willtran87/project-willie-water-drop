@@ -57,7 +57,8 @@ src/
     scenery.ts             # Trees, clouds, water towers, street furniture
     landmarks.ts           # Each day's landmark, street lamps and headlights
     places.ts              # Which trees, buildings and hills each day has
-    backdrop.ts            # Sky, hills, town, river, road and ground for each day
+    backdrop.ts            # Sky, hills, town, river, road, ground, puddles and rain for each day
+    weather.ts             # How each kind of weather changes the light
     sprites.ts             # List of sprites by name
     sheet.ts               # Draws one sprite, with all its frames, as plain pixels
     canvas.ts              # Turns sprites into images for Phaser and React
@@ -70,7 +71,6 @@ src/
     effects.ts             # Jumps, splashes, chimes, buttons and water
     music.ts               # Plays the songs, and builds them up during a level
     mixer.ts               # Loudness, echo and the underwater muffle
-    settings.ts            # Whether sound and music are on
   game/
     textures.ts            # Registers a level's sprites and animations with Phaser
     layout.ts              # Picture size and shape, and sharper drawing on high-resolution screens
@@ -89,25 +89,27 @@ src/
       PhaserGame.tsx       # Phaser lifecycle wrapper
       LevelIntro.tsx       # Water over the screen while a level loads
       HudOverlay.tsx       # Score meter, gauge, pause button and hints
-      PauseMenu.tsx        # Keep running, start over, leave, sound and music
+      PauseMenu.tsx        # Keep running, start over, leave, sound, music and question timer
       ResumeCountdown.tsx  # 3-2-1 after a pause
       GameOverOverlay.tsx  # Death screen
       TriviaModal.tsx      # Trivia question UI
-      LevelClearedOverlay.tsx # Win screen and next level
+      LevelClearedOverlay.tsx # Win screen and next level, with a celebration for a whole day
     ui/
       Water.tsx            # Water that rises and drains between screens
       Sign.tsx             # Panel for menus, questions and results
       Gauge.tsx            # Pipe that fills with water, with a valve at each checkpoint
-      HydrantSpray.tsx     # Water arching over Willie in the ending
+      HydrantSpray.tsx     # Water arching over Willie after a day, and in the ending
       LevelStop.tsx        # One level's valve on the day's water main
       icons.tsx            # Button icons
-      ChannelButton.tsx    # Turns sound or music on and off
+      SettingButton.tsx    # Turns sound, music or the question timer on and off
+      DayTiles.tsx         # The five days as small squares of sky
       Sprite.tsx           # Generated sprite as an image
-      Scene.tsx            # A day's landscape for the menus, still or moving
+      Scene.tsx            # A day's landscape for the menus in any weather, still or moving
       whenDrawn.ts         # Waits until the screen's pictures are complete
   pages/
     TitlePage.tsx          # Title screen and main menu
     LevelSelectPage.tsx    # Level map for each day
+    FactsPage.tsx          # Every water fact the player has found
     GamePage.tsx           # Game + HUD + modals
     lazyGame.ts            # Fetches the game and its engine after the menus
     EndingPage.tsx         # After every level has been cleared
@@ -115,15 +117,19 @@ src/
   data/
     days.ts                # Title, story and tips for each day
     levels.ts              # 30 level configurations
-    trivia.ts              # Trivia questions per level
+    trivia.ts              # Three trivia questions per level, and how long each allows
   hooks/
     useGameProgress.ts     # localStorage persistence
     useScores.ts           # Session scoring state
     useSpriteImage.ts      # Loads generated sprites for the menus
     useMenuKeys.ts         # Arrow keys, Space and Escape in the menus
     useMenuSounds.ts       # Clicks for buttons and links
+  settings.ts              # Whether sound, music and the question timer are on
   types/
     index.ts               # TypeScript interfaces
+offline/
+  plugin.ts                # Adds the worker below to the build, with a list of files to save
+  sw.js                    # Saves the game in the browser, so that it opens without a connection
 public/
   favicon.svg              # Tab icon
   manifest.webmanifest     # Lets phones install the game and open it full screen
@@ -156,6 +162,21 @@ Each day introduces new mechanics. Levels 1-5 have score targets (400-2000 pts);
 | 4 | Meter Madness | Paired water meters at coordinated heights |
 | 5 | Jet-Willie | Water jet truck, lane-switching (foreground/background) |
 
+### Levels Within a Day
+
+The weather builds up through each day, and every level has its own mix of obstacles and sets off a little faster than the one before.
+
+| Level | Weather |
+|-------|---------|
+| 1 Drip Start | Clear |
+| 2 Puddle Jump | Puddles that splash |
+| 3 Stream Run | Low sun and quick clouds |
+| 4 Rapids | Overcast |
+| 5 Waterfall | Rain |
+| 6 Free Flow | Clear again, with puddles |
+
+The table of characters at the top of `src/data/levels.ts` sets all of this. The title screen and the level map have the same weather as the level the player has reached or is choosing. The rain isn't drawn for players who have asked their device for less motion.
+
 ### Speed and Checkpoints
 
 Levels speed up as the score rises, up to a top speed set for each day. The settings in `src/data/levels.ts` were tuned in a simulation so that every day can be cleared with some room for error, so check any change to them by playing the later levels.
@@ -164,7 +185,15 @@ Levels with a target above 400 have a checkpoint every 400 points, shown as valv
 
 ### Trivia
 
-When Willie reaches a level's score target he runs to a stop and asks a water conservation trivia question. Every answer comes with a short explanation. Answer correctly to clear the level and unlock the next one. After a wrong answer, Willie runs the last 400 points again and gets another go, with the answers in different places. `src/data/trivia.ts` lists where the answers were checked.
+When Willie reaches a level's score target he runs to a stop and asks a water trivia question. Every answer comes with a short explanation. Answer correctly to clear the level and unlock the next one. After a wrong answer, Willie runs the last 400 points again and gets another go, with the answers in different places. `src/data/trivia.ts` lists where the answers were checked.
+
+Every level has three questions, 75 in all. Playing a cleared level again asks one the player hasn't answered yet. The answers collect on the **Water facts** page, which opens from the title screen once there is one to show.
+
+Longer questions allow more time, from 20 to 30 seconds. The timer can be turned off from the question itself or the pause menu, and stays off until it is turned on again.
+
+### Playing Offline
+
+After the first visit the game opens without a connection. A new version is used straight away if there is a connection, and is saved for offline once every open copy of the old one is closed. This only works in a build, so try it with `npm run build` and `npm run preview`, not `npm run dev`.
 
 ### Starting Again
 
@@ -189,7 +218,8 @@ There are no sound files. Songs are written as text in `src/audio/songs.ts` and 
 
 - Each day has its own song: a bandshell tune, a steel pan, a jig by the creek, evening jazz with ticking meters, and a synth finale for the truck. The menus share a quieter theme.
 - Parts marked `from` join in as the score nears its target, and the tempo rises by up to 12%.
-- Whenever water or a sign covers the game, the music is muffled as if under water.
+- Rain is heard behind the music on rainy levels, even with the music turned off.
+- Whenever water or a sign covers the game, the music and the rain are muffled as if under water.
 - Chimes and fanfares are tuned to the key of the song that is playing.
 - Browsers only allow sound once the player has pressed something, so the title screen is silent until then.
 
@@ -197,7 +227,9 @@ There are no sound files. Songs are written as text in `src/audio/songs.ts` and 
 
 Levels are laid out in game units: a 1000x340 play area on Days 1-4, and 1200x420 on Day 5 for the larger Jet-Willie sprite. The picture is 60 units taller than the play area, to show the ground in front of Willie. On high-resolution screens the canvas holds two pixels per unit and the camera scales everything up, so the art stays sharp while positions, speeds and hitboxes stay the same.
 
-The game fills the window on every device. The canvas takes the window's shape and shows more sky and ground around the same play area, so levels play the same on every screen.
+The game fills the window on every device. The canvas takes the window's shape and shows more sky and ground around the same play area.
+
+On a phone held upright the full width would make Willie tiny, so the view starts closer. It moves back at checkpoints as the level speeds up, and always leaves at least 0.7 seconds to see something coming until the whole width is in view. `viewWidth` in `src/game/layout.ts` works this out.
 
 ## License
 

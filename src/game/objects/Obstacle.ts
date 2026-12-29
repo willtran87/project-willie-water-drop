@@ -6,7 +6,8 @@ export class Obstacle extends Phaser.Physics.Arcade.Sprite {
   private shadow: Phaser.GameObjects.Image
   private floor = 0
 
-  constructor(scene: Phaser.Scene, x: number, y: number, texture: string) {
+  /** `shade` is how dark the day's shadows are, from 0 to 1. */
+  constructor(scene: Phaser.Scene, x: number, y: number, texture: string, private shade = 1) {
     super(scene, x, y, texture)
     scene.add.existing(this)
     scene.physics.add.existing(this)
@@ -42,6 +43,10 @@ export class Obstacle extends Phaser.Physics.Arcade.Sprite {
     // Tighten collision body to match original
     if (texture === 'water-meter') {
       body.setSize(body.width - 25, body.height / 1.5, false)
+    } else if (texture === 'root-ball') {
+      // The loose ends don't count
+      body.setSize(body.width - 28, body.height - 16, false)
+      body.setOffset(14, 14)
     } else if (texture.startsWith('obsticle')) {
       body.setSize(body.width - 10, body.height, false)
       body.setOffset(0, 5)
@@ -68,7 +73,7 @@ export class Obstacle extends Phaser.Physics.Arcade.Sprite {
     this.shadow
       .setPosition(this.x + this.width / 2, this.floor)
       .setDisplaySize(this.width * 1.25 * (1 - height), 14 * (1 - height))
-      .setAlpha((1 - height) * this.alpha)
+      .setAlpha((1 - height) * this.alpha * this.shade)
       .setDepth(this.depth - 1)
       .setVisible(true)
   }

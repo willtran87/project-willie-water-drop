@@ -105,6 +105,25 @@ describe('useGameProgress', () => {
     expect(result.current.state.totalDeaths).toBe(0)
   })
 
+  it('keeps each fact once it is answered correctly', () => {
+    const { result } = renderHook(() => useGameProgress())
+    act(() => { result.current.completeLevel(11, 400, false, 0, '11-1') })
+    expect(result.current.state.facts).toEqual([])
+    act(() => { result.current.completeLevel(11, 400, true, 0, '11-1') })
+    act(() => { result.current.completeLevel(11, 400, true, 0, '11-1') })
+    act(() => { result.current.completeLevel(11, 400, true, 0, '11-2') })
+    expect(result.current.state.facts).toEqual(['11-1', '11-2'])
+    expect(renderHook(() => useGameProgress()).result.current.state.facts).toEqual(['11-1', '11-2'])
+    act(() => { result.current.eraseProgress() })
+    expect(result.current.state.facts).toEqual([])
+  })
+
+  it('gives players from before there were facts the ones they have earned', () => {
+    const done = { completed: true, bestScore: 400, triviaCorrect: true, attempts: 1 }
+    localStorage.setItem('willie-water-drop', JSON.stringify({ progress: { 11: done, 16: done, 21: { ...done, triviaCorrect: false } }, facts: ['11-1', 7, '12-3'] }))
+    expect(renderHook(() => useGameProgress()).result.current.state.facts).toEqual(['11-1', '12-3'])
+  })
+
   it('persists to localStorage', () => {
     const { result } = renderHook(() => useGameProgress())
     act(() => { result.current.completeLevel(11, 500, true) })

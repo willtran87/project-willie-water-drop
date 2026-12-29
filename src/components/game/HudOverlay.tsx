@@ -6,7 +6,7 @@ import { howToJump } from '../../hooks/useMenuKeys'
 import type { LevelConfig } from '../../types'
 import { Gauge } from '../ui/Gauge'
 import { PauseIcon } from '../ui/icons'
-import { hasDarkSky } from '../ui/Scene'
+import { hasDarkSky } from '../../art/weather'
 
 // How far into a day's first level its new move stays on screen
 const HINT_UNTIL = 70
@@ -24,12 +24,12 @@ interface HudOverlayProps {
 
 /** Lies over the sky while a level is played. */
 export function HudOverlay({ level, score, best, onPause }: HudOverlayProps) {
-  const { day, levelInDay, objective, isBonus } = level
+  const { day, levelInDay, objective, isBonus, weather } = level
   const goal = objective ?? best
   const isRecord = isBonus && best > 0 && score > best
   const checkpoint = getCheckpoint(level, score)
   useEffect(() => { if (isRecord) play('checkpoint') }, [isRecord])
-  const ink = hasDarkSky(day) ? 'text-white' : 'text-ink'
+  const ink = hasDarkSky(day, weather) ? 'text-white' : 'text-ink'
 
   return (
     <>
@@ -52,7 +52,8 @@ export function HudOverlay({ level, score, best, onPause }: HudOverlayProps) {
             <span className="truncate">Day {day}{isBonus ? ' bonus run' : `, level ${levelInDay}`}</span>
             <span className="shrink-0 tabular-nums">{objective ?? (isRecord ? 'New best' : best > 0 && `Best ${best}`)}</span>
           </div>
-          <Gauge level={goal ? score / goal : 0} valves={getCheckpoints(level).map(valve => valve / goal)} golden={isRecord} />
+          {/* A first bonus run has nothing to measure up to */}
+          {goal > 0 && <Gauge level={score / goal} valves={getCheckpoints(level).map(valve => valve / goal)} golden={isRecord} />}
           <p aria-live="polite" className="absolute left-0 top-full mt-2.5 font-semibold sm:text-lg">
             {checkpoint > 0 && score - checkpoint < CHECKPOINT_SHOWN_FOR && <span className="checkpoint">Checkpoint</span>}
           </p>
@@ -81,7 +82,7 @@ function Hint({ shown, children }: { shown: boolean; children: string }) {
   return (
     <div className={`hint pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center gap-2 px-4 text-center transition-opacity duration-500 ${shown ? '' : 'opacity-0'}`}>
       <p className="rounded-full bg-ink/80 px-5 py-2 text-lg font-semibold text-balance text-white">{children}</p>
-      <p className="hidden text-sm text-white portrait:block">Turn your phone sideways for a bigger picture</p>
+      <p className="turn-hint text-sm text-white">Turn your phone sideways for a bigger picture</p>
     </div>
   )
 }
