@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   recordLevelAttempt: vi.fn(),
   addDeath: vi.fn(),
   getProgress: vi.fn(),
+  isLevelUnlocked: vi.fn(() => true),
   gameState: { progress: {} as Record<number, object>, facts: [] as string[] },
   saveLevelAttemptSnapshot: vi.fn(),
 }))
@@ -65,6 +66,7 @@ vi.mock('../../src/hooks/useGameProgress', () => ({
     recordLevelAttempt: mocks.recordLevelAttempt,
     addDeath: mocks.addDeath,
     getProgress: mocks.getProgress,
+    isLevelUnlocked: mocks.isLevelUnlocked,
     state: mocks.gameState,
   }),
 }))
@@ -242,6 +244,15 @@ describe('GamePage', () => {
     expect(mocks.completeLevel).toHaveBeenCalledExactlyOnceWith(51, 400, true, 4, '51-1')
     fireEvent.click(screen.getByText('Go on'))
     expect(screen.getByRole('dialog', { name: 'Level cleared' })).toBeInTheDocument()
+  })
+
+  it('keeps a locked level shut, even by its address', () => {
+    mocks.isLevelUnlocked.mockReturnValueOnce(false)
+    renderGame(31)
+    expect(screen.getByRole('heading', { name: 'This level is locked. Clear Double Splash first.' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Town map' })).toHaveAttribute('href', '/levels')
+    expect(screen.queryByTestId('phaser-game')).not.toBeInTheDocument()
+    expect(mocks.emit).not.toHaveBeenCalled()
   })
 
   it('makes something of a new best on a bonus run', () => {

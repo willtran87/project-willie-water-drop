@@ -57,7 +57,7 @@ export function FactsPage() {
                 level={level}
                 progress={getProgress(level.id)}
                 unlocked={unlocked}
-                supplied={i === 0 || cleared[i - 1]}
+                supplied={i === 0 ? unlocked : cleared[i - 1]}
                 current={unlocked && !cleared[i]}
                 note={`${found.length} of ${questions.length} found`}
               >

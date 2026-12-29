@@ -12,22 +12,17 @@ describe('useGameProgress', () => {
     expect(result.current.getProgress(11)).toBeUndefined()
   })
 
-  it('level X1 is always unlocked', () => {
+  it('starts with only the very first level unlocked', () => {
     const { result } = renderHook(() => useGameProgress())
-    expect(result.current.isLevelUnlocked(11)).toBe(true)
-    expect(result.current.isLevelUnlocked(21)).toBe(true)
-    expect(result.current.isLevelUnlocked(31)).toBe(true)
-    expect(result.current.isLevelUnlocked(41)).toBe(true)
-    expect(result.current.isLevelUnlocked(51)).toBe(true)
+    expect([11, 16, 21, 31, 41, 51, 56, 99].filter(result.current.isLevelUnlocked)).toEqual([11])
   })
 
-  it('bonus levels (X6) are always unlocked', () => {
+  it('level 21 and the bonus run are locked until 15 is completed', () => {
     const { result } = renderHook(() => useGameProgress())
-    expect(result.current.isLevelUnlocked(16)).toBe(true)
-    expect(result.current.isLevelUnlocked(26)).toBe(true)
-    expect(result.current.isLevelUnlocked(36)).toBe(true)
-    expect(result.current.isLevelUnlocked(46)).toBe(true)
-    expect(result.current.isLevelUnlocked(56)).toBe(true)
+    for (const id of [11, 12, 13, 14]) act(() => { result.current.completeLevel(id, 500, true) })
+    expect([15, 16, 21].map(result.current.isLevelUnlocked)).toEqual([true, false, false])
+    act(() => { result.current.completeLevel(15, 500, true) })
+    expect([16, 21, 22].map(result.current.isLevelUnlocked)).toEqual([true, true, false])
   })
 
   it('level X2 is locked until X1 is completed with correct trivia', () => {
