@@ -35,12 +35,11 @@ vi.mock('../../src/components/game/PhaserGame', () => ({
 }))
 
 vi.mock('../../src/components/game/TriviaModal', () => ({
-  TriviaModal: ({ onAnswer, onContinue }: Record<'onAnswer' | 'onContinue', (correct: boolean) => void>) => (
+  TriviaModal: ({ onAnswer, onContinue }: { onAnswer: (correct: boolean) => void; onContinue: () => void }) => (
     <div>
       <button onClick={() => onAnswer(true)}>Answer Correct</button>
       <button onClick={() => onAnswer(false)}>Answer Incorrect</button>
-      <button onClick={() => onContinue(true)}>Go on</button>
-      <button onClick={() => onContinue(false)}>Go back</button>
+      <button onClick={onContinue}>Go on</button>
     </div>
   ),
 }))
@@ -112,7 +111,7 @@ describe('GamePage', () => {
     vi.restoreAllMocks()
   })
 
-  it('leaves for the day the player was playing from the pause menu', () => {
+  it('leaves for the map of the stop the player is at from the pause menu', () => {
     renderGame(51)
 
     fireEvent.click(screen.getByLabelText('Pause'))
@@ -120,7 +119,7 @@ describe('GamePage', () => {
     fireEvent.click(screen.getByText('Level map'))
 
     expect(mocks.recordLevelAttempt).toHaveBeenCalledWith(51, 123, 4)
-    expect(screen.getByTestId('location')).toHaveTextContent('/levels?day=5')
+    expect(screen.getByTestId('location')).toHaveTextContent('/levels?stop=5')
   })
 
   it('counts the player back in after a pause', async () => {
@@ -170,7 +169,7 @@ describe('GamePage', () => {
     expect(screen.getByRole('dialog', { name: 'Paused' })).toBeInTheDocument()
   })
 
-  it('celebrates after correct trivia, then goes on to the next level or back to the day', () => {
+  it('celebrates after correct trivia, then goes on to the next level or back to the map', () => {
     mocks.scoreState = {
       isDead: false,
       objectiveReached: true,
@@ -192,20 +191,20 @@ describe('GamePage', () => {
     expect(screen.getByRole('dialog', { name: 'Level cleared' })).toHaveTextContent('You reached 400 in 6 jumps.')
 
     fireEvent.click(screen.getByText('Next level'))
-    expect(document.querySelector('.hud')).toHaveTextContent('Day 5, Puddle Jump')
+    expect(document.querySelector('.hud')).toHaveTextContent(/^Puddle Jump/)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     answer()
     expect(mocks.completeLevel).toHaveBeenLastCalledWith(52, 400, true, 6, '52-1')
     fireEvent.click(screen.getByText('Level map'))
-    expect(screen.getByTestId('location')).toHaveTextContent('/levels?day=5')
+    expect(screen.getByTestId('location')).toHaveTextContent('/levels?stop=5')
   })
 
   it('shows the best score to beat on a bonus run', () => {
     mocks.getProgress.mockReturnValue({ completed: false, bestScore: 512, triviaCorrect: false, attempts: 3 })
     mocks.scoreState = { ...mocks.scoreState, target: null as never, score: 130 }
     const { rerender, unmount } = renderGame(36)
-    expect(document.querySelector('.hud')).toHaveTextContent('Day 3, Free FlowBest 512')
+    expect(document.querySelector('.hud')).toHaveTextContent('Free FlowBest 512')
     rerender(<></>)
     unmount()
 
@@ -228,19 +227,21 @@ describe('GamePage', () => {
   it('explains when a level does not exist', () => {
     renderGame(99)
     expect(screen.getByRole('heading', { name: 'There is no level with that number.' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Level map' })).toHaveAttribute('href', '/levels')
+    expect(screen.getByRole('link', { name: 'Town map' })).toHaveAttribute('href', '/levels')
   })
 
-  it('goes back to the last checkpoint after a wrong answer, once the player has read why', () => {
+  it('keeps asking after a wrong answer, and never sends the player back', () => {
     mocks.scoreState = { ...mocks.scoreState, objectiveReached: true, score: 400, isRunning: false }
     renderGame(51)
     fireEvent.click(screen.getByText('Answer Incorrect'))
     expect(mocks.emit).toHaveBeenLastCalledWith(mocks.GameEvents.TRIVIA_ANSWERED, false)
-    expect(mocks.completeLevel).toHaveBeenCalledExactlyOnceWith(51, 400, false, 4, '51-1')
+    expect(mocks.emit).not.toHaveBeenCalledWith(mocks.GameEvents.RESTART)
+    expect(mocks.completeLevel).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByText('Go back'))
-    expect(mocks.emit).toHaveBeenLastCalledWith(mocks.GameEvents.RESTART)
-    expect(screen.queryByText('Answer Correct')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('Answer Correct'))
+    expect(mocks.completeLevel).toHaveBeenCalledExactlyOnceWith(51, 400, true, 4, '51-1')
+    fireEvent.click(screen.getByText('Go on'))
+    expect(screen.getByRole('dialog', { name: 'Level cleared' })).toBeInTheDocument()
   })
 
   it('makes something of a new best on a bonus run', () => {
@@ -251,10 +252,10 @@ describe('GamePage', () => {
     expect(screen.getByText(/Your best was 520/)).toBeInTheDocument()
   })
 
-  it('introduces the day on its first level, and the level on the others', () => {
+  it('introduces the stop on its first level, and the level on the others', () => {
     renderGame(21)
     expect(screen.getByRole('heading', { name: 'Double Splash' })).toBeInTheDocument()
-    expect(screen.getByText('Day 2. Reach 400 to clear Drip Start')).toBeInTheDocument()
+    expect(screen.getByText('Reach 200 to clear Drip Start')).toBeInTheDocument()
     cleanup()
     renderGame(22)
     expect(screen.getByRole('heading', { name: 'Puddle Jump' })).toBeInTheDocument()
@@ -264,7 +265,7 @@ describe('GamePage', () => {
     mocks.scoreState = { ...mocks.scoreState, score: 950, isDead: true, isRunning: false }
     renderGame(55)
     fireEvent.click(screen.getByText('Carry on from 800'))
-    expect(mocks.emit).toHaveBeenLastCalledWith(mocks.GameEvents.RESTART)
+    expect(mocks.emit).toHaveBeenLastCalledWith(mocks.GameEvents.RESTART, false)
   })
 
   it('asks a question the player has not answered yet', () => {
@@ -275,7 +276,7 @@ describe('GamePage', () => {
     expect(mocks.completeLevel).toHaveBeenCalledExactlyOnceWith(51, 400, true, 4, '51-2')
   })
 
-  it('makes something of finishing a day, but only the first time', () => {
+  it('makes something of finishing a stop, but only the first time', () => {
     const done = { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 }
     const day2 = { 21: done, 22: done, 23: done, 24: done }
     const clear = () => {
@@ -287,8 +288,11 @@ describe('GamePage', () => {
     mocks.gameState = { progress: day2, facts: [] }
     mocks.completeLevel.mockImplementationOnce(() => { mocks.gameState = { progress: { ...day2, 25: done }, facts: [] } })
     clear()
-    expect(screen.getByRole('dialog', { name: 'Day 2 complete' })).toHaveTextContent("That's all five levels of Double Splash. Day 3 is Current Affairs.")
-    expect(screen.getByRole('img', { name: '1 of 5 days complete' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Double Splash complete' })).toHaveTextContent("That's all five levels. Next stop: Current Affairs.")
+    expect(screen.getByRole('img', { name: '1 of 5 stops complete' })).toBeInTheDocument()
+    expect(screen.getByText('Town map')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Go to Current Affairs'))
+    expect(screen.getByTestId('location')).toHaveTextContent('/levels?stop=3')
 
     cleanup()
     clear()

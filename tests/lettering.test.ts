@@ -24,7 +24,7 @@ describe('lettering', () => {
   it('has every character of the names, numbers and buttons set in it', () => {
     const letters = charactersIn('src/assets/lettering.woff')
     const names = [...Object.values(LEVEL_NAMES), ...Object.values(DAY_INFO).map(({ title }) => title)]
-    const signs = ['Bump!', 'New best!', 'Erase your progress?', 'W\u0131ll\u0131e', '0123456789', "Day 2's: 100%, 3-2-1.", 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz']
+    const signs = ['Bump!', 'New best!', 'Erase your progress?', 'W\u0131ll\u0131e', '0123456789', "Willie's: 100%, 3-2-1.", 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz']
     const missing = [...names, ...signs].flatMap(text => [...text]).filter(character => !letters.has(character))
     expect(missing).toEqual([])
   })

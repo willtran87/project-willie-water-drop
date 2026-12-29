@@ -1,12 +1,11 @@
 import { useSyncExternalStore } from 'react'
 
-/** Turning off `sound` silences everything. Turning off `music` leaves the sound effects. Without `timer`, questions can take as long as they like. */
-export type Setting = 'sound' | 'music' | 'timer'
+/** Turning off `sound` silences everything. Turning off `music` leaves the sound effects. */
+export type Setting = 'sound' | 'music'
 
 const STORAGE_KEYS: Record<Setting, string> = {
   sound: 'willie-water-drop-muted',
   music: 'willie-water-drop-music-off',
-  timer: 'willie-water-drop-timer-off',
 }
 const listeners = new Set<() => void>()
 

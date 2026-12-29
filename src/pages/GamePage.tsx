@@ -12,7 +12,7 @@ import { LevelIntro } from '../components/game/LevelIntro'
 import { PauseMenu } from '../components/game/PauseMenu'
 import { ResumeCountdown } from '../components/game/ResumeCountdown'
 import { useCastAhead } from '../components/ui/Scene'
-import { useGo } from '../components/ui/Water'
+import { useGo, useWash } from '../components/ui/Water'
 import { useScores } from '../hooks/useScores'
 import { saveLevelAttemptSnapshot, useGameProgress } from '../hooks/useGameProgress'
 import { gameEventEmitter, GameEvents, setPendingLevel } from '../game/events'
@@ -31,6 +31,7 @@ export function GamePage() {
 
 function LevelView({ level }: { level: LevelConfig }) {
   const go = useGo()
+  const wash = useWash()
   useSong(DAY_SONGS[level.day])
   useRain(level.weather === 'rain')
   const { isDead, hitBy, objectiveReached, score, jumps, startedFrom, isRunning } = useScores()
@@ -40,12 +41,12 @@ function LevelView({ level }: { level: LevelConfig }) {
   useCastAhead([...new Set(['willie-idle', ...level.obstacleTypes.map(whoLaughs)])], isRunning)
 
   const [showTrivia, setShowTrivia] = useState(false)
-  const [hasMissed, setHasMissed] = useState(false)
   const [cleared, setCleared] = useState(false)
   const [pause, setPause] = useState<'none' | 'paused' | 'counting-in'>('none')
   // Kept from before the run, so a new best can be told apart
   const [best, setBest] = useState(() => getProgress(level.id)?.bestScore ?? 0)
-  const [wasComplete] = useState(() => ({ day: isComplete(state.progress, level.day), game: isComplete(state.progress) }))
+  const [wasComplete] = useState(() => ({ stop: isComplete(state.progress, level.day), game: isComplete(state.progress) }))
+  const isStopDone = !wasComplete.stop && isComplete(state.progress, level.day)
   const attemptRecordedRef = useRef(false)
   const latestAttemptRef = useRef({
     levelId: null as number | null,
@@ -54,9 +55,9 @@ function LevelView({ level }: { level: LevelConfig }) {
     shouldRecord: false,
   })
 
-  // The same one until it is answered correctly
   const [triviaQuestion] = useState(() => pickQuestion(level.id, state.facts, getProgress(level.id)?.attempts ?? 0))
-  const levelSelectUrl = `/levels?day=${level.day}`
+  const mapOf = (day: number) => `/levels?stop=${day}`
+  const levelMap = mapOf(level.day)
 
   useEffect(() => {
     setPendingLevel(level.id)
@@ -120,26 +121,17 @@ function LevelView({ level }: { level: LevelConfig }) {
 
   const handleTriviaAnswer = useCallback((correct: boolean) => {
     gameEventEmitter.emit(GameEvents.TRIVIA_ANSWERED, correct)
+    // There is no limit to the guesses, and only the right one counts
+    if (!correct) return
     attemptRecordedRef.current = true
     latestAttemptRef.current.shouldRecord = false
-    completeLevel(level.id, score, correct, jumps, triviaQuestion?.id)
+    completeLevel(level.id, score, true, jumps, triviaQuestion?.id)
   }, [level, score, jumps, triviaQuestion, completeLevel])
 
-  // After a wrong answer, the last stretch leads back to the question
-  const handleTriviaContinue = useCallback((correct: boolean) => {
+  const handleTriviaContinue = useCallback(() => {
     setShowTrivia(false)
-    if (correct) {
-      setCleared(true)
-      return
-    }
-    setHasMissed(true)
-    gameEventEmitter.emit(GameEvents.RESTART)
+    setCleared(true)
   }, [])
-
-  const handleRestart = useCallback(() => {
-    setShowTrivia(false)
-    setBest(best => Math.max(best, score))
-  }, [score])
 
   const handlePause = useCallback(() => {
     gameEventEmitter.emit(GameEvents.PAUSE)
@@ -151,14 +143,21 @@ function LevelView({ level }: { level: LevelConfig }) {
     setPause('none')
   }, [])
 
-  const handleStartOver = useCallback(() => {
-    recordCurrentAttempt()
-    handleRestart()
-    handleResume()
-    gameEventEmitter.emit(GameEvents.RESTART, true)
+  /** Puts Willie back at the last checkpoint, or at the start, while water hides him. He sets off once it has drained. */
+  const restart = useCallback((fromStart: boolean) => wash(() => {
+    setBest(best => Math.max(best, score))
+    setPause('none')
+    gameEventEmitter.emit(GameEvents.RESTART, fromStart)
     // The new run counts as an attempt of its own
     attemptRecordedRef.current = false
-  }, [recordCurrentAttempt, handleRestart, handleResume])
+  }), [score, wash])
+
+  const handleCarryOn = useCallback(() => restart(false), [restart])
+
+  const handleStartOver = useCallback(() => {
+    recordCurrentAttempt()
+    restart(true)
+  }, [recordCurrentAttempt, restart])
 
   // Don't let Willie run on into a hydrant while nobody is looking
   useEffect(() => {
@@ -168,10 +167,10 @@ function LevelView({ level }: { level: LevelConfig }) {
     return () => document.removeEventListener('visibilitychange', onVisibilityChange)
   }, [isRunning, handlePause])
 
-  const handleExitToLevels = useCallback(() => {
+  const handleExit = useCallback(() => {
     recordCurrentAttempt()
-    go(levelSelectUrl)
-  }, [recordCurrentAttempt, levelSelectUrl, go])
+    go(levelMap)
+  }, [recordCurrentAttempt, levelMap, go])
 
   return (
     <main className="screen">
@@ -180,10 +179,10 @@ function LevelView({ level }: { level: LevelConfig }) {
       <LevelIntro level={level} best={best} started={isRunning} />
       {pause === 'counting-in' && <ResumeCountdown onDone={handleResume} />}
       {pause === 'paused' && (
-        <PauseMenu onResume={() => setPause('counting-in')} onRestart={handleStartOver} onExit={handleExitToLevels} />
+        <PauseMenu onResume={() => setPause('counting-in')} onRestart={handleStartOver} onExit={handleExit} />
       )}
       {showTrivia && triviaQuestion && (
-        <TriviaModal question={triviaQuestion} isRepeat={hasMissed} onAnswer={handleTriviaAnswer} onContinue={handleTriviaContinue} />
+        <TriviaModal question={triviaQuestion} onAnswer={handleTriviaAnswer} onContinue={handleTriviaContinue} />
       )}
       {cleared && (
         <LevelClearedOverlay
@@ -191,15 +190,16 @@ function LevelView({ level }: { level: LevelConfig }) {
           score={score}
           jumps={startedFrom ? undefined : jumps}
           progress={state.progress}
-          isDayDone={!wasComplete.day && isComplete(state.progress, level.day)}
+          isStopDone={isStopDone}
           isLast={!wasComplete.game && isComplete(state.progress)}
-          onNext={id => go(`/game/${id}`)}
+          // Another stop opens on its map, to see where Willie has got to
+          onNext={next => go(next.day === level.day || next.isBonus ? `/game/${next.id}` : mapOf(next.day))}
           onEnding={() => go('/ending')}
-          onExit={handleExitToLevels}
+          onExit={() => go(isStopDone ? '/levels' : levelMap)}
         />
       )}
       {isDead && (
-        <GameOverOverlay hitBy={hitBy} level={level} score={score} best={best} onRestart={handleRestart} onExit={handleExitToLevels} />
+        <GameOverOverlay hitBy={hitBy} level={level} score={score} best={best} onRestart={handleCarryOn} onExit={handleExit} />
       )}
     </main>
   )

@@ -31,7 +31,8 @@ interface LevelStopProps {
 export function LevelStop({ level, progress, unlocked, supplied = false, current = false, onSelect, note, place, children }: LevelStopProps) {
   const { levelInDay, objective } = level
   const cleared = isCleared(progress)
-  const bestScore = progress?.bestScore ?? 0
+  // Targets used to be higher, so a score saved back then can be past what the level now asks for
+  const bestScore = Math.min(progress?.bestScore ?? 0, objective ?? Infinity)
   const hasBestScore = (progress?.attempts ?? 0) > 0 || bestScore > 0 || cleared
 
   const look = !unlocked ? 'valve-shut' : cleared ? 'valve-open' : current ? 'valve-next' : ''

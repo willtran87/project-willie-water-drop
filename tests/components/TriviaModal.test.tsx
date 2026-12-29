@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
-import { act, cleanup, render, screen, fireEvent } from '@testing-library/react'
-import { getTimeLimit } from '../../src/data/trivia'
+import { act, render, screen, fireEvent } from '@testing-library/react'
 import { TriviaModal } from '../../src/components/game/TriviaModal'
 
 const question = {
@@ -10,13 +9,12 @@ const question = {
   correctIndex: 0,
   fact: 'Most of it is salty or frozen.',
 }
-const SECONDS = getTimeLimit(question)
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 
-function ask(isRepeat = false) {
+function ask() {
   const onAnswer = vi.fn()
   const onContinue = vi.fn()
-  render(<TriviaModal question={question} isRepeat={isRepeat} onAnswer={onAnswer} onContinue={onContinue} />)
+  render(<TriviaModal question={question} onAnswer={onAnswer} onContinue={onContinue} />)
   return { onAnswer, onContinue }
 }
 
@@ -52,19 +50,40 @@ describe('TriviaModal', () => {
     expect(onContinue).not.toHaveBeenCalled()
     expect(screen.getByText('Continue')).toHaveFocus()
     fireEvent.click(screen.getByText('Continue'))
-    expect(onContinue).toHaveBeenCalledExactlyOnceWith(true)
+    expect(onContinue).toHaveBeenCalledOnce()
   })
 
-  it('shows the right answer beside a wrong one', async () => {
+  it('lets the player guess until they are right, without giving it away', async () => {
     const { onAnswer, onContinue } = ask()
     await wait(1000)
+    for (const wrong of ['About 25%', 'About 3%', 'About 10%']) {
+      fireEvent.click(screen.getByText(wrong))
+      expect(onAnswer).toHaveBeenLastCalledWith(false)
+      expect(screen.getByText(wrong).closest('button')).toHaveClass('answer-wrong')
+      expect(screen.getByText(wrong).closest('button')).toBeDisabled()
+      expect(screen.getByText('Not quite.')).toBeInTheDocument()
+      expect(screen.queryByText(question.fact, { exact: false })).not.toBeInTheDocument()
+      expect(screen.getByText('Less than 1%').closest('button')).not.toHaveClass('answer-right')
+    }
+    // Neither a click nor a key can repeat a wrong guess
     fireEvent.click(screen.getByText('About 25%'))
-    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(false)
-    expect(screen.getByText(question.fact, { exact: false })).toHaveTextContent('Not quite.')
-    expect(screen.getByText('Less than 1%').closest('button')).toHaveClass('answer-right')
-    expect(screen.getByText('About 25%').closest('button')).toHaveClass('answer-wrong')
-    fireEvent.click(screen.getByText('Try again'))
-    expect(onContinue).toHaveBeenCalledExactlyOnceWith(false)
+    fireEvent.keyDown(window, { key: 'D' })
+    expect(onAnswer).toHaveBeenCalledTimes(3)
+    expect(onContinue).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByText('Less than 1%'))
+    expect(onAnswer).toHaveBeenLastCalledWith(true)
+    expect(screen.getByText(question.fact, { exact: false })).toHaveTextContent('Correct!')
+    fireEvent.click(screen.getByText('Continue'))
+    expect(onContinue).toHaveBeenCalledOnce()
+  })
+
+  it('takes as long as it takes', async () => {
+    const { onAnswer } = ask()
+    await wait(600000)
+    expect(onAnswer).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Less than 1%'))
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
   })
 
   it.each([['c', false], ['A', true], ['1', true], ['4', false]])('answers with the %s key', async (key, correct) => {
@@ -77,55 +96,5 @@ describe('TriviaModal', () => {
     expect(onAnswer).not.toHaveBeenCalled()
     fireEvent.keyDown(window, { key })
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith(correct)
-  })
-
-  it('moves the answers when a question comes back, but not their letters', async () => {
-    const { onAnswer } = ask(true)
-    await wait(1000)
-    const answers = screen.getAllByRole('button').map(button => button.textContent!).filter(text => /^[A-D]/.test(text))
-    expect(answers.map(answer => answer[0]).join('')).toBe('ABCD')
-    expect(answers.map(answer => answer.slice(1)).sort()).toEqual([...question.options].sort())
-    expect(answers[0]).not.toContain(question.options[0])
-    const right = answers.find(answer => answer.includes(question.options[0]))!
-    fireEvent.keyDown(window, { key: right[0] })
-    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
-    expect(screen.getByText(question.options[0]).previousSibling).toHaveTextContent(right[0])
-  })
-
-  it('stops the clock while the player is looking at something else', async () => {
-    const { onAnswer } = ask()
-    await wait(1000)
-    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
-    await wait(60000)
-    hidden.mockRestore()
-    await wait(3000)
-    expect(screen.getByRole('timer')).toHaveAccessibleName(`${SECONDS - 3} seconds left`)
-    expect(onAnswer).not.toHaveBeenCalled()
-  })
-
-  it('counts as wrong when the time runs out', async () => {
-    const { onAnswer } = ask()
-    await wait(1000)
-    await wait(SECONDS * 1000 - 500)
-    expect(onAnswer).not.toHaveBeenCalled()
-    await wait(1000)
-    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(false)
-    expect(screen.getByText(question.fact, { exact: false })).toHaveTextContent("Time's up.")
-  })
-
-  it('takes as long as it takes once the timer is off, and next time too', async () => {
-    const { onAnswer } = ask()
-    await wait(1000)
-    fireEvent.click(screen.getByText('Turn the timer off'))
-    expect(screen.queryByRole('timer')).not.toBeInTheDocument()
-    await wait(120000)
-    expect(onAnswer).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByText('Less than 1%'))
-    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(true)
-
-    cleanup()
-    ask()
-    expect(screen.queryByRole('timer')).not.toBeInTheDocument()
-    expect(screen.queryByText('Turn the timer off')).not.toBeInTheDocument()
   })
 })

@@ -49,7 +49,7 @@ export function HudOverlay({ level, score, best, onPause }: HudOverlayProps) {
         </button>
         <div className="relative min-w-0 max-w-xl flex-1">
           <div className="hud-words mb-1 flex justify-between gap-3 text-[1.1rem] leading-tight sm:text-[1.4rem]">
-            <span className="-m-1 truncate p-1"><span className="hud-extra">Day {day}, </span>{LEVEL_NAMES[levelInDay]}</span>
+            <span className="-m-1 truncate p-1">{LEVEL_NAMES[levelInDay]}</span>
             <span className="shrink-0">{objective ?? (isRecord ? 'New best' : best > 0 && <><span className="hud-extra">Best </span>{best}</>)}</span>
           </div>
           {/* A first bonus run has nothing to measure up to */}

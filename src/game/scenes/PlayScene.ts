@@ -13,7 +13,7 @@ import { PLACES } from '../../art/places'
 import { daySprite } from '../../art/sprites'
 import { TOWER_FACE_AT } from '../../art/sun'
 import { inLight, RAIN_SLANT, WEATHER } from '../../art/weather'
-import { prefersStillness } from '../../components/ui/Water'
+import { DRAIN_MS, prefersStillness } from '../../components/ui/Water'
 import { getCheckpoint, getCheckpoints, getLevelById, getSpeed } from '../../data/levels'
 import type { LevelConfig } from '../../types'
 
@@ -36,6 +36,8 @@ const NEAREST = 2.6
 const PATH_BELOW = 22
 // How long Willie takes to stop once he has reached his target
 const RUN_OUT_MS = 1100
+// How long he takes to get up to speed after going back, once the water that hid it has drained
+const RUN_UP_MS = 350
 // A run from a checkpoint sets off fast, so give the player a moment to settle in
 const HEAD_START_MS = 900
 // A jump asked for this soon before landing still counts
@@ -126,6 +128,8 @@ export class PlayScene extends Phaser.Scene {
   private jumpWanted = 0
   /** Milliseconds since Willie reached his target, while he slows down. */
   private runOut: number | null = null
+  /** Milliseconds since Willie set off. Below zero, he is still waiting to. */
+  private runUp = RUN_UP_MS
   private scoreTimer?: Phaser.Time.TimerEvent
   private collider?: Phaser.Physics.Arcade.Collider
 
@@ -308,8 +312,8 @@ export class PlayScene extends Phaser.Scene {
     ]
   }
 
-  /** Starts a level from the beginning, or from the score of a checkpoint. */
-  private startLevel(levelId: number, from = 0) {
+  /** Starts a level from the beginning, or from the score of a checkpoint. Willie can wait a moment before he sets off. */
+  private startLevel(levelId: number, from = 0, wait = 0) {
     // Guard: ignore if game was destroyed (stale listener from React StrictMode)
     if (!this.scene || !this.game?.canvas) return
 
@@ -319,7 +323,7 @@ export class PlayScene extends Phaser.Scene {
     this.config = config
     this.gameSpeed = getSpeed(config, from)
     this.score = from
-    this.isGameRunning = true
+    this.isGameRunning = false
     this.isDead = false
     this.jumpWanted = 0
     this.runOut = null
@@ -414,13 +418,29 @@ export class PlayScene extends Phaser.Scene {
     // Position player at ground level
     const playerX = config.playerType === 'jet-willie' ? 150 : 50
     this.player.setPosition(playerX, canvasH)
-    this.player.startRunning()
     // Spray comes from Willie's heels, or from the truck's back wheel
     if (config.playerType === 'jet-willie') this.trailParticles.followOffset.set(90, 230)
     else this.trailParticles.followOffset.set(26, -8)
-    this.trailParticles.start()
+    this.trailParticles.stop()
     this.player.resetJumpCount()
 
+    if (wait > 0) {
+      this.runUp = -wait
+      this.player.getReady()
+    } else {
+      // Under way already, as the level comes into view
+      this.runUp = RUN_UP_MS
+      this.setOff()
+    }
+
+    gameEventEmitter.emit(GameEvents.GAME_STARTED, { levelId, from })
+    gameEventEmitter.emit(GameEvents.SCORE_CHANGED, { score: from, target: config.objective })
+  }
+
+  private setOff() {
+    this.isGameRunning = true
+    this.player.startRunning()
+    this.trailParticles.start()
     // Score timer: +1 every 100ms
     this.scoreTimer = this.time.addEvent({
       delay: 100,
@@ -428,9 +448,6 @@ export class PlayScene extends Phaser.Scene {
       callbackScope: this,
       loop: true,
     })
-
-    gameEventEmitter.emit(GameEvents.GAME_STARTED, { levelId, from })
-    gameEventEmitter.emit(GameEvents.SCORE_CHANGED, { score: from, target: config.objective })
   }
 
   /**
@@ -568,7 +585,8 @@ export class PlayScene extends Phaser.Scene {
     if (!this.config) return
     this.scoreTimer?.remove()
     this.physics.resume()
-    this.startLevel(this.config.id, fromStart ? 0 : getCheckpoint(this.config, this.score))
+    this.scene.resume()
+    this.startLevel(this.config.id, fromStart ? 0 : getCheckpoint(this.config, this.score), DRAIN_MS)
   }
 
   private handleJump() {
@@ -683,6 +701,11 @@ export class PlayScene extends Phaser.Scene {
 
   update(_time: number, delta: number) {
     const dt = clampFrameDelta(delta)
+    if (this.runUp < RUN_UP_MS) {
+      const isWaiting = this.runUp < 0
+      this.runUp += dt
+      if (isWaiting && this.runUp >= 0) this.setOff()
+    }
     if (this.runOut !== null) {
       this.runOut += dt
       if (this.runOut >= RUN_OUT_MS && this.player.onGround()) {
@@ -690,7 +713,12 @@ export class PlayScene extends Phaser.Scene {
         return
       }
     } else if (!this.isGameRunning || this.isDead) {
-      if (this.config) this.passTime(0, dt)
+      if (!this.config) return
+      this.passTime(0, dt)
+      if (this.runUp < 0) {
+        this.placeShadow()
+        this.placeHeadlights()
+      }
       return
     }
 
@@ -699,8 +727,8 @@ export class PlayScene extends Phaser.Scene {
       if (this.player.onGround()) this.handleJump()
     }
 
-    const pace = this.runOut === null ? 1 : Math.max(0, 1 - this.runOut / RUN_OUT_MS)
-    if (pace < 1) this.player.setPace(pace)
+    const pace = this.runOut === null ? Math.min(this.runUp / RUN_UP_MS, 1) : Math.max(0, 1 - this.runOut / RUN_OUT_MS)
+    this.player.setPace(pace)
     const speed = this.gameSpeed * pace
     const distance = speed * toReferenceFrames(dt)
     const seconds = dt / 1000

@@ -17,7 +17,6 @@ export function PauseMenu({ onResume, onRestart, onExit }: PauseMenuProps) {
         <div className="setting-buttons [@media(height<520px)]:col-span-2">
           <SettingButton setting="sound" className="button button-with-icon">Sound</SettingButton>
           <SettingButton setting="music" className="button button-with-icon">Music</SettingButton>
-          <SettingButton setting="timer" className="button button-with-icon">Timer</SettingButton>
         </div>
       </div>
     </Sign>

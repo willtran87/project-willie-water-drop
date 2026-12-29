@@ -1,10 +1,9 @@
 import { useSetting, type Setting } from '../../settings'
-import { MusicOffIcon, MusicOnIcon, SoundOffIcon, SoundOnIcon, TimerOffIcon, TimerOnIcon } from './icons'
+import { MusicOffIcon, MusicOnIcon, SoundOffIcon, SoundOnIcon } from './icons'
 
 const LOOKS = {
   sound: { name: 'sound', on: <SoundOnIcon />, off: <SoundOffIcon /> },
   music: { name: 'music', on: <MusicOnIcon />, off: <MusicOffIcon /> },
-  timer: { name: 'question timer', on: <TimerOnIcon />, off: <TimerOffIcon /> },
 }
 
 interface SettingButtonProps {
@@ -14,7 +13,7 @@ interface SettingButtonProps {
   children?: string
 }
 
-/** Switches all sound, only the music, or the countdown on questions, on and off. */
+/** Switches all sound, or only the music, on and off. */
 export function SettingButton({ setting, className, children }: SettingButtonProps) {
   const [off, toggle] = useSetting(setting)
   const [silent] = useSetting('sound')

@@ -72,11 +72,14 @@ function Approach({ level, progress }: { level: LevelConfig; progress: number })
   )
 }
 
-/** Water with the level's name on it, which drains away once the picture behind it has been drawn. */
+/** Water with the level's name on it, which drains away once the picture behind it has been drawn. It is only for the way in. */
 export function LevelIntro({ level, best, started }: LevelIntroProps) {
   const [progress, setProgress] = useState(0)
   const [state, setState] = useState<'full' | 'draining' | 'gone'>('full')
   const openedAt = useRef(0)
+  // Willie sets off again after every bump, but the level only opens once
+  const [isReady, setReady] = useState(started)
+  if (started && !isReady) setReady(true)
 
   useEffect(() => {
     openedAt.current = performance.now()
@@ -85,19 +88,19 @@ export function LevelIntro({ level, best, started }: LevelIntroProps) {
   }, [])
 
   useEffect(() => {
-    if (!started) return
+    if (!isReady) return
     const wait = Math.max(ARRIVAL_MS, openedAt.current + SHOWN_FOR_MS - performance.now())
     const timers = [setTimeout(() => setState('draining'), wait), setTimeout(() => setState('gone'), wait + DRAIN_MS)]
     return () => timers.forEach(clearTimeout)
-  }, [started])
+  }, [isReady])
 
   if (state === 'gone') return null
 
   const { day, levelInDay, objective } = level
   const name = LEVEL_NAMES[levelInDay]
-  const opensDay = levelInDay === 1
+  const opensStop = levelInDay === 1
   const goal = objective
-    ? opensDay ? `Day ${day}. Reach ${objective} to clear ${name}` : `Reach ${objective} to clear it`
+    ? `Reach ${objective} to clear ${opensStop ? name : 'it'}`
     : best > 0 ? `Your best is ${best}` : 'No target. See how far you get.'
 
   return (
@@ -106,9 +109,9 @@ export function LevelIntro({ level, best, started }: LevelIntroProps) {
         <div className="rays" />
         <div className="relative flex h-full flex-col items-center justify-center px-6 text-center text-cream">
           <div className="intro-valve"><Valve level={level} look="valve-next" /></div>
-          <h1 className="headline intro-name">{opensDay ? DAY_INFO[day].title : name}</h1>
+          <h1 className="headline intro-name">{opensStop ? DAY_INFO[day].title : name}</h1>
           <p className="intro-goal">{goal}</p>
-          <Approach level={level} progress={started ? 1 : progress} />
+          <Approach level={level} progress={isReady ? 1 : progress} />
         </div>
       </Water>
     </div>

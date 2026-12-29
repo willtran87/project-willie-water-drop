@@ -13,7 +13,7 @@ export function NotFoundPage({ message = 'There is no page at this address.' }: 
       <div className="relative flex h-full flex-col items-center px-5 pt-[14dvh] text-center">
         <h1 className="headline max-w-2xl">{message}</h1>
         <div className="mt-8 flex flex-wrap justify-center gap-4">
-          <GoLink to="/levels" className="button button-primary">Level map</GoLink>
+          <GoLink to="/levels" className="button button-primary">Town map</GoLink>
           <GoLink to="/" data-back className="button">Title screen</GoLink>
         </div>
       </div>

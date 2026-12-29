@@ -48,13 +48,13 @@ describe('levels', () => {
     expect(isComplete(cleared(...goals))).toBe(true)
   })
 
-  it('has a checkpoint every 400 points before the target', () => {
+  it('has a checkpoint every 200 points before the target', () => {
     const [first, last, bonus] = [11, 15, 16].map(id => getLevelById(id)!)
     expect(getCheckpoints(first)).toEqual([])
-    expect(getCheckpoints(last)).toEqual([400, 800, 1200, 1600])
+    expect(getCheckpoints(last)).toEqual([200, 400, 600, 800])
     expect(getCheckpoints(bonus)).toEqual([])
-    expect([0, 399, 400, 950, 1999, 2000].map(score => getCheckpoint(last, score))).toEqual([0, 0, 400, 800, 1600, 1600])
-    expect(getCheckpoint(first, 400)).toBe(0)
+    expect([0, 199, 200, 550, 999, 1000].map(score => getCheckpoint(last, score))).toEqual([0, 0, 200, 400, 800, 800])
+    expect(getCheckpoint(first, 200)).toBe(0)
     expect(getCheckpoint(bonus, 1700)).toBe(0)
   })
 

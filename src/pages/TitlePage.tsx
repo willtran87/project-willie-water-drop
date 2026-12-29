@@ -8,7 +8,7 @@ import { FOREGROUND } from '../game/layout'
 import { useGameProgress } from '../hooks/useGameProgress'
 import { highlightsChoices, howToJump } from '../hooks/useMenuKeys'
 import { useDrawAhead } from '../hooks/useSpriteImage'
-import { getContinueLevel, isComplete, LEVEL_NAMES } from '../data/levels'
+import { getContinueLevel, isComplete } from '../data/levels'
 import { SettingButton } from '../components/ui/SettingButton'
 import { FullScreenIcon } from '../components/ui/icons'
 import { Character, css, Prop, Scene, Strip, units } from '../components/ui/Scene'
@@ -183,8 +183,7 @@ export function TitlePage() {
   const level = getContinueLevel(state.progress)
   useDrawAhead(level)
   const hasStarted = Object.keys(state.progress).length > 0
-  const isFinished = isComplete(state.progress)
-  const bestRun = state.progress[level.id]?.bestScore ?? 0
+  const hasFacts = state.facts.length > 0
   const close = () => setSign(null)
 
   const play = useRef<HTMLAnchorElement>(null)
@@ -195,24 +194,16 @@ export function TitlePage() {
       <RunningScene level={level} />
       <div className="relative flex h-full flex-col items-center px-5 text-center">
         <Logo />
-        <div className={`title-menu ${state.facts.length > 0 ? 'title-menu-full' : ''}`}>
-          <GoLink to={`/game/${level.id}`} ref={play} className="button button-primary button-large col-span-2">
-            {isFinished ? 'Bonus run ' : hasStarted ? 'Continue ' : 'Play'}
-            {hasStarted && (
-              <span className="block text-xl leading-tight">
-                Day {level.day}{isFinished ? bestRun > 0 && `, best ${bestRun}` : `, ${LEVEL_NAMES[level.levelInDay]}`}
-              </span>
-            )}
-          </GoLink>
-          <GoLink to="/levels" className="button">Level map</GoLink>
-          <button onClick={() => setSign('how')} className="button">How to play</button>
-          {state.facts.length > 0 && <GoLink to="/facts" className="button col-span-2">Water facts</GoLink>}
+        <div className="title-menu">
+          <GoLink to="/levels" ref={play} className="button button-primary button-large col-span-2">Play</GoLink>
+          <button onClick={() => setSign('how')} className={`button ${hasFacts ? '' : 'col-span-2'}`}>How to play</button>
+          {hasFacts && <GoLink to="/facts" className="button">Water facts</GoLink>}
         </div>
         <button onClick={() => setSign('about')} className="credit" style={{ background: css(DAY_INKS[level.day].verge[0]) }}>
           Made for Drinking Water Week in Bloomington, Minnesota
         </button>
       </div>
-      {isFinished && <div className="corner absolute left-0 top-0"><GoLink to="/ending" className="button">The ending</GoLink></div>}
+      {isComplete(state.progress) && <div className="corner absolute left-0 top-0"><GoLink to="/ending" className="button">The ending</GoLink></div>}
       <CornerButtons onAddToHomeScreen={() => setSign('home-screen')} />
       {sign === 'how' && <HowToPlay onClose={close} onStartFresh={hasStarted ? () => setSign('start-fresh') : undefined} />}
       {sign === 'start-fresh' && <StartFresh onClose={close} onErase={() => { eraseProgress(); close() }} />}
