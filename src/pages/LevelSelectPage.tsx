@@ -25,7 +25,7 @@ const COLUMNS = { narrow: 3, wide: 6 }
 function Walker({ day, stop }: { day: number; stop: number }) {
   const [from, setFrom] = useState(stop)
   const running = from !== stop
-  const place = { '--wide': stop % COLUMNS.wide, '--narrow': stop % COLUMNS.narrow, '--half': day === 5 ? 106 : 55 } as CSSProperties
+  const place = { '--wide': stop % COLUMNS.wide, '--narrow': stop % COLUMNS.narrow, '--half': day === 5 ? 106 : 75 } as CSSProperties
   useEffect(() => {
     const timer = setTimeout(() => setFrom(stop), 450)
     return () => clearTimeout(timer)
@@ -33,11 +33,11 @@ function Walker({ day, stop }: { day: number; stop: number }) {
 
   return (
     <div className="walker" style={{ ...place, bottom: units(FOREGROUND) }}>
-      <div className="ground-shadow absolute inset-x-0 bottom-0" />
+      <div className="ground-shadow absolute bottom-0" style={{ insetInline: day === 5 ? 0 : units(20) }} />
       <div className={`relative ${running ? 'running' : ''} ${stop < from ? '-scale-x-100' : ''}`}>
         {day === 5
           ? <Character name="jet-willie" scale={0.5} />
-          : running ? <Character name="willie" scale={1.25} /> : <Character name="willie-idle" scale={1.25} />}
+          : running ? <Character name="willie" scale={1.25} /> : <Character name="willie-idle" scale={1.25} className="running" />}
       </div>
     </div>
   )
@@ -49,6 +49,7 @@ function DayScene({ day, stop, weather }: { day: number; stop: number; weather: 
     <Scene
       day={day}
       weather={weather}
+      clouds
       sunLeft="var(--sun)"
       landmark="var(--landmark)"
       distant={<Prop name={day % 2 === 0 ? 'water-tower-1' : 'water-tower-2'} right="var(--tower)" above={-90} />}

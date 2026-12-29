@@ -53,7 +53,7 @@ describe('title screen and level map', () => {
     fireEvent.click(credit)
     expect(screen.getByRole('dialog', { name: 'Drinking Water Week' })).toHaveTextContent('Bloomington, Minnesota Public Works')
     expect(screen.getByText('Visit Bloomington Public Works')).toHaveAttribute('href', expect.stringContaining('bloomingtonmn.gov'))
-    fireEvent.click(screen.getByText('Close'))
+    fireEvent.click(screen.getByText('Got it'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(credit).toHaveFocus()
   })
@@ -122,8 +122,8 @@ describe('title screen and level map', () => {
     expect(screen.getByLabelText(/^Day 2,/)).toHaveAttribute('aria-current', 'page')
     expect(screen.getByText(/^5 of 75 found/)).toBeInTheDocument()
     expect(screen.getByText('Evaporation')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Play again for another' })).toHaveAttribute('href', '/game/21')
-    expect(screen.getByRole('link', { name: 'Play to find one' })).toHaveAttribute('href', '/game/23')
+    expect(screen.getByRole('link', { name: /Drip Start.*1 of 3 found/ })).toHaveAttribute('href', '/game/21')
+    expect(screen.getByRole('link', { name: /Stream Run.*0 of 3 found/ })).toHaveAttribute('href', '/game/23')
     expect(screen.getByText('Clear level 4 first')).toBeInTheDocument()
 
     fireEvent.click(screen.getByLabelText(/^Day 1,/))
@@ -131,10 +131,10 @@ describe('title screen and level map', () => {
     expect(screen.queryByText('Evaporation')).not.toBeInTheDocument()
   })
 
-  it('starts again from Day 1, but only after asking', () => {
+  it('erases progress, but only after asking', () => {
     open()
     fireEvent.click(screen.getByRole('button', { name: 'How to play' }))
-    expect(screen.queryByText('Start again from Day 1')).not.toBeInTheDocument()
+    expect(screen.queryByText('Erase my progress')).not.toBeInTheDocument()
     cleanup()
 
     const saved = JSON.stringify({ progress: { 11: { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 } }, totalJumps: 9, totalDeaths: 1 })
@@ -142,15 +142,15 @@ describe('title screen and level map', () => {
     open()
     const ask = () => {
       fireEvent.click(screen.getByRole('button', { name: 'How to play' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Start again from Day 1' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Erase my progress' }))
     }
     ask()
-    fireEvent.click(screen.getByRole('button', { name: 'Keep them' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Keep it' }))
     expect(localStorage.getItem('willie-water-drop')).toBe(saved)
     expect(screen.getByRole('link', { name: /^Continue/ })).toBeInTheDocument()
 
     ask()
-    fireEvent.click(screen.getByRole('button', { name: 'Erase' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Erase it' }))
     expect(JSON.parse(localStorage.getItem('willie-water-drop')!).progress).toEqual({})
     expect(screen.getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/game/11')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

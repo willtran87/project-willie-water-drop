@@ -3,6 +3,7 @@ import { DAY_INKS } from '../../art/palette'
 import { PLACES } from '../../art/places'
 import { daySprite, isDaySprite, SPRITES } from '../../art/sprites'
 import { WEATHER } from '../../art/weather'
+import { WILLIE_BODY } from '../../art/willie'
 import type { RGB } from '../../art/raster'
 import { FOREGROUND, LANDSCAPE, townLine } from '../../game/layout'
 import { useSpriteImage } from '../../hooks/useSpriteImage'
@@ -79,7 +80,7 @@ interface CharacterProps {
 /** A sprite with all its frames, untrimmed so that one pose can replace another. It plays inside `.running`. */
 export function Character({ name, scale = 1, className = '' }: CharacterProps) {
   const image = useSceneImage(name, true)
-  const { frames } = SPRITES[name]
+  const { frames, fps = 1 } = SPRITES[name]
   if (!image) return null
   return (
     <div
@@ -87,7 +88,7 @@ export function Character({ name, scale = 1, className = '' }: CharacterProps) {
       // The clip hides the neighbouring frames, which can show through by a hair
       style={{ width: units((image.width / frames) * scale), height: units(image.height * scale), clipPath: frames > 1 ? 'inset(0 1px)' : undefined }}
     >
-      <img src={image.url} alt="" className="frames h-full max-w-none" style={{ width: `${frames * 100}%`, '--frames': frames } as CSSProperties} />
+      <img src={image.url} alt="" className="frames h-full max-w-none" style={{ width: `${frames * 100}%`, '--frames': frames, '--loop': `${frames / fps}s` } as CSSProperties} />
     </div>
   )
 }
@@ -104,11 +105,13 @@ interface PropProps {
   className?: string
 }
 
-/** Something standing in a scene. Day-coloured sprites pick up the scene's own day. */
+/** Something standing in a scene. Day-coloured sprites pick up the scene's own day, and Willie never keeps still. */
 export function Prop({ name, left, right, above = 0, scale = 1, shadow = false, className = '' }: PropProps) {
-  const image = useSceneImage(name)
+  const isWillie = name.startsWith('willie')
+  const image = useSceneImage(name, isWillie)
   if (!image) return null
-  const width = image.width * scale
+  // His place is where his body is, so that waving an arm doesn't move him
+  const width = (isWillie ? WILLIE_BODY.right - WILLIE_BODY.left : image.width) * scale
   const place: CSSProperties = { left, right, width: units(width) }
   return (
     <>
@@ -124,12 +127,18 @@ export function Prop({ name, left, right, above = 0, scale = 1, shadow = false, 
           }}
         />
       )}
-      <img
-        src={image.url}
-        alt=""
-        className={`absolute max-w-none ${className}`}
-        style={{ ...place, bottom: units(FOREGROUND + above) }}
-      />
+      {isWillie ? (
+        <div className={`running absolute ${className}`} style={{ ...place, bottom: units(FOREGROUND + above - WILLIE_BODY.below * scale) }}>
+          <div className="w-max" style={{ marginLeft: units(-WILLIE_BODY.left * scale) }}><Character name={name} scale={scale} /></div>
+        </div>
+      ) : (
+        <img
+          src={image.url}
+          alt=""
+          className={`absolute max-w-none ${className}`}
+          style={{ ...place, bottom: units(FOREGROUND + above) }}
+        />
+      )}
     </>
   )
 }
@@ -161,18 +170,25 @@ function Sky({ day, sunLeft, sunlight }: { day: number; sunLeft: string; sunligh
   )
 }
 
-/** The clouds of an overcast day. They come and go with the weather. */
-function Overcast({ shown, moving }: { shown: boolean; moving: boolean }) {
-  const clouds = (
-    <>
-      <Prop name="cloud-b" left="46%" above={282} />
-      <Prop name="cloud-c" left="60%" above={228} />
-      <Prop name="cloud-a" left="87%" above={200} />
-    </>
-  )
+// Where clouds are, as [sprite, percentage from the left, height above the path]
+type Cloud = readonly [name: string, left: number, above: number]
+const CLOUDS: Record<'fair' | 'overcast', Record<'still' | 'moving', readonly Cloud[]>> = {
+  // Clear of the words on the level map
+  fair: {
+    still: [['cloud-b', 46, 282], ['cloud-a', 87, 200]],
+    moving: [['cloud-b', 9, 300], ['cloud-a', 47, 250], ['cloud-c', 79, 330]],
+  },
+  overcast: {
+    still: [['cloud-c', 60, 228]],
+    moving: [['cloud-c', 28, 226], ['cloud-b', 63, 305], ['cloud-a', 93, 215]],
+  },
+}
+
+function Clouds({ kind, shown = true, moving }: { kind: keyof typeof CLOUDS; shown?: boolean; moving: boolean }) {
+  const clouds = CLOUDS[kind][moving ? 'moving' : 'still'].map(([name, left, above]) => <Prop key={left} name={name} left={`${left}%`} above={above} />)
   return (
-    <div className="fades absolute inset-0" style={{ opacity: shown ? 1 : 0 }}>
-      {moving ? <Strip span={1700} pace={0.04}>{clouds}</Strip> : clouds}
+    <div className="clouds fades absolute inset-0" style={{ opacity: shown ? 1 : 0 }}>
+      {moving ? <Strip span={1500} pace={0.03}>{clouds}</Strip> : clouds}
     </div>
   )
 }
@@ -210,6 +226,8 @@ interface SceneProps {
   /** Pixels drawn per unit; small scenes need fewer. */
   density?: number
   className?: string
+  /** Whether there is room in the sky for clouds. */
+  clouds?: boolean
   /** Where the day's landmark stands, from the left edge. */
   landmark?: string
   /** Whether the landscape goes by, as it does in the game. */
@@ -223,7 +241,7 @@ interface SceneProps {
 }
 
 /** A view of Bloomington on one of the game's five days. Decorative, so hidden from screen readers. */
-export function Scene({ day, weather = 'clear', sunLeft = '24%', density = SHARP, className = '', landmark, moving = false, distant, lawn, children }: SceneProps) {
+export function Scene({ day, weather = 'clear', sunLeft = '24%', density = SHARP, className = '', clouds = false, landmark, moving = false, distant, lawn, children }: SceneProps) {
   const waiting = useRef(new Set<object>()).current
   const [isDrawn, setDrawn] = useState(false)
   const context = useMemo(() => ({ day, density, waiting }), [day, density, waiting])
@@ -249,7 +267,8 @@ export function Scene({ day, weather = 'clear', sunLeft = '24%', density = SHARP
       <div aria-hidden="true" className={`absolute inset-0 isolate overflow-hidden ${className}`}>
         <Sky day={day} sunLeft={sunLeft} sunlight={sun} />
         <div className={layer}>
-          {mayHave(overcast) && <Overcast shown={overcast} moving={moving} />}
+          {clouds && <Clouds kind="fair" moving={moving} />}
+          {mayHave(overcast) && <Clouds kind="overcast" shown={overcast} moving={moving} />}
           <Layer name="hills" bottom={FOREGROUND + LANDSCAPE.hills} pace={0.01} />
           {distant}
           {distantLandmark && building}

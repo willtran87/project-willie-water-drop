@@ -8,32 +8,42 @@ import type { LevelConfig } from '../types'
 
 const TRAFFIC = ['vroom-vroom_small', 'vroom-vroom_big', 'jet-small', 'jet-big', 'meter-van', 'utility-truck']
 const ANIMATIONS = [
-  { key: 'willie-run', sprite: 'willie', frameRate: 22 },
-  { key: 'willie-land', sprite: 'willie-land', frameRate: 22, repeat: 0 },
-  { key: 'willie-jet', sprite: 'jet-willie', frameRate: 14 },
-  { key: 'floating-water-meter', sprite: 'water-meter', frameRate: 16 },
-  { key: 'floating-root-ball', sprite: 'root-ball', frameRate: 16 },
-  { key: 'vroom-vroom', sprite: 'vroom-vroom_small', frameRate: 10 },
-  { key: 'anim-vroom-big', sprite: 'vroom-vroom_big', frameRate: 10 },
-  { key: 'anim-jet-small', sprite: 'jet-small', frameRate: 10 },
-  { key: 'anim-jet-big', sprite: 'jet-big', frameRate: 10 },
-  { key: 'anim-meter-van', sprite: 'meter-van', frameRate: 10 },
-  { key: 'anim-utility-truck', sprite: 'utility-truck', frameRate: 10 },
+  { key: 'willie-run', sprite: 'willie' },
+  { key: 'willie-land', sprite: 'willie-land', repeat: 0 },
+  { key: 'willie-spin', sprite: 'willie-spin', repeat: 0 },
+  { key: 'willie-hit', sprite: 'willie-hit', repeat: 0 },
+  { key: 'willie-hurt', sprite: 'willie-hurt' },
+  { key: 'willie-cool', sprite: 'willie-cool' },
+  { key: 'willie-professor', sprite: 'willie-professor' },
+  { key: 'willie-sobbing', sprite: 'willie-sobbing' },
+  { key: 'willie-jet', sprite: 'jet-willie' },
+  { key: 'floating-water-meter', sprite: 'water-meter' },
+  { key: 'floating-root-ball', sprite: 'root-ball' },
+  { key: 'vroom-vroom', sprite: 'vroom-vroom_small' },
+  { key: 'anim-vroom-big', sprite: 'vroom-vroom_big' },
+  { key: 'anim-jet-small', sprite: 'jet-small' },
+  { key: 'anim-jet-big', sprite: 'jet-big' },
+  { key: 'anim-meter-van', sprite: 'meter-van' },
+  { key: 'anim-utility-truck', sprite: 'utility-truck' },
 ]
 
 const DAYLIGHT_ONLY = ['water-fountain', 'traffic-cone']
 const NIGHT_ONLY = ['street-lamp', 'headlights']
 const LANDSCAPE = ['sky', 'sun', 'hills', 'town', 'landmark', 'road', 'lawn', 'ground', 'cloud-a', 'cloud-b', 'cloud-c']
+// What Willie does once a run is over, and how he waits in the menus
+const FINALE = ['willie-professor', 'willie-cool', 'willie-sobbing']
+const ON_FOOT = /^willie(-|$)/
 const OBSTACLES = /^(obsticle-\d|water-meter|root-ball)$/
 const TILED = /^(hills|town|river|road|lawn|ground)-|^rain$/
 
 /** Everything a level shows from the start. Drawing takes time, so nothing else is included. */
-export function levelSprites({ day, waterTower, playerType, obstacleTypes, weather }: LevelConfig): string[] {
+export function levelSprites({ day, waterTower, playerType, obstacleTypes, weather, canDoubleJump }: LevelConfig): string[] {
   const { trees, river } = PLACES[day]
-  const unused = (name: string) => name === 'logo' || TRAFFIC.includes(name)
+  const unused = (name: string) => name === 'logo' || name === 'willie-idle' || TRAFFIC.includes(name) || FINALE.includes(name)
+    || (name === 'willie-spin' && !canDoubleJump)
     || (OBSTACLES.test(name) && !obstacleTypes.includes(name))
     || (name === 'rain' && weather !== 'rain')
-    || (playerType === 'jet-willie' ? DAYLIGHT_ONLY.includes(name) : NIGHT_ONLY.includes(name) || name.startsWith('jet-willie'))
+    || (playerType === 'jet-willie' ? DAYLIGHT_ONLY.includes(name) || ON_FOOT.test(name) : NIGHT_ONLY.includes(name) || name.startsWith('jet-willie'))
   const landscape = [...LANDSCAPE, waterTower, ...new Set(trees.map(kind => `tree-${kind}`))]
   if (river) landscape.push('river')
   if (WEATHER[weather].wet) landscape.push('puddle')
@@ -46,13 +56,16 @@ export function levelSprites({ day, waterTower, playerType, obstacleTypes, weath
 /** Vehicles that go by later on. They only decorate the road, so a level can start without them. */
 export const trafficSprites = ({ playerType }: LevelConfig): string[] => playerType === 'jet-willie' ? [] : TRAFFIC
 
+/** How Willie takes the end of a run. There is time to draw these while he is still running. */
+export const finaleSprites = ({ playerType }: LevelConfig): string[] => playerType === 'jet-willie' ? [] : FINALE
+
 /** Makes a sprite and its animation ready to use in a scene, if they aren't already. */
 export function prepareSprite({ textures, anims, registry }: Phaser.Scene, name: string) {
   addSpriteTexture(textures, name, registry.get('density') ?? 1)
-  for (const { key, sprite, frameRate, repeat = -1 } of ANIMATIONS) {
+  for (const { key, sprite, repeat = -1 } of ANIMATIONS) {
     if (sprite !== name || anims.exists(key)) continue
-    const frames = anims.generateFrameNumbers(sprite, { start: 0, end: SPRITES[sprite].frames - 1 })
-    anims.create({ key, frames, frameRate, repeat })
+    const { frames, fps } = SPRITES[sprite]
+    anims.create({ key, frames: anims.generateFrameNumbers(sprite, { start: 0, end: frames - 1 }), frameRate: fps, repeat })
   }
 }
 

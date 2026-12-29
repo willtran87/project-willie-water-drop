@@ -11,9 +11,9 @@ export function NotFoundPage({ message = 'There is no page at this address.' }: 
         <Prop name="willie-sobbing" left="18%" scale={1.4} shadow />
       </Scene>
       <div className="relative flex h-full flex-col items-center px-5 pt-[14dvh] text-center">
-        <h1 className="max-w-2xl text-4xl font-semibold sm:text-6xl">{message}</h1>
+        <h1 className="headline max-w-2xl">{message}</h1>
         <div className="mt-8 flex flex-wrap justify-center gap-4">
-          <GoLink to="/levels" className="button button-primary">See all levels</GoLink>
+          <GoLink to="/levels" className="button button-primary">Level map</GoLink>
           <GoLink to="/" data-back className="button">Title screen</GoLink>
         </div>
       </div>

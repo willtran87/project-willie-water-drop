@@ -482,6 +482,32 @@ describe('PlayScene', () => {
     expect(play).not.toHaveBeenCalled()
   })
 
+  it('keeps the room around Willie out of where he stands and what he hits', () => {
+    startLevel(11)
+    step(60, 30)
+    const { player } = scene
+    const { x, y, width, height } = player.body
+    expect([x - player.x, player.y - y, width, height]).toEqual([21, 89, 54, 88])
+    scene.handleJump()
+    step(60, 5)
+    expect([player.body.x - player.x, player.body.width, player.body.height]).toEqual([21, 54, 88])
+  })
+
+  it('somersaults on a second jump in the air, but not on the first', () => {
+    startLevel(21)
+    step(60, 30)
+    const play = vi.spyOn(scene.player, 'play')
+    scene.handleJump()
+    step(60, 5)
+    expect(play).not.toHaveBeenCalledWith('willie-spin')
+    scene.handleJump()
+    expect(play).toHaveBeenLastCalledWith('willie-spin')
+    step(60, 5)
+    expect(scene.player.anims.getName()).toBe('willie-spin')
+    step(60, 60)
+    expect(scene.player.anims.getName()).toBe('willie-run')
+  })
+
   it('clamps large frame delta spikes so obstacles cannot tunnel past Willie', () => {
     expect(clampFrameDelta(1000)).toBe(MAX_FRAME_DELTA_MS)
     expect(clampFrameDelta(-10)).toBe(0)
@@ -594,7 +620,7 @@ describe('sprites', () => {
     await boot([PlayScene])
     const sizes = {
       'sky-1': [1200, 480], 'headlights': [300, 130],
-      'willie': [88, 94], 'willie-jump': [88, 94], 'jet-willie': [400, 250], 'water-meter': [90, 90],
+      'willie': [120, 108], 'willie-jump': [120, 108], 'jet-willie': [400, 250], 'water-meter': [90, 90],
       'obsticle-1': [34, 70], 'obsticle-2': [68, 70], 'obsticle-3': [102, 70],
       'obsticle-4': [50, 96], 'obsticle-5': [100, 96], 'obsticle-6': [150, 98],
     }

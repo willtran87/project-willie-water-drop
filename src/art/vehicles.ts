@@ -1,5 +1,6 @@
 import { circle, custom, drop, grow, intersect, line, polygon, rect, union, type Shape } from './shapes'
 import { currentDensity, flat, paintSprite, ramp, vertical, type Painter, type Raster } from './raster'
+import { inked } from './toon'
 import { drawWillie, WATER, type Pose } from './willie'
 
 export const DRIVE_FRAMES = 6
@@ -14,8 +15,8 @@ function reuse(key: string, render: () => Raster): Raster {
   return body
 }
 
-/** The engine's shudder, in whole units so reused pictures stay sharp. */
-const shudder = (frame: number) => frame % 3 === 1 ? 1 : 0
+/** The engine's shudder, in whole pixels because reused pictures can only move by those. */
+const shudder = (frame: number) => frame % 3 === 1 ? Math.round(currentDensity()) : 0
 
 const PAINT = ramp('#cbd6db', '#eef2f3', '#ffffff')
 const TRIM = ramp('#9fb0b9', '#c3cfd5')
@@ -29,10 +30,17 @@ const RED = ramp('#cf4640')
 const AMBER = ramp('#eda63c')
 const WHITE = ramp('#ffffff')
 
+/** Paints whatever has an edge of its own. Willie's truck is inked like he is, and the rest of the traffic is as soft as the town. */
+type PaintPart = typeof inked
+const plain: PaintPart = (p, shape, colors, shade) => { p.paint(shape, colors, shade) }
+// Heavily all the way round, and lightly where its parts meet
+const AROUND = 2.2
+const BETWEEN = 1.4
+
 /** Wheels turn by one spoke spacing over a full loop, so the animation repeats cleanly. */
-function wheel(p: Painter, cx: number, cy: number, r: number, frame: number) {
+function wheel(p: Painter, cx: number, cy: number, r: number, frame: number, part = plain) {
   const turn = ((frame / DRIVE_FRAMES) * Math.PI * 2) / 5
-  p.paint(circle(cx, cy, r), DARK, flat(0))
+  part(p, circle(cx, cy, r), DARK, flat(0), AROUND)
   p.paint(circle(cx, cy, r * 0.56), RIM, vertical(cy - r * 0.5, cy + r * 0.5, 1, 0))
   for (let i = 0; i < 5; i++) {
     const a = turn + (i / 5) * Math.PI * 2
@@ -55,9 +63,9 @@ function emblem(p: Painter, x: number, y: number, r: number) {
   p.paint(drop(x, y, r, y - r * 1.95, 0, 0.45), WATER, (px, py) => 0.62 - ((px - x) / r) * 0.24 - ((py - y) / r) * 0.2)
 }
 
-function glass(p: Painter, pane: Shape) {
+function glass(p: Painter, pane: Shape, part = plain) {
   const [left, top, right, bottom] = pane.box
-  p.paint(pane, GLASS, (x, y) => 0.75 - ((y - top) / (bottom - top)) * 0.45 + ((x - left) / (right - left)) * 0.15)
+  part(p, pane, GLASS, (x, y) => 0.75 - ((y - top) / (bottom - top)) * 0.45 + ((x - left) / (right - left)) * 0.15, BETWEEN)
 }
 
 function reflection(p: Painter, pane: Shape) {
@@ -69,7 +77,9 @@ function reflection(p: Painter, pane: Shape) {
 
 interface Truck {
   /** Everything that moves with the suspension, painted once per size. */
-  body(p: Painter): void
+  body(p: Painter, part: PaintPart): void
+  /** The shapes that make up its outline, for a truck that has one. */
+  silhouette?: readonly Shape[]
   pane: Shape
   left: number
   right: number
@@ -77,35 +87,39 @@ interface Truck {
 }
 
 /** Door line, handle, lamp, bumper and mirror, shared by both big trucks. */
-function cabDetails(p: Painter, cab: Shape, door: readonly [left: number, right: number, top: number], nose: number, mirror: readonly [x: number, y: number]) {
+function cabDetails(p: Painter, part: PaintPart, cab: Shape, door: readonly [left: number, right: number, top: number], nose: number, mirror: readonly [x: number, y: number]) {
   const [left, right, top] = door
   p.paint(rect(left, 184, nose + 2, 204), BLUE, vertical(184, 204, 1, 0), { clip: cab })
   for (const x of [left, right]) p.paint(rect(x, top, x + 1.4, 204), TRIM, flat(0), { alpha: 0.8, clip: cab })
   p.paint(rect(left + 8, 170, left + 21, 173, 1.5), DARK, flat(1))
   p.paint(rect(nose - 9, 173, nose + 2, 183, 4), LAMP, flat(0), { clip: cab })
-  p.paint(rect(nose - 22, 198, nose + 5, 208, 4), TRIM, vertical(198, 208, 1, 0))
+  part(p, rect(nose - 22, 198, nose + 5, 208, 4), TRIM, vertical(198, 208, 1, 0), BETWEEN)
   p.paint(rect(mirror[0], mirror[1], mirror[0] + 7, mirror[1] + 18, 3), DARK, flat(0.4))
 }
 
+const JET_CARGO = polygon([[34, 36], [300, 36], [300, 108], [246, 108], [246, 200], [34, 200]], 6)
+const JET_ROOF = rect(28, 30, 306, 38, 3)
+const JET_CAB = polygon([[250, 122], [299, 122], [337, 164], [376, 170], [381, 178], [381, 204], [250, 204]], 5)
+const TAIL_LIGHT = rect(28, 176, 34, 190, 2)
+
 /** The sewer-jetting truck. Drawn facing right in 400x250 units. */
 const JET_TRUCK: Truck = {
+  silhouette: [JET_CARGO, JET_ROOF, JET_CAB, TAIL_LIGHT, rect(363, 198, 390, 208, 4)],
   pane: polygon([[261, 131], [296, 131], [322, 160], [261, 160]], 3),
   left: 26,
   right: 386,
   wheels: [108, 350],
-  body(p) {
-    const cargo = polygon([[34, 36], [300, 36], [300, 108], [246, 108], [246, 200], [34, 200]], 6)
-    const cab = polygon([[250, 122], [299, 122], [337, 164], [376, 170], [381, 178], [381, 204], [250, 204]], 5)
-    p.paint(cargo, PAINT, vertical(30, 206, 0.95, 0.25))
-    p.paint(rect(28, 30, 306, 38, 3), PAINT, flat(1))
+  body(p, part) {
+    p.paint(JET_CARGO, PAINT, vertical(30, 206, 0.95, 0.25))
     p.paint(rect(28, 38, 306, 41), TRIM, flat(0.6), { alpha: 0.7 })
+    part(p, JET_ROOF, PAINT, flat(1), BETWEEN)
     for (const x of [104, 180]) p.paint(rect(x, 50, x + 1.4, 158), TRIM, flat(1), { alpha: 0.7 })
-    livery(p, intersect(cargo, rect(28, 120, 252, 206)), 176, 4.5, 24)
+    livery(p, intersect(JET_CARGO, rect(28, 120, 252, 206)), 176, 4.5, 24)
     emblem(p, 142, 116, 21)
-    p.paint(cab, PAINT, vertical(116, 206, 1, 0.35))
-    cabDetails(p, cab, [254, 330, 122], 385, [320, 143])
-    p.paint(rect(28, 176, 34, 190, 2), RED)
-    glass(p, this.pane)
+    part(p, JET_CAB, PAINT, vertical(116, 206, 1, 0.35), BETWEEN)
+    cabDetails(p, part, JET_CAB, [254, 330, 122], 385, [320, 143])
+    part(p, TAIL_LIGHT, RED, flat(0), BETWEEN)
+    glass(p, this.pane, part)
   },
 }
 
@@ -115,7 +129,7 @@ const STEP_VAN: Truck = {
   left: 24,
   right: 376,
   wheels: [108, 326],
-  body(p) {
+  body(p, part) {
     const cargo = polygon([[30, 50], [198, 50], [220, 64], [220, 200], [30, 200]], 6)
     const cab = polygon([[214, 62], [226, 74], [290, 150], [340, 155], [368, 166], [370, 204], [214, 204]], 5)
     p.paint(cab, PAINT, vertical(60, 206, 1, 0.35))
@@ -123,7 +137,7 @@ const STEP_VAN: Truck = {
     for (const x of [86, 150]) p.paint(rect(x, 62, x + 1.4, 158), TRIM, flat(1), { alpha: 0.7 })
     livery(p, intersect(cargo, rect(24, 120, 226, 206)), 176, 4.5, 24)
     emblem(p, 118, 122, 19)
-    cabDetails(p, cab, [225, 284, 104], 374, [276, 134])
+    cabDetails(p, part, cab, [225, 284, 104], 374, [276, 134])
     p.paint(rect(24, 176, 30, 190, 2), RED)
     glass(p, this.pane)
   },
@@ -132,21 +146,25 @@ const STEP_VAN: Truck = {
 type Placed = { x: number; y: number; scale?: number; flipX?: boolean }
 
 function renderTruck(truck: Truck, frame: number, [width, height]: readonly [number, number], place: Placed, driver?: Pose): Raster {
-  const { pane, left, right, wheels } = truck
-  const key = `${left}-${width}-${place.flipX}`
-  const chassis = reuse(`chassis-${key}`, () => paintSprite(width, height, p => p.paint(rect(left, 196, right, 212, 3), DARK, flat(0.2)), place))
-  const body = reuse(`body-${key}`, () => paintSprite(width, height, p => truck.body(p), place))
-  const dy = shudder(frame) * currentDensity()
-  const bounce = shudder(frame) / (place.scale ?? 1)
+  const { pane, left, right, wheels, silhouette = [] } = truck
+  const part = driver ? inked : plain
+  const key = `${left}-${width}-${place.flipX}-${driver ? 'inked' : 'plain'}`
+  const chassis = reuse(`chassis-${key}`, () => paintSprite(width, height, p => part(p, rect(left, 196, right, 212, 3), DARK, flat(0.2), AROUND), place))
+  const body = reuse(`body-${key}`, () => paintSprite(width, height, p => {
+    if (driver) for (const shape of silhouette) inked(p, shape, PAINT, flat(0), AROUND)
+    truck.body(p, part)
+  }, place))
+  const dy = shudder(frame)
+  const bounce = dy / currentDensity() / (place.scale ?? 1)
   return paintSprite(width, height, p => {
     p.overlay(chassis)
     p.overlay(body, dy)
     if (driver) drawWillie(p.at(251, 109 + bounce, 0.8, { ...pane, d: (x, y) => pane.d(x, y - bounce) }), driver, (frame / DRIVE_FRAMES) * Math.PI * 2)
     reflection(p.at(0, bounce), pane)
-    p.paint(rect(152, 200, 226, 216, 5), DARK, flat(0.8))
+    part(p, rect(152, 200, 226, 216, 5), DARK, flat(0.8), BETWEEN)
     for (const x of wheels) {
       p.paint(circle(x, 211, 24), DARK, flat(0), { clip: rect(left, 170, right + 4, 212) })
-      wheel(p, x, 213, 19, frame)
+      wheel(p, x, 213, 19, frame, part)
     }
   }, place)
 }

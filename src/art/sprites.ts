@@ -4,15 +4,18 @@ import { renderHeadlights, renderLandmark, renderStreetLamp } from './landmarks'
 import { HYDRANTS, METER_FRAMES, renderRootBall, renderShadow, renderTrafficCone, renderWaterMeter, ROOT_FRAMES } from './obstacles'
 import { renderBench, renderCloud, renderFountain, renderSignpost, renderTree, renderWaterTower } from './scenery'
 import { DRIVE_FRAMES, renderJetBig, renderJetSmall, renderJetWillie, renderMeterVan, renderStepVanBig, renderStepVanSmall, renderUtilityTruck } from './vehicles'
-import { LAND_FRAMES, renderDroplet, renderLanding, renderLogo, renderWillie, RUN_FRAMES } from './willie'
+import { renderDroplet, renderLogo, renderWillie, WILLIE_FRAMES } from './willie'
 
 interface Sprite {
   frames: number
+  /** Drawings per second, for those that go by the clock. */
+  fps?: number
   render(frame: number): Raster
 }
 
 const still = (render: () => Raster): Sprite => ({ frames: 1, render })
-const animated = (frames: number, render: (frame: number) => Raster): Sprite => ({ frames, render })
+const animated = (frames: number, fps: number, render: (frame: number) => Raster): Sprite => ({ frames, fps, render })
+const willie = (pose: keyof typeof WILLIE_FRAMES, fps?: number): Sprite => ({ frames: WILLIE_FRAMES[pose], fps, render: frame => renderWillie(pose, frame) })
 
 // Trees and houses are arranged a little differently on every visit.
 let seed = Math.floor(Math.random() * 100000)
@@ -49,19 +52,23 @@ const DAY_SPRITES: Record<string, (day: number) => Raster> = {
 export const daySprite = (name: string, day: number) => `${name}-${day}`
 
 export const SPRITES: Record<string, Sprite> = {
-  'willie': animated(RUN_FRAMES, i => renderWillie('run', (i / RUN_FRAMES) * Math.PI * 2)),
-  'willie-idle': still(() => renderWillie('idle')),
-  'willie-jump': still(() => renderWillie('jump', 0, 1.05)),
-  'willie-fall': still(() => renderWillie('fall', 0, 1.02)),
-  'willie-land': animated(LAND_FRAMES, renderLanding),
-  'willie-hurt': still(() => renderWillie('hurt')),
-  'willie-cool': still(() => renderWillie('cool')),
-  'willie-professor': still(() => renderWillie('professor')),
-  'willie-sobbing': still(() => renderWillie('sobbing')),
-  'jet-willie': animated(DRIVE_FRAMES, i => renderJetWillie('run', i)),
-  'jet-willie-idle': still(() => renderJetWillie('run')),
+  // Fast action runs at the 24 drawings a second of a film
+  'willie': willie('run', 24),
+  'willie-idle': willie('idle', 16),
+  'willie-jump': willie('jump'),
+  'willie-fall': willie('fall'),
+  'willie-land': willie('land', 24),
+  'willie-spin': willie('spin', 24),
+  'willie-hit': willie('hit', 20),
+  'willie-hurt': willie('hurt', 14),
+  'willie-cool': willie('cool', 16),
+  'willie-professor': willie('professor', 12),
+  'willie-sobbing': willie('sobbing', 12),
+  'jet-willie': animated(DRIVE_FRAMES, 14, i => renderJetWillie('drive', i)),
+  'jet-willie-idle': still(() => renderJetWillie('drive')),
   'jet-willie-hurt': still(() => renderJetWillie('hurt')),
-  'jet-willie-cool': still(() => renderJetWillie('cool')),
+  // With his arm up, out of the way of his shades
+  'jet-willie-cool': still(() => renderJetWillie('cool', 2)),
   'jet-willie-professor': still(() => renderJetWillie('professor')),
   'droplet': still(renderDroplet),
   'logo': still(renderLogo),
@@ -69,15 +76,15 @@ export const SPRITES: Record<string, Sprite> = {
   'rain': still(renderRain),
 
   ...Object.fromEntries(Object.entries(HYDRANTS).map(([name, render]) => [name, still(render)])),
-  'water-meter': animated(METER_FRAMES, renderWaterMeter),
-  'root-ball': animated(ROOT_FRAMES, renderRootBall),
+  'water-meter': animated(METER_FRAMES, 16, renderWaterMeter),
+  'root-ball': animated(ROOT_FRAMES, 16, renderRootBall),
 
-  'vroom-vroom_small': animated(DRIVE_FRAMES, renderStepVanSmall),
-  'vroom-vroom_big': animated(2, renderStepVanBig),
-  'jet-small': animated(DRIVE_FRAMES, renderJetSmall),
-  'jet-big': animated(2, renderJetBig),
-  'meter-van': animated(DRIVE_FRAMES, renderMeterVan),
-  'utility-truck': animated(DRIVE_FRAMES, renderUtilityTruck),
+  'vroom-vroom_small': animated(DRIVE_FRAMES, 10, renderStepVanSmall),
+  'vroom-vroom_big': animated(2, 10, renderStepVanBig),
+  'jet-small': animated(DRIVE_FRAMES, 10, renderJetSmall),
+  'jet-big': animated(2, 10, renderJetBig),
+  'meter-van': animated(DRIVE_FRAMES, 10, renderMeterVan),
+  'utility-truck': animated(DRIVE_FRAMES, 10, renderUtilityTruck),
 
   'bench': still(renderBench),
   'signpost': still(renderSignpost),

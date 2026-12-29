@@ -123,7 +123,16 @@ interface PaintOptions {
   alpha?: number | Shade
   /** Only paint where this shape is too. */
   clip?: Shape
+  /**
+   * A line around the shape, a little heavier on the side away from the light. Opaque, and never clipped.
+   * It suits shapes that know their distances well, which are quicker to draw this way.
+   */
+  outline?: { color: RGB; weight: number }
 }
+
+/** How far an outline leans away from the light, whichever way up the shape is. */
+const LEAN = [0.3, 0.45] as const
+const LEAN_LENGTH = length(...LEAN)
 
 interface Placement {
   x?: number
@@ -131,15 +140,16 @@ interface Placement {
   scale?: number
   flipX?: boolean
   rotate?: number
-  /** Taller above 1, squatter below it, keeping the same volume. */
-  stretch?: number
 }
 
+/** How many pixels either side of an edge to look closely at. Rough distance functions need more. */
+const [ROUGH, NEAT] = [3, 1.2]
+
 /** How much of the pixel at (x, y) a shape covers, which is what makes edges smooth. */
-function coverage(shape: Shape, x: number, y: number, d: number, scale: number): number {
+function coverage(shape: Shape, x: number, y: number, d: number, scale: number, margin = ROUGH): number {
   const pixels = d * scale
-  if (pixels < -3) return 1
-  if (pixels > 3) return 0
+  if (pixels < -margin) return 1
+  if (pixels > margin) return 0
   // Not every distance function is exact near its edge, so measure its slope
   const h = 0.5 / scale
   const slope = length(shape.d(x + h, y) - shape.d(x - h, y), shape.d(x, y + h) - shape.d(x, y - h)) * scale
@@ -154,18 +164,17 @@ export class Painter {
   private readonly sin: number
   private readonly originX: number
   private readonly originY: number
-  private readonly stretch: number
   private readonly light: readonly [number, number, number]
+  private readonly lean: readonly [number, number]
 
   constructor(
     private readonly raster: Raster,
-    { x = 0, y = 0, scale = 1, flipX = false, rotate = 0, stretch = 1 }: Placement = {},
+    { x = 0, y = 0, scale = 1, flipX = false, rotate = 0 }: Placement = {},
     private readonly within?: Shape,
   ) {
     this.originX = x
     this.originY = y
     this.scale = scale
-    this.stretch = stretch
     this.flip = flipX ? -1 : 1
     this.cos = Math.cos(rotate)
     this.sin = Math.sin(rotate)
@@ -174,6 +183,7 @@ export class Painter {
       -LIGHT[0] * this.sin + LIGHT[1] * this.cos,
       LIGHT[2],
     ]
+    this.lean = [(LEAN[0] * this.cos + LEAN[1] * this.sin) * this.flip, -LEAN[0] * this.sin + LEAN[1] * this.cos]
   }
 
   /** Adds a picture painted earlier at the same size, moved down by a whole number of pixels. */
@@ -192,21 +202,34 @@ export class Painter {
     }, inner)
   }
 
-  paint(shape: Shape, colors: Ramp, shade: Shade = flat(0), { alpha = 1, clip }: PaintOptions = {}): this {
-    const { scale, within, raster, cos, sin, flip, stretch, originX, originY } = this
-    const [left, top, right, bottom] = this.pixelBounds(grow(shape, 1 / scale))
+  paint(shape: Shape, colors: Ramp, shade: Shade = flat(0), { alpha = 1, clip, outline }: PaintOptions = {}): this {
+    const { scale, within, raster, cos, sin, flip, originX, originY, lean: [leanX, leanY] } = this
+    const rim = outline ? outline.weight + LEAN_LENGTH : 0
+    const [left, top, right, bottom] = this.pixelBounds(grow(shape, 1 / scale + rim))
     const surface: Surface = { shape, light: this.light }
     const steps = blended(colors)
-    const outside = 3 / scale
+    const margin = outline ? NEAT : ROUGH
+    const outside = margin / scale + rim
+    const line = outline && { box: shape.box, d: (x: number, y: number) => shape.d(x - leanX, y - leanY) - outline.weight }
     for (let py = top; py < bottom; py++) {
       for (let px = left; px < right; px++) {
         const wx = (px + 0.5 - originX) / scale
         const wy = (py + 0.5 - originY) / scale
-        const x = (wx * cos + wy * sin) * flip * stretch
-        const y = (-wx * sin + wy * cos) / stretch
+        const x = (wx * cos + wy * sin) * flip
+        const y = -wx * sin + wy * cos
         const d = shape.d(x, y)
-        if (d > outside) continue
-        let cover = coverage(shape, x, y, d, scale)
+        if (d > outside) {
+          // Nothing for a while, so jump ahead. Half as far as it says is always safe.
+          if (line) px += Math.floor(((d - outside) * scale) / 2)
+          continue
+        }
+        // Further in than this, the shape itself covers the line
+        if (outline && line && d * scale > -margin) {
+          let cover = coverage(line, x, y, line.d(x, y), scale, margin)
+          if (cover > 0 && within) cover *= coverage(within, x, y, within.d(x, y), scale)
+          if (cover > 0) raster.blend(px, py, outline.color, cover)
+        }
+        let cover = coverage(shape, x, y, d, scale, margin)
         if (cover > 0 && clip) cover *= coverage(clip, x, y, clip.d(x, y), scale)
         if (cover > 0 && within) cover *= coverage(within, x, y, within.d(x, y), scale)
         if (cover <= 0) continue
@@ -220,8 +243,8 @@ export class Painter {
   private pixelBounds({ box }: Shape): [number, number, number, number] {
     const xs: number[] = []
     const ys: number[] = []
-    for (const bx of [box[0] / this.stretch, box[2] / this.stretch]) {
-      for (const by of [box[1] * this.stretch, box[3] * this.stretch]) {
+    for (const bx of [box[0], box[2]]) {
+      for (const by of [box[1], box[3]]) {
         const x = bx * this.flip
         xs.push(this.originX + (x * this.cos - by * this.sin) * this.scale)
         ys.push(this.originY + (x * this.sin + by * this.cos) * this.scale)

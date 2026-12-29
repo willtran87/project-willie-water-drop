@@ -1,6 +1,8 @@
 import Phaser from 'phaser'
 import { play } from '../../audio/effects'
-import { LAND_FRAMES } from '../../art/willie'
+import { WILLIE_FRAMES, WILLIE_HEADROOM, WILLIE_MARGIN, WILLIE_WIDTH } from '../../art/willie'
+import { prefersStillness } from '../../components/ui/Water'
+import { prepareSprite } from '../textures'
 import { toReferenceFrames } from '../timing'
 
 type PlayerType = 'willie' | 'jet-willie'
@@ -11,6 +13,9 @@ const TRUCK_OVERHANG = 32
 export const ROAD_LIFT = 36
 // Cooler and darker, so whatever is in the background lane looks further away
 export const FAR_LANE_TINT = 0x9fa8cf
+
+// Willie counts as falling a little before the top of a jump, and falls at about the speed he took off with
+const FALLING_FROM = 250
 
 export class Player extends Phaser.Physics.Arcade.Sprite {
   private jumpCount = 0
@@ -25,18 +30,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private lift = 0
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
-    super(scene, x, y, 'willie-idle')
+    super(scene, x, y, '__DEFAULT')
     scene.add.existing(this)
     scene.physics.add.existing(this)
 
     const body = this.body as Phaser.Physics.Arcade.Body
     body.setGravityY(5000)
     body.setCollideWorldBounds(true)
-    body.setSize(54, 88)
-    body.setOffset(21, 5)
-
-    this.setOrigin(0, 1)
-    this.setDepth(99)
     this.setVisible(false)
   }
 
@@ -57,12 +57,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       body.setSize(350, 200)
       body.setOffset(0, TRUCK_OVERHANG)
     } else {
-      this.setTexture('willie-idle')
-      this.setOrigin(0, 1)
+      this.setTexture('willie')
+      // The room around him is for his arms, and has nothing to do with where he is or what he hits
+      this.setOrigin(WILLIE_MARGIN / WILLIE_WIDTH, 1)
       this.setDepth(99)
       const body = this.body as Phaser.Physics.Arcade.Body
       body.setSize(54, 88)
-      body.setOffset(21, 5)
+      body.setOffset(WILLIE_MARGIN + 21, WILLIE_HEADROOM + 5)
     }
   }
 
@@ -90,6 +91,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.jumpsInAir++
       body.setVelocityY(this.jumpVelocity)
       play('jumpAgain')
+      if (this.currentType === 'willie') this.play('willie-spin')
       this.jumpCount++
       return true
     }
@@ -122,8 +124,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // He starts each run a hair above the path, which shouldn't count as a jump
     if (!body.onFloor() && body.bottom < this.scene.physics.world.bounds.bottom - 2) {
       this.isAirborne = true
+      if (this.anims.getName() === 'willie-spin' && this.anims.isPlaying) return
       this.anims.stop()
-      this.setTexture(body.velocity.y < 250 ? 'willie-jump' : 'willie-fall')
+      this.showFlight(body.velocity.y)
       return
     }
     if (this.isAirborne) {
@@ -134,8 +137,20 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.play('willie-run', true)
     } else if (!this.anims.isPlaying) {
       // The landing covers the first few steps, so carry on from there
-      this.play({ key: 'willie-run', startFrame: LAND_FRAMES })
+      this.play({ key: 'willie-run', startFrame: WILLIE_FRAMES.land })
     }
+  }
+
+  /** Stretched at take-off, round at the top and reaching for the ground on the way down, however long that takes. */
+  private showFlight(speed: number) {
+    const isFalling = speed >= FALLING_FROM
+    const pose = isFalling ? 'fall' : 'jump'
+    const progress = isFalling
+      ? (speed - FALLING_FROM) / (-this.jumpVelocity - FALLING_FROM)
+      : (speed - this.jumpVelocity) / (FALLING_FROM - this.jumpVelocity)
+    const frames = WILLIE_FRAMES[pose]
+    this.setTexture(`willie-${pose}`)
+    this.setFrame(Phaser.Math.Clamp(Math.floor(progress * frames), 0, frames - 1))
   }
 
   /** Moves the picture between the pavement and the road, leaving the collision box where it is. */
@@ -170,6 +185,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private stopRunning() {
     this.isRunning = false
     this.anims.stop()
+    this.setPace(1)
+  }
+
+  /** Strikes a pose and keeps it going, unless the player would rather have things keep still. */
+  private act(pose: string) {
+    // Normally drawn during the run
+    prepareSprite(this.scene, pose)
+    this.setTexture(pose)
+    if (!prefersStillness()) this.play(pose)
   }
 
   hurt() {
@@ -178,6 +202,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.setTexture('jet-willie-hurt')
     } else {
       this.setTexture('willie-hurt')
+      // First the bump, and then he sees stars
+      if (!prefersStillness()) this.play('willie-hit').chain('willie-hurt')
     }
   }
 
@@ -186,7 +212,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.currentType === 'jet-willie') {
       this.setTexture('jet-willie-professor')
     } else {
-      this.setTexture('willie-professor')
+      this.act('willie-professor')
     }
   }
 
@@ -195,7 +221,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.currentType === 'jet-willie') {
       this.setTexture('jet-willie-cool')
     } else {
-      this.setTexture('willie-cool')
+      this.act('willie-cool')
     }
   }
 
@@ -204,7 +230,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.currentType === 'jet-willie') {
       this.setTexture('jet-willie-hurt')
     } else {
-      this.setTexture('willie-sobbing')
+      this.act('willie-sobbing')
     }
   }
 

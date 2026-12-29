@@ -10,11 +10,19 @@
   --color-hydrant: #b9372f;
   --color-brass: #f0bd5e;
   --color-brass-deep: #b98127;
+  --color-valve-shut: #5b7079;
+  --color-block-edge: #a9bcc4;
 
   /* Gill Sans has been the voice of public notices for a century; the rest are its closest system
      relatives. Its 1 looks like a capital I, so set scores and level numbers in the body font. */
   --font-display: "Gill Sans Nova", "Gill Sans", "Gill Sans MT", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+/* The same water main runs through the level map, the facts, and the gauges */
+:root {
+  --pipe: linear-gradient(#e9f1f0, #b9cbcc 55%, #8ea6aa);
+  --pipe-water: linear-gradient(#8fbdf6, #4b86e1 50%, #2a5fbd);
 }
 
 @layer base {
@@ -34,6 +42,7 @@
 
   h1, h2, h3 {
     font-family: var(--font-display);
+    font-weight: 600;
     text-wrap: balance;
   }
 
@@ -60,6 +69,13 @@
   overflow: hidden;
 }
 
+/* The one large line on a screen that has no level map */
+.headline {
+  font-size: min(4.2rem, 11vw);
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+}
+
 .corner {
   padding: max(0.9rem, env(safe-area-inset-top)) max(var(--margin), env(safe-area-inset-right)) 0 max(var(--margin), env(safe-area-inset-left));
 }
@@ -81,7 +97,7 @@
 
 .button {
   --face: white;
-  --edge: #a9bcc4;
+  --edge: var(--color-block-edge);
   display: inline-block;
   border-radius: 0.875rem;
   background: var(--face);
@@ -153,7 +169,7 @@ a.icon-button:active {
 }
 
 .icon-button {
-  --edge: #a9bcc4;
+  --edge: var(--color-block-edge);
   display: flex;
   width: 3rem;
   height: 3rem;
@@ -257,14 +273,23 @@ a.icon-button:active {
   position: relative;
   height: 0.875rem;
   border-radius: 0.44rem;
-  background: linear-gradient(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.85));
+  background: var(--pipe);
   box-shadow: 0 0 0 2px rgb(22 50 79 / 0.55);
 }
 
 .gauge-water {
   height: 100%;
-  background: linear-gradient(#7db0f2, #4b86e1 50%, #2a5fbd);
+  background: var(--pipe-water);
   transition: transform 0.1s linear;
+}
+
+/* Small phones only have room for the name and the number */
+@media (width < 400px) {
+  .hud-extra { display: none; }
+}
+
+@media (width < 340px) {
+  .hud .truncate, .hud .truncate + span { font-size: 0.8rem; }
 }
 
 .gauge-valve {
@@ -275,7 +300,7 @@ a.icon-button:active {
   transform: translate(-50%, -50%);
   border: 0.2rem solid white;
   border-radius: 50%;
-  background: #8fa3aa;
+  background: var(--color-valve-shut);
   box-shadow: 0 0 0 2px rgb(22 50 79 / 0.55);
 }
 
@@ -482,14 +507,10 @@ a.icon-button:active {
 
 .running .frames,
 .moving .running .frames {
-  animation: frames 0.55s steps(var(--frames)) infinite;
+  animation: frames var(--loop) steps(var(--frames)) infinite;
 }
 
-.hop {
-  transform-origin: 50% 100%;
-}
-
-.hop-up, .hop-down {
+.hop-up, .hop-down, .hop-land {
   opacity: 0;
 }
 
@@ -503,6 +524,10 @@ a.icon-button:active {
 .moving .hop-run { animation: on-the-ground 4s infinite; }
 .moving .hop-up { animation: going-up 4s infinite; }
 .moving .hop-down { animation: coming-down 4s infinite; }
+.moving .hop-land { animation: landing 4s infinite; }
+.moving .hop-up .frames { animation: hop-up-frames 4s steps(var(--frames), jump-none) infinite; }
+.moving .hop-down .frames { animation: hop-down-frames 4s steps(var(--frames), jump-none) infinite; }
+.moving .hop-land .frames { animation: hop-land-frames 4s steps(var(--frames), jump-none) infinite; }
 .moving .hop-shadow { animation: hop-shadow 4s infinite; }
 
 @keyframes pass {
@@ -516,15 +541,13 @@ a.icon-button:active {
 @keyframes hop {
   0%, 40% { transform: none; animation-timing-function: cubic-bezier(0.33, 0.67, 0.67, 1); }
   48% { transform: translateY(calc(var(--u) * -165)); animation-timing-function: cubic-bezier(0.33, 0, 0.67, 0.33); }
-  56% { transform: none; }
-  57.5% { transform: scale(1.12, 0.86); }
-  60%, 100% { transform: none; }
+  56%, 100% { transform: none; }
 }
 
 @keyframes on-the-ground {
   0%, 40% { opacity: 1; }
-  40.01%, 55.99% { opacity: 0; }
-  56%, 100% { opacity: 1; }
+  40.01%, 59.99% { opacity: 0; }
+  60%, 100% { opacity: 1; }
 }
 
 @keyframes going-up {
@@ -539,9 +562,39 @@ a.icon-button:active {
   56%, 100% { opacity: 0; }
 }
 
+@keyframes landing {
+  0%, 55.99% { opacity: 0; }
+  56%, 59.99% { opacity: 1; }
+  60%, 100% { opacity: 0; }
+}
+
+/* Every drawing of a pose once, over its part of the hop. The steps are set above, as keyframes can't look up how many. */
+@keyframes hop-up-frames {
+  0%, 40% { transform: none; }
+  49%, 100% { transform: translateX(calc(-100% + 100% / var(--frames))); }
+}
+
+@keyframes hop-down-frames {
+  0%, 49% { transform: none; }
+  56%, 100% { transform: translateX(calc(-100% + 100% / var(--frames))); }
+}
+
+@keyframes hop-land-frames {
+  0%, 56% { transform: none; }
+  60%, 100% { transform: translateX(calc(-100% + 100% / var(--frames))); }
+}
+
 @keyframes hop-shadow {
   0%, 40%, 56%, 100% { transform: none; }
   48% { transform: scale(0.5); opacity: 0.5; }
+}
+
+/* On Day 5 the truck changes lanes instead, while each hydrant goes by in front of it */
+.moving .lane { animation: lane 4s infinite ease-in-out; }
+
+@keyframes lane {
+  0%, 27%, 74%, 100% { transform: none; }
+  35%, 66% { transform: translateY(calc(var(--u) * -36)); }
 }
 
 /* ---- The ending ---- */
@@ -573,10 +626,6 @@ a.icon-button:active {
 
 .ending-words h1 {
   margin-bottom: 0.8rem;
-  font-size: min(4.2rem, 11vw);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1;
 }
 
 .ending-tip { margin-top: 0.7rem; }
@@ -640,7 +689,7 @@ a.icon-button:active {
 /* Lines up with the stops, which are centred in the same width */
 .walker {
   position: absolute;
-  left: max(var(--u) * var(--half), 50% + min(100%, 76rem) * ((var(--column) + 0.5) / var(--columns) - 0.5));
+  left: clamp(var(--u) * var(--half), 50% + min(100%, 76rem) * ((var(--column) + 0.5) / var(--columns) - 0.5), 100% - var(--u) * var(--half));
   transform: translateX(-50%);
   transition: left 0.45s ease-in-out;
 }
@@ -667,6 +716,9 @@ a.icon-button:active {
   outline-offset: 0.25rem;
 }
 
+/* What was pressed on the map comes along to the level's title card */
+.intro-valve { --valve: 5.5rem; margin-bottom: 1.4rem; }
+
 .valve {
   display: flex;
   width: var(--valve);
@@ -678,7 +730,7 @@ a.icon-button:active {
   border-radius: 50%;
   background: white;
   color: var(--color-ink);
-  font-size: 1.8rem;
+  font-size: calc(var(--valve) * 0.42);
   font-weight: 700;
   transition: transform 0.12s;
 }
@@ -688,7 +740,7 @@ a:active > .valve { transform: scale(0.95); }
 
 .valve-open { background: var(--color-water); color: white; }
 .valve-next { background: var(--color-brass); }
-.valve-shut { border-color: #8fa3aa; background: #5b7079; color: #c3d0d3; }
+.valve-shut { border-color: #8fa3aa; background: var(--color-valve-shut); color: #c3d0d3; }
 
 /* The main runs behind the valves and out of both sides of the picture */
 .main-in, .main-out {
@@ -697,12 +749,12 @@ a:active > .valve { transform: scale(0.95); }
   /* A hair over half, so there is never a gap between one length and the next */
   width: calc(50% + 1px);
   height: 1.5rem;
-  background: linear-gradient(#e9f1f0, #b9cbcc 55%, #8ea6aa);
+  background: var(--pipe);
 }
 
 .main-in { right: 50%; }
 .main-out { left: 50%; }
-.main-full { background: linear-gradient(#8fbdf6, #4b86e1 50%, #2a5fbd); }
+.main-full { background: var(--pipe-water); }
 
 .stop:nth-child(6n + 1) .main-in, .stop:nth-child(6n) .main-out { width: calc(50% + 50vw); }
 
@@ -770,6 +822,8 @@ a:active > .valve { transform: scale(0.95); }
   .map-title h1 { font-size: 2rem; line-height: 2.9rem; }
   .map-title { padding-top: 0.9rem; padding-left: calc(max(var(--margin), env(safe-area-inset-left)) + 4.2rem); }
   .map-ground { border-top-width: 8px; padding: 0.8rem 0; }
+  /* The day buttons fill the sky */
+  .map-town .clouds { display: none; }
   .stop { --valve: 3.4rem; }
 }
 
@@ -787,8 +841,7 @@ a:active > .valve { transform: scale(0.95); }
   outline-offset: -0.4rem;
 }
 
-.facts-count,
-.facts {
+.facts-count {
   max-width: 82rem;
   margin: 0 auto;
   padding: 0 max(var(--margin), env(safe-area-inset-left));
@@ -796,29 +849,34 @@ a:active > .valve { transform: scale(0.95); }
 
 .facts-count { margin-bottom: 1.4rem; font-size: 1.125rem; line-height: 1.35; }
 
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
-  gap: 2rem;
+/* One level below another, each with its facts side by side when there is room */
+.map-ground .facts {
+  --columns: 1;
+  max-width: 82rem;
+  row-gap: 2.2rem;
   line-height: 1.35;
 }
 
-.fact { margin-top: 0.9rem; }
+.facts .stop .main-in, .facts .stop .main-out { width: calc(50% + 50vw); }
 
-.fact + .fact {
-  border-top: 2px solid rgb(255 255 255 / 0.18);
-  padding-top: 0.9rem;
+.facts-of-level {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
+  gap: 1.2rem 2rem;
+  padding: 1.2rem max(var(--margin), env(safe-area-inset-left)) 0;
 }
 
-.fact-link {
-  display: inline-block;
-  padding-block: 0.4rem;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+/* Every level beside the next, along a single length of pipe */
+@media (width >= 1100px) {
+  .map-ground .facts { --columns: 5; }
+  .facts .stop:not(:first-child) .main-in, .facts .stop:not(:last-child) .main-out { width: calc(50% + 1px); }
+  .facts-of-level { grid-template-columns: 1fr; gap: 0; padding-inline: var(--margin) 0.5rem; }
+  .fact + .fact { margin-top: 0.9rem; border-top: 2px solid rgb(255 255 255 / 0.18); padding-top: 0.9rem; }
 }
 
+/* The day buttons fill the sky on a phone, so the sun is left out */
 @media (width < 640px) {
-  .facts-town { --teacher: 4%; flex-basis: min(34dvh, 15rem); }
+  .facts-town { --teacher: 4%; --sun: 130%; flex-basis: min(34dvh, 15rem); }
 }
 
 @media (height < 520px) {

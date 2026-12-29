@@ -14,22 +14,22 @@ export const DAY_INFO: Record<number, DayInfo> = {
   },
   2: {
     title: 'Double Splash',
-    flavor: 'Willie has been training at the water treatment plant. He can now jump twice before landing, and the trivia gets trickier.',
+    flavor: 'Willie has been training at the water treatment plant. He can now jump twice before landing, and the questions get trickier.',
     tip: 'Jump again in mid-air to go higher',
   },
   3: {
     title: 'Current Affairs',
-    flavor: 'The current is picking up. Same double-jump moves, but the obstacle rhythm gets denser as the water flows faster.',
+    flavor: 'The current is picking up. Willie sets off faster along the creek, and there is more in his way.',
     tip: 'Obstacles come thicker today, so find the rhythm',
   },
   4: {
     title: 'Meter Madness',
-    flavor: 'The water meters have gone haywire. They appear in coordinated pairs at different heights, so Willie has to thread the gap.',
+    flavor: 'The water meters have gone haywire. They come at Willie in pairs, some high and some low, so he has to find the gap.',
     tip: 'Aim for the gap between the meters',
   },
   5: {
     title: 'Jet-Willie',
-    flavor: 'Willie straps into the water jet truck for the finale. Each jump switches between foreground and background lanes.',
+    flavor: 'Willie straps into the water jet truck for the finale. Each jump moves it to the other lane.',
     tip: 'Jump to switch lanes. Only your own lane can hurt you.',
   },
 }

@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import { Player } from '../objects/Player'
 import { ObstacleSpawner } from '../objects/ObstacleSpawner'
 import { gameEventEmitter, GameEvents, pendingLevelId, setPendingLevel } from '../events'
-import { levelSprites, orderGameSheet, prepareSprite, trafficSprites } from '../textures'
+import { finaleSprites, levelSprites, orderGameSheet, prepareSprite, trafficSprites } from '../textures'
 import { clampFrameDelta, toReferenceFrames } from '../timing'
 import { FOREGROUND, LANDSCAPE, pictureSize, sharpness, townLine, viewWidth } from '../layout'
 import { play } from '../../audio/effects'
@@ -210,23 +210,27 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
+  /** Has sprites drawn during a level. Says whether the level is still there once they are ready. */
+  private async bring(names: string[]): Promise<boolean> {
+    if (names.length === 0) return true
+    const orders = names.map(name => orderGameSheet(name, this.density, false))
+    let hasLeft = false
+    this.events.once('destroy', () => {
+      hasLeft = true
+      orders.forEach(({ cancel }) => cancel())
+    })
+    await Promise.all(orders.map(({ ready }) => ready))
+    if (!hasLeft) names.forEach(name => prepareSprite(this, name))
+    return !hasLeft
+  }
+
   /** Sends vehicles along the road, as soon as they have been drawn. */
   private async bringTraffic(config: LevelConfig) {
     const names = trafficSprites(config)
     if (names.length > 0 && this.traffic.length === 0) {
-      const orders = names.map(name => orderGameSheet(name, this.density, false))
-      let hasLeft = false
-      this.events.once('destroy', () => {
-        hasLeft = true
-        orders.forEach(({ cancel }) => cancel())
-      })
-      await Promise.all(orders.map(({ ready }) => ready))
-      if (hasLeft) return
+      if (!await this.bring(names)) return
       // The level may have been started again in the meantime
-      if (this.traffic.length === 0) {
-        names.forEach(name => prepareSprite(this, name))
-        this.traffic = this.createTraffic()
-      }
+      if (this.traffic.length === 0) this.traffic = this.createTraffic()
     }
     const vehicles = this.traffic.flatMap(({ vehicle, passing }) => passing ? [vehicle, passing] : [vehicle])
     vehicles.forEach(vehicle => vehicle.setTint(inLight(DAY_INKS[config.day].ambient, WEATHER[config.weather].land)).setVisible(false))
@@ -298,6 +302,7 @@ export class PlayScene extends Phaser.Scene {
 
     // Vehicles take on the colour of the day's light; obstacles stay bright so they stand out
     void this.bringTraffic(config)
+    void this.bring(finaleSprites(config).filter(name => !this.textures.exists(name)))
 
     // Apply per-day settings
     this.cameras.main.setBackgroundColor(config.backgroundColor)
@@ -486,7 +491,7 @@ export class PlayScene extends Phaser.Scene {
     this.jumpWanted = jumped ? 0 : EARLY_JUMP_MS
     if (jumped) {
       // Emit particles near player feet
-      const px = this.player.x + this.player.displayWidth / 2
+      const px = this.player.getFooting(0).center
       const py = this.config.playerType === 'jet-willie'
         ? this.player.y + 225
         : this.player.y

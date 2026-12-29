@@ -1,6 +1,7 @@
-import { circle, clamp, ellipse, intersect, length, line, polygon, polyline, rect, type Point } from './shapes'
+import { circle, clamp, ellipse, intersect, length, line, polygon, polyline, rect, type Point, type Shape } from './shapes'
 import { ball, cylinder, flat, paintSprite, ramp, rounded, vertical, type Painter, type Raster } from './raster'
 import { createRandom } from './noise'
+import { INK, inked } from './toon'
 
 export const METER_FRAMES = 12
 export const ROOT_FRAMES = 8
@@ -9,31 +10,42 @@ const RED = ramp('#8a1f27', '#c93833', '#e2604f')
 const RED_SHADE = ramp('#7f2026')
 const STEEL = ramp('#7f8b95', '#c4ccd1', '#f2f4f4')
 const WHITE = ramp('#ffffff')
-const INK = ramp('#26323f')
 
-/** Draws one hydrant in 50x96 units, standing on the bottom edge. */
-function hydrant(p: Painter) {
+// Whatever Willie has to dodge is inked like he is: heavily all the way round, and lightly where its parts meet
+const AROUND = 1.5
+const BETWEEN = 1
+
+/** Draws one hydrant in 50x96 units, standing on the bottom edge. `scale` is its size, so that every line is as heavy as the next. */
+function hydrant(p: Painter, scale: number) {
   const cx = 25
   const iron = (r: number) => cylinder(cx, r)
+  const [around, between] = [AROUND / scale, BETWEEN / scale]
+  const span = (side: number, from: number, to: number, top: number, bottom: number, r: number) =>
+    rect(Math.min(cx + side * from, cx + side * to), top, Math.max(cx + side * from, cx + side * to), bottom, r)
+  const outlets = [-1, 1].map(side => ({ pipe: span(side, 9, 19, 36, 47, 1), cap: span(side, 17, 21.4, 34, 49, 1.6) }))
+  const foot = rect(6, 87, 44, 95, 1.6)
+  const base = rect(10, 81, 40, 88, 1.4)
+  const barrel = rect(13, 22, 37, 82)
+  const collar = rect(10, 22, 40, 28, 1.6)
+  const nut = rect(21.5, 3, 28.5, 10, 1.4)
+  const bonnet = intersect(ellipse(cx, 22, 13.4, 15), rect(0, 0, 50, 22))
+  for (const part of [...outlets.flatMap(({ pipe, cap }) => [pipe, cap]), foot, base, barrel, collar, nut, bonnet]) inked(p, part, RED, flat(0), around)
+
   // Side outlets sit behind the barrel
-  for (const side of [-1, 1]) {
-    const span = (from: number, to: number, top: number, bottom: number, r: number) =>
-      rect(Math.min(cx + side * from, cx + side * to), top, Math.max(cx + side * from, cx + side * to), bottom, r)
-    p.paint(span(9, 19, 36, 47, 1), RED, vertical(34, 49, 0.75, 0.1))
-    p.paint(span(17.5, 22, 34, 49, 1.6), RED, vertical(33, 50, 1, 0.2))
+  for (const { pipe, cap } of outlets) {
+    p.paint(pipe, RED, vertical(34, 49, 0.75, 0.1))
+    inked(p, cap, RED, vertical(33, 50, 1, 0.2), between)
   }
-  // Foot, barrel and collars
-  p.paint(rect(6, 87, 44, 95, 1.6), RED, iron(24))
-  p.paint(rect(10, 81, 40, 88, 1.4), RED, iron(20))
-  p.paint(rect(13, 22, 37, 82), RED, iron(14))
-  p.paint(rect(13, 28, 37, 31), RED_SHADE, flat(0), { alpha: 0.4 })
-  p.paint(rect(10, 22, 40, 28, 1.6), RED, iron(17))
-  // Bonnet and operating nut
-  p.paint(rect(21.5, 3, 28.5, 10, 1.4), RED, iron(5))
-  p.paint(intersect(ellipse(cx, 22, 13.4, 15), rect(0, 0, 50, 22)), RED, ball(cx, 24, 15, 18))
+  inked(p, barrel, RED, iron(14), between)
+  inked(p, base, RED, iron(20), between)
+  inked(p, foot, RED, iron(24), between)
+  p.paint(rect(13, 28, 37, 32), RED_SHADE, flat(0), { alpha: 0.4 })
+  // Operating nut, bonnet and collar
+  p.paint(nut, RED, iron(5))
+  inked(p, bonnet, RED, ball(cx, 24, 15, 18), between)
+  inked(p, collar, RED, iron(17), between)
   // Front outlet
-  p.paint(circle(cx + 0.8, 43, 8.6), RED_SHADE, flat(0), { alpha: 0.45 })
-  p.paint(circle(cx, 42, 8), STEEL, vertical(33, 51, 0.9, 0.35))
+  inked(p, circle(cx, 42, 8), STEEL, vertical(33, 51, 0.9, 0.35), between)
   p.paint(circle(cx, 42, 5), STEEL, vertical(36, 48, 0.35, 0.8))
   p.paint(circle(cx, 42, 1.9), STEEL, flat(0))
   // One long highlight down the barrel
@@ -42,7 +54,8 @@ function hydrant(p: Painter) {
 
 const row = (width: number, height: number, ...hydrants: readonly (readonly [x: number, scale: number])[]) => (): Raster =>
   paintSprite(width, height, p => {
-    for (const [x, scale] of hydrants) hydrant(p.at(x - 25 * scale, height - 95.5 * scale, scale))
+    // The line under the foot is what touches the path
+    for (const [x, scale] of hydrants) hydrant(p.at(x - 25 * scale, height - 95 * scale - AROUND - 0.3, scale), scale)
   })
 
 const TALL = 0.98
@@ -72,23 +85,24 @@ export function renderWaterMeter(frame: number): Raster {
   const face = ramp('#dfe6e8', '#fbfaf5')
   const hand = ramp('#cf4039')
   return paintSprite(90, 90, p => {
-    for (const side of [-1, 1]) {
-      const span = (from: number, to: number, half: number, r: number) =>
-        rect(Math.min(side * from, side * to), -half, Math.max(side * from, side * to), half, r)
+    const span = (side: number, from: number, to: number, half: number, r: number) =>
+      rect(Math.min(side * from, side * to), -half, Math.max(side * from, side * to), half, r)
+    const ends = [-1, 1].map(side => ({ side, pipe: span(side, 30, 41, 9.5, 1), nut: span(side, 25, 35, 14, 1.6) }))
+    const body = rect(-27, -21, 27, 21, 9)
+    for (const part of [...ends.flatMap(({ pipe, nut }) => [pipe, nut]), body]) inked(p, part, bronze, flat(0), AROUND)
+    for (const { side, pipe, nut } of ends) {
       // Pipe, then the six-sided nut that joins it to the meter
-      p.paint(span(30, 43, 9.5, 1), steel, vertical(-10, 10, 1, 0.05))
-      p.paint(span(25, 35, 14, 1.6), bronze, vertical(-14, 14, 0.95, 0.1))
-      p.paint(span(25.6, 34.4, 5.2, 0.4), bronze, flat(0.72))
+      p.paint(pipe, steel, vertical(-10, 10, 1, 0.05))
+      inked(p, nut, bronze, vertical(-14, 14, 0.95, 0.1), BETWEEN)
+      p.paint(span(side, 25.6, 34.4, 5.2, 0.4), bronze, flat(0.72))
       for (const y of [-5.2, 5.2]) p.paint(line(side * 25.6, y, side * 34.4, y, 0.5), bronze, flat(0))
     }
     // The body, with a bolt at each corner
-    p.paint(rect(-27, -21, 27, 21, 9), bronze, rounded(9))
+    inked(p, body, bronze, rounded(9), BETWEEN)
     for (const [x, y] of [[-21, -15], [21, -15], [-21, 15], [21, 15]]) {
-      p.paint(circle(x, y, 3), bronze, flat(0))
-      p.paint(circle(x - 0.4, y - 0.5, 2.2), steel, ball(x, y, 2.6, 2.6))
+      inked(p, circle(x, y, 2.2), steel, ball(x, y, 2.6, 2.6), 0.8)
     }
-    p.paint(rect(-18.5, -17.5, 18.5, 17.5, 8), bronze, flat(0.05))
-    p.paint(rect(-17, -16, 17, 16, 7), face, vertical(-16, 16, 0.4, 1))
+    inked(p, rect(-17, -16, 17, 16, 7), face, vertical(-16, 16, 0.4, 1), BETWEEN)
     // Number wheels
     p.paint(rect(-14.4, -10.4, 14.4, 2, 1.4), INK)
     METER_DIGITS.forEach((strokes, i) => {
@@ -120,22 +134,24 @@ export function renderRootBall(frame: number): Raster {
       }
       return points
     }
+    const loose: Shape[] = []
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2 + random.between(-0.25, 0.25)
-      const loose = grow(Math.cos(a) * 22, Math.sin(a) * 22, a + 0.5, 4, 0.12)
-      p.paint(polyline(loose, 2.5, 0.9), root, rounded(3))
-      const [x, y] = loose[2]
-      p.paint(polyline(grow(x, y, a - 0.5, 2, 0), 1.5, 0.7), root, rounded(2))
+      const end = grow(Math.cos(a) * 22, Math.sin(a) * 22, a + 0.5, 4, 0.12)
+      const [x, y] = end[2]
+      loose.push(polyline(end, 2.6, 1.2), polyline(grow(x, y, a - 0.5, 2, 0), 1.7, 1))
     }
-    p.paint(circle(0, 0, 27), soil, ball(0, 0, 30, 30))
+    for (const end of loose) inked(p, end, root, flat(0), AROUND)
+    for (const end of loose) p.paint(end, root, rounded(3))
+    inked(p, circle(0, 0, 27), soil, ball(0, 0, 30, 30), AROUND)
     // The tangle, clipped to the ball it is wound round
     for (let i = 0; i < 15; i++) {
       const a = i * 2.4
       const start = 27 - (i % 3) * 7
       // Every third one goes across the middle instead of round the edge
       const strand = i % 3 === 0 ? grow(Math.cos(a) * 27, Math.sin(a) * 27, a + 2.75, 13, 0.05) : grow(Math.cos(a) * start, Math.sin(a) * start, a + 1.9, 11, 0.13)
-      p.paint(polyline(strand, 3.4, 2), soil, flat(0), { clip: circle(0, 0, 28) })
-      p.paint(polyline(strand, 2.6, 1.5), root, rounded(3), { clip: circle(0, 0, 28.5) })
+      p.paint(polyline(strand, 2.6 + BETWEEN, 1.5 + BETWEEN), INK, flat(0), { clip: circle(0, 0, 27) })
+      p.paint(polyline(strand, 2.6, 1.5), root, rounded(3), { clip: circle(0, 0, 27) })
     }
   }, { x: 42, y: 42, rotate: -(frame / ROOT_FRAMES) * Math.PI * 2 })
 }

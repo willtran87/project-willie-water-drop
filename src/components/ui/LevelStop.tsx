@@ -1,8 +1,14 @@
+import type { ReactNode } from 'react'
 import { isCleared, LEVEL_NAMES } from '../../data/levels'
 import type { LevelConfig, LevelProgress } from '../../types'
 import { LockIcon } from './icons'
 import { Sprite } from './Sprite'
 import { GoLink } from './Water'
+
+/** A level's own valve: its number, or a drop for the bonus run. */
+export function Valve({ level: { isBonus, levelInDay }, look = '', locked = false }: { level: LevelConfig; look?: string; locked?: boolean }) {
+  return <span className={`valve ${look}`}>{locked ? <LockIcon /> : isBonus ? <Sprite name="logo" scale={0.8} /> : levelInDay}</span>
+}
 
 interface LevelStopProps {
   level: LevelConfig
@@ -13,11 +19,15 @@ interface LevelStopProps {
   /** Whether this is the next one to clear. */
   current?: boolean
   onSelect?: () => void
+  /** Said under the name of an open level, instead of its best score. */
+  note?: string
+  /** Goes below the valve. */
+  children?: ReactNode
 }
 
 /** One valve on the day's water main. Clearing a level lets the water through to the next. */
-export function LevelStop({ level, progress, unlocked, supplied = false, current = false, onSelect }: LevelStopProps) {
-  const { levelInDay, isBonus, objective } = level
+export function LevelStop({ level, progress, unlocked, supplied = false, current = false, onSelect, note, children }: LevelStopProps) {
+  const { levelInDay, objective } = level
   const cleared = isCleared(progress)
   const bestScore = progress?.bestScore ?? 0
   const hasBestScore = (progress?.attempts ?? 0) > 0 || bestScore > 0 || cleared
@@ -25,16 +35,14 @@ export function LevelStop({ level, progress, unlocked, supplied = false, current
   const look = !unlocked ? 'valve-shut' : cleared ? 'valve-open' : current ? 'valve-next' : ''
   const content = (
     <>
-      <span className={`valve ${look}`}>
-        {!unlocked ? <LockIcon /> : isBonus ? <Sprite name="logo" scale={0.8} /> : levelInDay}
-      </span>
+      <Valve level={level} look={look} locked={!unlocked} />
       <span className="mt-2 block font-display text-lg font-semibold leading-tight sm:text-xl">{LEVEL_NAMES[levelInDay]}</span>
       <span className="mt-0.5 block text-sm leading-tight text-white/85 sm:text-base">
         {!unlocked
           ? `Clear level ${levelInDay - 1} first`
-          : hasBestScore
+          : note ?? (hasBestScore
             ? <><span>Best: {bestScore}</span>{!cleared && objective && <span> of {objective}</span>}</>
-            : objective ? `Reach ${objective}` : 'Bonus run'}
+            : objective ? `Reach ${objective}` : 'Bonus run')}
       </span>
     </>
   )
@@ -46,6 +54,7 @@ export function LevelStop({ level, progress, unlocked, supplied = false, current
       {unlocked
         ? <GoLink to={`/game/${level.id}`} data-current={current || undefined} onFocus={onSelect} onMouseEnter={onSelect} className="stop-label">{content}</GoLink>
         : <div className="stop-label">{content}</div>}
+      {children}
     </li>
   )
 }

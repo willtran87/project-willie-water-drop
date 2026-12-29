@@ -63,7 +63,7 @@ describe('TriviaModal', () => {
     expect(screen.getByText(question.fact, { exact: false })).toHaveTextContent('Not quite.')
     expect(screen.getByText('Less than 1%').closest('button')).toHaveClass('answer-right')
     expect(screen.getByText('About 25%').closest('button')).toHaveClass('answer-wrong')
-    fireEvent.click(screen.getByText('Have another go'))
+    fireEvent.click(screen.getByText('Try again'))
     expect(onContinue).toHaveBeenCalledExactlyOnceWith(false)
   })
 

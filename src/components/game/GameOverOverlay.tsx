@@ -24,7 +24,7 @@ export function GameOverOverlay({ level, score, best, onRestart, onExit }: GameO
   const isRecord = !target && best > 0 && score > best
 
   return (
-    <Sign title={isRecord ? 'New best!' : checkpoint ? 'Bump!' : 'Game over'} delayMs={550}>
+    <Sign title={isRecord ? 'New best!' : 'Bump!'} delayMs={550}>
       <p className="mt-2 text-lg">
         You scored <strong>{score}</strong>
         {target ? ` of the ${target} you need.` : best === 0 ? '.' : isRecord ? `. Your best was ${best}.` : `. Your best is ${best}.`}
