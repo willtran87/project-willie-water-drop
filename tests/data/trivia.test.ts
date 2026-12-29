@@ -25,6 +25,7 @@ describe('trivia', () => {
       expect(q.correctIndex).toBeGreaterThanOrEqual(0)
       expect(q.correctIndex).toBeLessThan(4)
       expect(q.timeLimit).toBeGreaterThan(0)
+      expect(q.fact).toMatch(/\.$/)
     })
   })
 })

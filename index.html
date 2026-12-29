@@ -2,12 +2,18 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Run, jump, and dodge hydrants with Willie the Water Drop, and find out where your water comes from. A free browser game made for Drinking Water Week in Bloomington, Minnesota." />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#2b66bd" />
     <title>Willie Water Drop</title>
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
     <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
+    <!-- Lets phones keep the game on the home screen and open it without the browser around it -->
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Willie" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <!-- Link previews need full addresses -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://willtran87.github.io/project-willie-water-drop/" />
@@ -16,7 +22,7 @@
     <meta property="og:image" content="https://willtran87.github.io/project-willie-water-drop/link-preview.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Willie the Water Drop beside a red hydrant, with Bloomington's bandshell and water tower behind him" />
+    <meta property="og:image:alt" content="Willie the Water Drop running towards a red hydrant, with Bloomington's bandshell and water tower behind him" />
     <meta name="twitter:card" content="summary_large_image" />
     <script>
       // Handle SPA redirect from 404.html on GitHub Pages.

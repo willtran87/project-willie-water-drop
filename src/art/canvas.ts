@@ -1,5 +1,4 @@
-import { atDensity } from './raster'
-import { SPRITES } from './sprites'
+import { drawSheet, type Sheet } from './sheet'
 
 export interface SpriteImage {
   url: string
@@ -11,64 +10,60 @@ export interface SpriteImage {
 // Keeps the pixels in ordinary memory: fetching them back from the graphics card is slow
 const IN_MEMORY: CanvasRenderingContext2DSettings = { willReadFrequently: true }
 
-const sheets = new Map<string, HTMLCanvasElement>()
+const sheets = new Map<string, { canvas: HTMLCanvasElement; trim: Sheet['trim'] }>()
 const images = new Map<string, SpriteImage>()
+const encoding = new Map<string, Promise<SpriteImage | undefined>>()
 
-/**
- * Draws a sprite's frames side by side, with `density` pixels per unit.
- * Drawn once, then reused by the game and the menus.
- */
-export function spriteSheet(name: string, density = 1): HTMLCanvasElement {
-  const key = `${name}@${density}`
-  const cached = sheets.get(key)
-  if (cached) return cached
+const sheetKey = (name: string, density: number) => `${name}@${density}`
+const imageKey = (name: string, density: number, whole: boolean) => `${name}@${density}${whole ? ' whole' : ''}`
 
-  const { frames, render } = SPRITES[name]
+export const getSheet = (name: string, density: number) => sheets.get(sheetKey(name, density))?.canvas
+export const getSpriteImage = (name: string, density: number, whole = false) => images.get(imageKey(name, density, whole))
+
+/** Puts a drawn sheet on a canvas, to be used by the game and the menus from then on. */
+export function keepSheet(name: string, density: number, { pixels, width, height, trim }: Sheet): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
-  const context = canvas.getContext('2d', IN_MEMORY)
-  for (let frame = 0; frame < frames; frame++) {
-    const { data, width, height } = atDensity(density, () => render(frame))
-    if (frame === 0) {
-      canvas.width = width * frames
-      canvas.height = height
-    }
-    const pixels = context?.createImageData(width, height)
-    if (!context || !pixels) break
-    pixels.data.set(data)
-    context.putImageData(pixels, frame * width, 0)
-  }
-  sheets.set(key, canvas)
+  canvas.width = width
+  canvas.height = height
+  canvas.getContext('2d', IN_MEMORY)?.putImageData(new ImageData(pixels as Uint8ClampedArray<ArrayBuffer>, width, height), 0, 0)
+  sheets.set(sheetKey(name, density), { canvas, trim })
   return canvas
 }
 
-export const getSpriteImage = (name: string, density: number) => images.get(`${name}@${density}`)
+/** A sprite's frames side by side, with `density` pixels per unit. Draws them on the spot if nobody has yet. */
+export function spriteSheet(name: string, density = 1): HTMLCanvasElement {
+  return getSheet(name, density) ?? keepSheet(name, density, drawSheet(name, density))
+}
 
-/** A sprite's first frame for use in HTML, trimmed to what is actually drawn. */
-export function createSpriteImage(name: string, density: number): SpriteImage | undefined {
-  const sheet = spriteSheet(name, density)
-  const source = sheet.getContext('2d', IN_MEMORY)
-  const trimmed = document.createElement('canvas')
-  const target = trimmed.getContext('2d', IN_MEMORY)
-  if (!source || !target) return undefined
-
-  const frameWidth = sheet.width / SPRITES[name].frames
-  const { data } = source.getImageData(0, 0, frameWidth, sheet.height)
-  let [left, top, right, bottom] = [frameWidth, sheet.height, 0, 0]
-  for (let y = 0; y < sheet.height; y++) {
-    for (let x = 0; x < frameWidth; x++) {
-      if (data[(y * frameWidth + x) * 4 + 3] === 0) continue
-      left = Math.min(left, x)
-      right = Math.max(right, x + 1)
-      top = Math.min(top, y)
-      bottom = Math.max(bottom, y + 1)
-    }
+/**
+ * Turns a sheet that has been drawn into a picture for use in HTML:
+ * its first frame, trimmed to what is on it, or the `whole` sheet for animating.
+ */
+export function makeSpriteImage(name: string, density: number, whole: boolean): Promise<SpriteImage | undefined> {
+  const key = imageKey(name, density, whole)
+  let making = encoding.get(key)
+  if (!making) {
+    making = encode(name, density, whole).then(image => {
+      if (image) images.set(key, image)
+      encoding.delete(key)
+      return image
+    })
+    encoding.set(key, making)
   }
+  return making
+}
+
+async function encode(name: string, density: number, whole: boolean): Promise<SpriteImage | undefined> {
+  const sheet = sheets.get(sheetKey(name, density))
+  if (!sheet) return undefined
+  const [left, top, right, bottom] = whole ? [0, 0, sheet.canvas.width, sheet.canvas.height] : sheet.trim
   const [width, height] = [right - left, bottom - top]
+  const trimmed = document.createElement('canvas')
   trimmed.width = width
   trimmed.height = height
-  target.drawImage(sheet, left, top, width, height, 0, 0, width, height)
-
-  const image = { url: trimmed.toDataURL(), width: width / density, height: height / density }
-  images.set(`${name}@${density}`, image)
-  return image
+  const context = trimmed.getContext('2d', IN_MEMORY)
+  if (!context) return undefined
+  context.drawImage(sheet.canvas, left, top, width, height, 0, 0, width, height)
+  const file = await new Promise<Blob | null>(resolve => trimmed.toBlob(resolve))
+  return file ? { url: URL.createObjectURL(file), width: width / density, height: height / density } : undefined
 }

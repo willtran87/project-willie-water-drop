@@ -1,5 +1,7 @@
 import Phaser from 'phaser'
+import { play } from '../../audio/effects'
 import { LAND_FRAMES } from '../../art/willie'
+import { toReferenceFrames } from '../timing'
 
 type PlayerType = 'willie' | 'jet-willie'
 
@@ -11,7 +13,6 @@ export const ROAD_LIFT = 36
 export const FAR_LANE_TINT = 0x9fa8cf
 
 export class Player extends Phaser.Physics.Arcade.Sprite {
-  private jumpSound: Phaser.Sound.BaseSound
   private jumpCount = 0
   private doubleJumpEnabled = false
   private jumpVelocity = -1600
@@ -37,7 +38,6 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.setOrigin(0, 1)
     this.setDepth(99)
     this.setVisible(false)
-    this.jumpSound = scene.sound.add('jump', { volume: 0.2 })
   }
 
   configure(options: { doubleJump: boolean; jumpVelocity: number; playerType: PlayerType }) {
@@ -72,7 +72,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (body.onFloor()) {
       this.jumpsInAir = 0
       body.setVelocityY(this.jumpVelocity)
-      this.jumpSound.play()
+      play(this.currentType === 'jet-willie' ? 'changeLane' : 'jump')
       this.jumpCount++
 
       // Day 5 jet-willie: jump toggles between foreground/background lanes
@@ -89,7 +89,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.doubleJumpEnabled && this.jumpsInAir < this.maxAirJumps) {
       this.jumpsInAir++
       body.setVelocityY(this.jumpVelocity)
-      this.jumpSound.play()
+      play('jumpAgain')
       this.jumpCount++
       return true
     }
@@ -115,7 +115,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     super.preUpdate(time, delta)
     if (!this.isRunning) return
     if (this.currentType === 'jet-willie') {
-      this.easeToLane()
+      this.easeToLane(delta)
       return
     }
     const body = this.body as Phaser.Physics.Arcade.Body
@@ -139,10 +139,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   /** Moves the picture between the pavement and the road, leaving the collision box where it is. */
-  private easeToLane() {
+  private easeToLane(delta: number) {
     const remaining = (this.inBackground ? ROAD_LIFT : 0) - this.lift
     if (remaining === 0) return
-    const change = Phaser.Math.Clamp(remaining, -3, 3)
+    const step = 3 * toReferenceFrames(delta)
+    const change = Phaser.Math.Clamp(remaining, -step, step)
     this.lift += change
     this.y -= change
     this.body?.setOffset(0, TRUCK_OVERHANG + this.lift)

@@ -37,10 +37,33 @@ export function pictureSize({ canvasSize: [width, playHeight] }: Pick<LevelConfi
   }
 }
 
+let webglSupported: boolean | undefined
+
+/** Probe WebGL support once and release the temporary context immediately to avoid exhausting browser limits. */
+function hasWebGLSupport(): boolean {
+  if (webglSupported !== undefined) return webglSupported
+  try {
+    const canvas = document.createElement('canvas')
+    const gl = canvas.getContext('webgl')
+    webglSupported = Boolean(gl)
+    if (gl) {
+      gl.getExtension?.('WEBGL_lose_context')?.loseContext()
+    }
+  } catch {
+    webglSupported = false
+  }
+  return webglSupported
+}
+
+/** Reset cached WebGL probe state (for tests). */
+export function resetWebGLSupportCache(): void {
+  webglSupported = undefined
+}
+
 /** How many canvas pixels to use per game unit, so the art stays sharp on high-resolution screens. */
 export function pixelsPerUnit(width: number): number {
-  const shownWidth = Math.min(window.innerWidth, width)
-  if ((shownWidth * window.devicePixelRatio) / width < 1.2) return 1
-  // Only the WebGL renderer can draw textures at a different size from the art
-  return document.createElement('canvas').getContext('webgl') ? 2 : 1
+  if ((window.innerWidth * window.devicePixelRatio) / width < 1.2) return 1
+  // Only the WebGL renderer can draw textures at a different size from the art.
+  // Anything between 1 and 2 lets the edges of tiles and frames show through as thin lines.
+  return hasWebGLSupport() ? 2 : 1
 }

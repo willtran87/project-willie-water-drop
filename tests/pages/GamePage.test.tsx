@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { GamePage } from '../../src/pages/GamePage'
 
@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
     RESTART: 'restart',
     TRIVIA_ANSWERED: 'trivia-answered',
     LOAD_PROGRESS: 'load-progress',
+    PAUSE: 'pause',
+    RESUME: 'resume',
   },
   emit: vi.fn(),
   setPendingLevel: vi.fn(),
@@ -24,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   recordLevelAttempt: vi.fn(),
   addDeath: vi.fn(),
   getProgress: vi.fn(),
+  gameState: { progress: {} as Record<number, object> },
   saveLevelAttemptSnapshot: vi.fn(),
 }))
 
@@ -32,10 +35,12 @@ vi.mock('../../src/components/game/PhaserGame', () => ({
 }))
 
 vi.mock('../../src/components/game/TriviaModal', () => ({
-  TriviaModal: ({ onAnswer }: { onAnswer: (correct: boolean) => void }) => (
+  TriviaModal: ({ onAnswer, onContinue }: Record<'onAnswer' | 'onContinue', (correct: boolean) => void>) => (
     <div>
       <button onClick={() => onAnswer(true)}>Answer Correct</button>
       <button onClick={() => onAnswer(false)}>Answer Incorrect</button>
+      <button onClick={() => onContinue(true)}>Go on</button>
+      <button onClick={() => onContinue(false)}>Go back</button>
     </div>
   ),
 }))
@@ -61,6 +66,7 @@ vi.mock('../../src/hooks/useGameProgress', () => ({
     recordLevelAttempt: mocks.recordLevelAttempt,
     addDeath: mocks.addDeath,
     getProgress: mocks.getProgress,
+    state: mocks.gameState,
   }),
 }))
 
@@ -69,16 +75,16 @@ function LocationView() {
   return <div data-testid="location">{location.pathname}{location.search}</div>
 }
 
-function renderGame(levelId = 51) {
-  return render(
-    <MemoryRouter initialEntries={[`/game/${levelId}`]}>
-      <Routes>
-        <Route path="/game/:levelId" element={<GamePage />} />
-        <Route path="/levels" element={<LocationView />} />
-      </Routes>
-    </MemoryRouter>,
-  )
-}
+const gameAt = (levelId: number) => (
+  <MemoryRouter initialEntries={[`/game/${levelId}`]}>
+    <Routes>
+      <Route path="/game/:levelId" element={<GamePage />} />
+      <Route path="/levels" element={<LocationView />} />
+      <Route path="/ending" element={<LocationView />} />
+    </Routes>
+  </MemoryRouter>
+)
+const renderGame = (levelId = 51) => render(gameAt(levelId))
 
 describe('GamePage', () => {
   beforeEach(() => {
@@ -98,6 +104,7 @@ describe('GamePage', () => {
     mocks.emit.mockClear()
     mocks.getProgress.mockReset()
     mocks.setPendingLevel.mockClear()
+    mocks.gameState = { progress: {} }
   })
 
   afterEach(() => {
@@ -105,17 +112,65 @@ describe('GamePage', () => {
     vi.restoreAllMocks()
   })
 
-  it('returns to the day the player was playing from the exit button', () => {
+  it('leaves for the day the player was playing from the pause menu', () => {
     renderGame(51)
 
-    fireEvent.click(screen.getByText('← Level Select'))
+    fireEvent.click(screen.getByLabelText('Pause'))
+    expect(mocks.emit).toHaveBeenCalledWith(mocks.GameEvents.PAUSE)
+    fireEvent.click(screen.getByText('Level map'))
 
     expect(mocks.recordLevelAttempt).toHaveBeenCalledWith(51, 123, 4)
     expect(screen.getByTestId('location')).toHaveTextContent('/levels?day=5')
   })
 
-  it('celebrates after correct trivia, then goes on to the next level or back to the day', async () => {
+  it('counts the player back in after a pause', async () => {
     vi.useFakeTimers()
+    const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+    renderGame(51)
+    fireEvent.click(screen.getByLabelText('Pause'))
+    expect(screen.getByLabelText('Pause')).toBeDisabled()
+
+    fireEvent.click(screen.getByText('Keep running'))
+    expect(screen.getByRole('status')).toHaveTextContent('3')
+    await wait(1000)
+    expect(screen.getByRole('status')).toHaveTextContent('2')
+    expect(mocks.emit).not.toHaveBeenCalledWith(mocks.GameEvents.RESUME)
+
+    // Changing their mind halfway through
+    fireEvent.click(screen.getByLabelText('Pause'))
+    await wait(3000)
+    expect(mocks.emit).not.toHaveBeenCalledWith(mocks.GameEvents.RESUME)
+
+    fireEvent.click(screen.getByText('Keep running'))
+    for (let i = 0; i < 3; i++) await wait(700)
+    expect(mocks.emit).toHaveBeenLastCalledWith(mocks.GameEvents.RESUME)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Pause')).toBeEnabled()
+    expect(mocks.recordLevelAttempt).not.toHaveBeenCalled()
+  })
+
+  it('counts a run that is started over, and the one after it', () => {
+    const { rerender } = renderGame(51)
+    fireEvent.click(screen.getByLabelText('Pause'))
+    fireEvent.click(screen.getByText('Start over'))
+    expect(mocks.emit).toHaveBeenLastCalledWith(mocks.GameEvents.RESTART, true)
+    expect(mocks.recordLevelAttempt).toHaveBeenCalledTimes(1)
+
+    mocks.scoreState = { ...mocks.scoreState, score: 30, jumps: 1, isRunning: false, isDead: true }
+    rerender(gameAt(51))
+    expect(mocks.recordLevelAttempt).toHaveBeenLastCalledWith(51, 30, 1)
+    expect(mocks.recordLevelAttempt).toHaveBeenCalledTimes(2)
+  })
+
+  it('pauses when the player switches to another tab', () => {
+    renderGame(51)
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    fireEvent(document, new Event('visibilitychange'))
+    hidden.mockRestore()
+    expect(screen.getByRole('dialog', { name: 'Paused' })).toBeInTheDocument()
+  })
+
+  it('celebrates after correct trivia, then goes on to the next level or back to the day', () => {
     mocks.scoreState = {
       isDead: false,
       objectiveReached: true,
@@ -126,11 +181,12 @@ describe('GamePage', () => {
     }
 
     renderGame(51)
-    const answer = async () => {
+    const answer = () => {
       fireEvent.click(screen.getByText('Answer Correct'))
-      await act(async () => { vi.advanceTimersByTime(2000) })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByText('Go on'))
     }
-    await answer()
+    answer()
 
     expect(mocks.completeLevel).toHaveBeenCalledWith(51, 400, true, 6)
     expect(screen.getByRole('dialog', { name: 'Level cleared' })).toHaveTextContent('You reached 400 in 6 jumps.')
@@ -139,9 +195,9 @@ describe('GamePage', () => {
     expect(screen.getByText('Day 5, level 2')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-    await answer()
+    answer()
     expect(mocks.completeLevel).toHaveBeenLastCalledWith(52, 400, true, 6)
-    fireEvent.click(screen.getByText('Level select'))
+    fireEvent.click(screen.getByText('Level map'))
     expect(screen.getByTestId('location')).toHaveTextContent('/levels?day=5')
   })
 
@@ -150,14 +206,14 @@ describe('GamePage', () => {
     mocks.scoreState = { ...mocks.scoreState, target: null as never, score: 130 }
     const { rerender, unmount } = renderGame(36)
     expect(screen.getByText('Day 3 bonus run')).toBeInTheDocument()
-    expect(screen.getByText('/ best 512')).toBeInTheDocument()
+    expect(screen.getByText('Best 512')).toBeInTheDocument()
     rerender(<></>)
     unmount()
 
     mocks.scoreState = { ...mocks.scoreState, score: 513, isDead: true, isRunning: false }
     renderGame(36)
-    expect(screen.getByText('new best')).toBeInTheDocument()
-    expect(screen.getByRole('dialog')).toHaveTextContent('You scored 513, your best yet.')
+    expect(screen.getByText('New best')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toHaveTextContent('You scored 513. Your best was 512.')
   })
 
   it('explains when a level does not exist', () => {
@@ -166,25 +222,52 @@ describe('GamePage', () => {
     expect(screen.getByRole('link', { name: 'See all levels' })).toHaveAttribute('href', '/levels')
   })
 
-  it('clears the delayed trivia callback when unmounted', async () => {
-    vi.useFakeTimers()
-    mocks.scoreState = {
-      isDead: false,
-      objectiveReached: true,
-      score: 400,
-      jumps: 6,
-      target: 400,
-      isRunning: false,
-    }
-    const { unmount } = renderGame(51)
+  it('goes back to the last checkpoint after a wrong answer, once the player has read why', () => {
+    mocks.scoreState = { ...mocks.scoreState, objectiveReached: true, score: 400, isRunning: false }
+    renderGame(51)
     fireEvent.click(screen.getByText('Answer Incorrect'))
-    unmount()
+    expect(mocks.emit).toHaveBeenLastCalledWith(mocks.GameEvents.TRIVIA_ANSWERED, false)
+    expect(mocks.completeLevel).toHaveBeenCalledExactlyOnceWith(51, 400, false, 4)
 
-    await act(async () => {
-      vi.advanceTimersByTime(2000)
-    })
+    fireEvent.click(screen.getByText('Go back'))
+    expect(mocks.emit).toHaveBeenLastCalledWith(mocks.GameEvents.RESTART)
+    expect(screen.queryByText('Answer Correct')).not.toBeInTheDocument()
+  })
 
-    expect(mocks.emit).toHaveBeenCalledWith(mocks.GameEvents.TRIVIA_ANSWERED, false)
-    expect(mocks.emit).not.toHaveBeenCalledWith(mocks.GameEvents.RESTART)
+  it('makes something of a new best on a bonus run', () => {
+    mocks.getProgress.mockReturnValue({ completed: false, triviaCorrect: false, bestScore: 520, attempts: 1 })
+    mocks.scoreState = { ...mocks.scoreState, score: 530, isDead: true, isRunning: false }
+    renderGame(16)
+    expect(screen.getByRole('heading', { name: 'New best!' })).toBeInTheDocument()
+    expect(screen.getByText(/Your best was 520/)).toBeInTheDocument()
+  })
+
+  it('introduces the day on its first level, and the level on the others', () => {
+    renderGame(21)
+    expect(screen.getByRole('heading', { name: 'Double Splash' })).toBeInTheDocument()
+    expect(screen.getByText('Day 2. Reach 400 to clear Drip Start')).toBeInTheDocument()
+    cleanup()
+    renderGame(22)
+    expect(screen.getByRole('heading', { name: 'Puddle Jump' })).toBeInTheDocument()
+  })
+
+  it('offers to carry on from a checkpoint after a bump', () => {
+    mocks.scoreState = { ...mocks.scoreState, score: 950, isDead: true, isRunning: false }
+    renderGame(55)
+    fireEvent.click(screen.getByText('Carry on from 800'))
+    expect(mocks.emit).toHaveBeenLastCalledWith(mocks.GameEvents.RESTART)
+  })
+
+  it('shows the ending after the last level left to clear', () => {
+    const done = { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 }
+    const allBut = (missing: number) => Object.fromEntries([1, 2, 3, 4, 5].flatMap(day => [1, 2, 3, 4, 5].map(n => day * 10 + n)).filter(id => id !== missing).map(id => [id, done]))
+    mocks.gameState = { progress: allBut(32) }
+    mocks.completeLevel.mockImplementationOnce(() => { mocks.gameState = { progress: allBut(0) } })
+    mocks.scoreState = { ...mocks.scoreState, objectiveReached: true, score: 800, isRunning: false }
+    renderGame(32)
+    fireEvent.click(screen.getByText('Answer Correct'))
+    fireEvent.click(screen.getByText('Go on'))
+    fireEvent.click(screen.getByText('See the ending'))
+    expect(screen.getByTestId('location')).toHaveTextContent('/ending')
   })
 })

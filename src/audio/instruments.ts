@@ -1,0 +1,222 @@
+// Every sound is made from these two: a tone that can slide in pitch, and filtered noise.
+
+interface ToneOptions {
+  wave?: OscillatorType
+  pitch: number
+  /** Slide to this pitch over `glide` seconds. */
+  to?: number
+  glide?: number
+  attack?: number
+  hold?: number
+  /** Seconds to fade away to nothing. */
+  decay: number
+  level: number
+  vibrato?: boolean
+}
+
+export function tone(out: AudioNode, at: number, options: ToneOptions) {
+  const { wave = 'sine', pitch, to, glide = 0.1, attack = 0.003, hold = 0, decay, level, vibrato } = options
+  const { context } = out
+  const oscillator = context.createOscillator()
+  oscillator.type = wave
+  oscillator.frequency.setValueAtTime(pitch, at)
+  if (to) oscillator.frequency.exponentialRampToValueAtTime(to, at + glide)
+  const end = shape(oscillator, out, at, attack, hold, decay, level)
+  oscillator.start(at)
+  oscillator.stop(end)
+
+  // Only long notes last until the wobble arrives
+  if (vibrato && hold > 0.25) {
+    // Bending the pitch for every single sample is slow, and sounds no different
+    oscillator.frequency.automationRate = 'k-rate'
+    const wobble = context.createOscillator()
+    wobble.frequency.value = 5.2
+    const amount = context.createGain()
+    amount.gain.setValueAtTime(0, at + 0.12)
+    amount.gain.linearRampToValueAtTime(pitch * 0.009, at + 0.4)
+    wobble.connect(amount).connect(oscillator.frequency)
+    wobble.start(at)
+    wobble.stop(end)
+  }
+}
+
+interface NoiseOptions {
+  filter: BiquadFilterType
+  pitch: number
+  /** Sweep the filter to this pitch by the time the noise ends. */
+  to?: number
+  /** How narrow the band of noise is. */
+  focus?: number
+  attack?: number
+  hold?: number
+  decay: number
+  level: number
+}
+
+export function noise(out: AudioNode, at: number, options: NoiseOptions) {
+  const { filter: type, pitch, to, focus = 0.7, attack = 0.002, hold = 0, decay, level } = options
+  const source = out.context.createBufferSource()
+  source.buffer = whiteNoise(out.context)
+  source.loop = true
+  const filter = lowpass(out.context, at, pitch, to, attack + hold + decay)
+  filter.type = type
+  filter.Q.value = focus
+  source.connect(filter)
+  const end = shape(filter, out, at, attack, hold, decay, level)
+  source.start(at, Math.random() * NOISE_SECONDS)
+  source.stop(end)
+}
+
+/** Connects a sound to `out`, swelling to `level` and dying away. Returns when it is over. */
+function shape(from: AudioNode, out: AudioNode, at: number, attack: number, hold: number, decay: number, level: number) {
+  const gain = out.context.createGain()
+  const end = at + attack + hold + decay
+  gain.gain.setValueAtTime(0, at)
+  gain.gain.linearRampToValueAtTime(level, at + attack)
+  gain.gain.setValueAtTime(level, at + attack + hold)
+  gain.gain.exponentialRampToValueAtTime(level / 1000, end)
+  from.connect(gain).connect(out)
+  return end
+}
+
+function lowpass(context: BaseAudioContext, at: number, from: number, to: number | undefined, seconds: number) {
+  const filter = context.createBiquadFilter()
+  filter.type = 'lowpass'
+  filter.frequency.setValueAtTime(from, at)
+  if (to) filter.frequency.exponentialRampToValueAtTime(to, at + seconds)
+  return filter
+}
+
+/** A tone whose brightness fades from one pitch to another. */
+function softened(out: AudioNode, at: number, from: number, to: number, seconds: number) {
+  const filter = lowpass(out.context, at, from, to, seconds)
+  filter.connect(out)
+  return filter
+}
+
+const NOISE_SECONDS = 2
+const noises = new WeakMap<BaseAudioContext, AudioBuffer>()
+
+function whiteNoise(context: BaseAudioContext) {
+  let buffer = noises.get(context)
+  if (!buffer) {
+    buffer = context.createBuffer(1, NOISE_SECONDS * context.sampleRate, context.sampleRate)
+    const samples = buffer.getChannelData(0)
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+    noises.set(context, buffer)
+  }
+  return buffer
+}
+
+/** A drop landing in water: the bubble it traps rings higher and higher as it closes. */
+export function drop(out: AudioNode, at: number, pitch: number, level: number, seconds = 0.1) {
+  tone(out, at, { pitch, to: pitch * 2.3, glide: seconds, attack: 0.004, decay: seconds * 1.5, level })
+}
+
+/** Plays one note. Drums and the sounds of nature take no notice of its pitch. */
+export type Instrument = (out: AudioNode, at: number, pitch: number, length: number, level: number) => void
+
+// Low bars ring for longer than high ones
+const ring = (seconds: number, pitch: number) => seconds * Math.min(2, Math.sqrt(440 / pitch))
+
+export const INSTRUMENTS = {
+  marimba(out, at, pitch, _length, level) {
+    tone(out, at, { pitch, attack: 0.002, decay: ring(0.9, pitch), level })
+    tone(out, at, { pitch: pitch * 3.93, attack: 0.001, decay: 0.1, level: level * 0.25 })
+  },
+  vibraphone(out, at, pitch, _length, level) {
+    tone(out, at, { pitch, attack: 0.003, decay: ring(2.2, pitch), level: level * 0.85 })
+    tone(out, at, { pitch: pitch * 4, attack: 0.002, decay: 0.5, level: level * 0.12 })
+  },
+  kalimba(out, at, pitch, _length, level) {
+    tone(out, at, { pitch, attack: 0.002, decay: ring(0.85, pitch), level })
+    tone(out, at, { pitch: pitch * 5.4, attack: 0.001, decay: 0.05, level: level * 0.2 })
+  },
+  steelPan(out, at, pitch, _length, level) {
+    tone(out, at, { pitch: pitch * 1.012, to: pitch, glide: 0.05, decay: ring(1, pitch), level: level * 0.8 })
+    tone(out, at, { pitch: pitch * 2, attack: 0.008, decay: 0.55, level: level * 0.35 })
+    tone(out, at, { pitch: pitch * 3.01, attack: 0.004, decay: 0.2, level: level * 0.12 })
+  },
+  ukulele(out, at, pitch, _length, level) {
+    const body = softened(out, at, 3200, 700, 0.25)
+    tone(body, at, { wave: 'triangle', pitch, attack: 0.002, decay: ring(0.55, pitch), level })
+    tone(body, at, { wave: 'sawtooth', pitch, attack: 0.002, decay: 0.12, level: level * 0.2 })
+  },
+  whistle(out, at, pitch, length, level) {
+    tone(out, at, { pitch: pitch * 0.97, to: pitch, glide: 0.05, attack: 0.035, hold: length * 0.7, decay: 0.16, level, vibrato: true })
+    noise(out, at, { filter: 'bandpass', pitch, focus: 6, attack: 0.03, hold: length * 0.5, decay: 0.12, level: level * 0.12 })
+  },
+  flute(out, at, pitch, length, level) {
+    const body = softened(out, at, pitch * 4, pitch * 3, length)
+    tone(body, at, { wave: 'triangle', pitch, attack: 0.045, hold: length * 0.7, decay: 0.2, level, vibrato: true })
+    noise(out, at, { filter: 'bandpass', pitch: pitch * 2, focus: 3, attack: 0.02, decay: 0.12, level: level * 0.1 })
+  },
+  brass(out, at, pitch, length, level) {
+    const bell = softened(out, at, pitch * 5, pitch * 2.5, length + 0.1)
+    tone(bell, at, { wave: 'sawtooth', pitch, attack: 0.02, hold: length * 0.7, decay: 0.22, level: level * 0.6 })
+    tone(bell, at, { wave: 'triangle', pitch, attack: 0.02, hold: length * 0.7, decay: 0.22, level: level * 0.5 })
+  },
+  synth(out, at, pitch, length, level) {
+    const body = softened(out, at, 3400, 1500, length + 0.1)
+    for (const drift of [0.997, 1.003]) {
+      tone(body, at, { wave: 'sawtooth', pitch: pitch * drift, attack: 0.008, hold: length * 0.7, decay: 0.18, level: level * 0.4, vibrato: true })
+    }
+    tone(body, at, { wave: 'square', pitch: pitch / 2, attack: 0.008, hold: length * 0.7, decay: 0.18, level: level * 0.18 })
+  },
+  pad(out, at, pitch, length, level) {
+    const body = softened(out, at, 1400, 900, length)
+    for (const drift of [0.998, 1.002]) {
+      tone(body, at, { wave: 'triangle', pitch: pitch * drift, attack: 0.18, hold: length * 0.75, decay: 0.6, level: level * 0.5 })
+    }
+  },
+  bass(out, at, pitch, length, level) {
+    const body = softened(out, at, 900, 260, 0.3)
+    tone(body, at, { wave: 'triangle', pitch, attack: 0.006, hold: length * 0.6, decay: 0.45, level })
+    tone(out, at, { pitch, attack: 0.006, hold: length * 0.6, decay: 0.45, level: level * 0.5 })
+  },
+  synthBass(out, at, pitch, length, level) {
+    const body = softened(out, at, 1100, 180, 0.22)
+    tone(body, at, { wave: 'sawtooth', pitch, attack: 0.004, hold: length * 0.6, decay: 0.12, level: level * 0.7 })
+    tone(out, at, { pitch, attack: 0.004, hold: length * 0.6, decay: 0.12, level: level * 0.6 })
+  },
+
+  kick(out, at, _pitch, _length, level) {
+    tone(out, at, { pitch: 135, to: 46, glide: 0.09, attack: 0.002, decay: 0.3, level })
+  },
+  brush(out, at, _pitch, _length, level) {
+    noise(out, at, { filter: 'bandpass', pitch: 2600, focus: 0.5, attack: 0.012, decay: 0.2, level })
+  },
+  snare(out, at, _pitch, _length, level) {
+    noise(out, at, { filter: 'highpass', pitch: 1500, decay: 0.2, level: level * 0.7 })
+    tone(out, at, { wave: 'triangle', pitch: 230, to: 160, glide: 0.05, decay: 0.12, level: level * 0.6 })
+  },
+  hat(out, at, _pitch, _length, level) {
+    noise(out, at, { filter: 'highpass', pitch: 7500, decay: 0.07, level })
+  },
+  shaker(out, at, _pitch, _length, level) {
+    noise(out, at, { filter: 'bandpass', pitch: 5800, focus: 1.2, attack: 0.02, decay: 0.07, level })
+  },
+  woodblock(out, at, pitch, _length, level) {
+    tone(out, at, { pitch, attack: 0.001, decay: 0.07, level })
+    tone(out, at, { pitch: pitch * 2.6, attack: 0.001, decay: 0.03, level: level * 0.4 })
+  },
+  drip(out, at, _pitch, _length, level) {
+    drop(out, at, 620 + Math.random() * 380, level, 0.07)
+  },
+
+  bird(out, at, _pitch, _length, level) {
+    const pitch = 2700 + Math.random() * 700
+    for (let i = 0; i < 3; i++) {
+      tone(out, at + i * 0.13, { pitch: pitch * (1 + i * 0.05), to: pitch * 1.35, glide: 0.06, attack: 0.012, decay: 0.09, level })
+    }
+  },
+  cricket(out, at, _pitch, _length, level) {
+    for (let i = 0; i < 4; i++) tone(out, at + i * 0.045, { pitch: 4300, attack: 0.008, decay: 0.035, level })
+  },
+  creek(out, at, _pitch, length, level) {
+    noise(out, at, { filter: 'bandpass', pitch: 500 + Math.random() * 300, focus: 0.8, attack: length * 0.4, decay: length * 1.4, level })
+    for (let i = 0; i < 3; i++) drop(out, at + Math.random() * length, 350 + Math.random() * 500, level * 0.3, 0.06)
+  },
+} satisfies Record<string, Instrument>
+
+export type InstrumentName = keyof typeof INSTRUMENTS

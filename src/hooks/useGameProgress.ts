@@ -18,9 +18,10 @@ function normalizeState(value: unknown): GameState {
 
   if (rawProgress && typeof rawProgress === 'object') {
     Object.entries(rawProgress).forEach(([levelId, levelProgress]) => {
-      if (!levelProgress || typeof levelProgress !== 'object') return
+      const numericId = Number(levelId)
+      if (!Number.isInteger(numericId) || !levelProgress || typeof levelProgress !== 'object') return
       const entry = levelProgress as Partial<LevelProgress>
-      progress[Number(levelId)] = {
+      progress[numericId] = {
         completed: entry.completed === true,
         bestScore: normalizeNumber(entry.bestScore),
         triviaCorrect: entry.triviaCorrect === true,
@@ -37,19 +38,23 @@ function normalizeState(value: unknown): GameState {
 }
 
 function loadState(): GameState {
-  const stored = localStorage.getItem(STORAGE_KEY)
-  if (stored) {
-    try {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY)
+    if (stored) {
       return normalizeState(JSON.parse(stored))
-    } catch {
-      return EMPTY_STATE
     }
+  } catch {
+    return EMPTY_STATE
   }
   return EMPTY_STATE
 }
 
 function saveState(state: GameState): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+  } catch {
+    // Ignore storage access or quota errors (e.g. private browsing or sandboxed iframes)
+  }
 }
 
 function withLevelAttempt(state: GameState, levelId: number, score: number, jumps = 0): GameState {
@@ -137,5 +142,10 @@ export function useGameProgress() {
     })
   }, [])
 
-  return { isLevelUnlocked, recordLevelAttempt, completeLevel, getProgress, addJumps, addDeath, state }
+  const eraseProgress = useCallback(() => {
+    saveState(EMPTY_STATE)
+    setState(EMPTY_STATE)
+  }, [])
+
+  return { isLevelUnlocked, eraseProgress, recordLevelAttempt, completeLevel, getProgress, addJumps, addDeath, state }
 }

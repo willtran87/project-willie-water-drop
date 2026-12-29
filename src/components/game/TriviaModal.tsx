@@ -1,89 +1,118 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { play } from '../../audio/effects'
 import type { TriviaQuestion } from '../../types'
-import { Sprite } from '../ui/Sprite'
+import { Sign } from '../ui/Sign'
+
+// The answers wait this long, so that a last jump can't pick one
+const OPENS_AFTER_MS = 900
+const LETTERS = 'ABCD'
 
 interface TriviaModalProps {
   question: TriviaQuestion
+  /** Asked before, so the answers trade places: knowing the answer is what counts, not where it was. */
+  isRepeat?: boolean
   onAnswer: (correct: boolean) => void
+  /** When the player has read the explanation. */
+  onContinue: (correct: boolean) => void
 }
 
-export function TriviaModal({ question, onAnswer }: TriviaModalProps) {
-  const [timeLeft, setTimeLeft] = useState(question.timeLimit)
+export function TriviaModal({ question, isRepeat = false, onAnswer, onContinue }: TriviaModalProps) {
+  const { options, correctIndex, timeLimit, fact } = question
+  const [timeLeft, setTimeLeft] = useState(timeLimit)
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
-  const [answered, setAnswered] = useState(false)
+  const [stage, setStage] = useState<'waiting' | 'asking' | 'answered'>('waiting')
+  const [order] = useState(() => inOrder(options.length, isRepeat))
+  const continueButton = useRef<HTMLButtonElement>(null)
+  const hurry = timeLeft <= 5
+
+  useEffect(() => play('question'), [])
+  useEffect(() => { if (hurry && timeLeft > 0 && stage === 'asking') play('tick') }, [hurry, timeLeft, stage])
 
   useEffect(() => {
-    if (answered || timeLeft <= 0) return
+    const timer = setTimeout(() => setStage('asking'), OPENS_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [])
 
-    const timer = setInterval(() => {
-      setTimeLeft(prev => {
-        if (prev <= 1) {
-          clearInterval(timer)
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
-
+  useEffect(() => {
+    if (stage !== 'asking') return
+    // The clock stops while the player is looking at something else
+    const timer = setInterval(() => { if (!document.hidden) setTimeLeft(prev => Math.max(0, prev - 1)) }, 1000)
     return () => clearInterval(timer)
-  }, [answered, timeLeft])
+  }, [stage])
+
+  const answer = useCallback((index: number | null) => {
+    setSelectedIndex(index)
+    setStage('answered')
+    onAnswer(index === correctIndex)
+  }, [correctIndex, onAnswer])
 
   useEffect(() => {
-    if (timeLeft === 0 && !answered) {
-      setAnswered(true)
-      onAnswer(false)
+    if (timeLeft === 0 && stage === 'asking') answer(null)
+  }, [timeLeft, stage, answer])
+
+  // The letter beside an answer picks it, and so does its number
+  useEffect(() => {
+    if (stage !== 'asking') return
+    const onKeyDown = ({ key, altKey, ctrlKey, metaKey }: KeyboardEvent) => {
+      if (altKey || ctrlKey || metaKey || key.length !== 1) return
+      const place = Math.max(LETTERS.indexOf(key.toUpperCase()), '1234'.indexOf(key))
+      if (place in order) answer(order[place])
     }
-  }, [timeLeft, answered, onAnswer])
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [stage, order, answer])
 
-  const handleSelect = useCallback((index: number) => {
-    if (answered) return
-    setSelectedIndex(index)
-    setAnswered(true)
-    onAnswer(index === question.correctIndex)
-  }, [answered, question.correctIndex, onAnswer])
+  const isAnswered = stage === 'answered'
+  useEffect(() => {
+    if (isAnswered) continueButton.current?.focus({ preventScroll: true })
+  }, [isAnswered])
 
+  const isCorrect = selectedIndex === correctIndex
+  // Once answered, only the right answer and the player's own matter
+  const shown = order.filter(i => !isAnswered || i === correctIndex || i === selectedIndex)
   const getOptionStyle = (index: number) => {
-    if (!answered) return 'border-ink/20 hover:border-water hover:bg-mist cursor-pointer'
-    if (index === question.correctIndex) return 'border-leaf bg-leaf/10'
-    if (index === selectedIndex) return 'border-hydrant bg-hydrant/10'
-    return 'border-ink/15 opacity-60'
+    if (!isAnswered) return ''
+    return `${index === correctIndex ? 'answer-right' : 'answer-wrong'} ${shown.length === 1 ? 'sm:col-span-2' : ''}`
   }
 
-  const letters = ['A', 'B', 'C', 'D']
-  const isCorrect = selectedIndex === question.correctIndex
-  const hurry = timeLeft <= 5 && !answered
-
   return (
-    <div className="fixed inset-0 z-30 flex overflow-y-auto bg-ink/45 p-4">
-      <div role="dialog" aria-labelledby="trivia-question" className="dialog m-auto w-full max-w-2xl rounded-2xl bg-white p-5 sm:p-8">
-        <div className="flex items-start gap-5">
-          <Sprite name="willie-professor" className="hidden shrink-0 sm:block" />
-          <h2 id="trivia-question" className="flex-1 text-xl font-semibold leading-snug sm:text-2xl">
-            {question.question}
-          </h2>
-          <Countdown timeLeft={timeLeft} timeLimit={question.timeLimit} hurry={hurry} />
-        </div>
-
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          {question.options.map((option, i) => (
-            <button
-              key={i}
-              onClick={() => handleSelect(i)}
-              disabled={answered}
-              className={`flex min-h-14 items-baseline gap-3 rounded-lg border-[1.5px] px-4 py-3 text-left transition-colors ${getOptionStyle(i)}`}
-            >
-              <span className="font-display font-semibold text-water">{letters[i]}</span>
-              <span>{option}</span>
-            </button>
-          ))}
-        </div>
-
-        <p aria-live="polite" className={`mt-4 min-h-7 text-lg font-semibold ${isCorrect ? 'text-leaf' : 'text-hydrant'}`}>
-          {answered && (isCorrect ? 'Correct!' : selectedIndex === null ? "Time's up." : 'Not quite. The right answer is marked in green.')}
-        </p>
+    <Sign
+      title={question.question}
+      perch="willie-professor"
+      wide
+      aside={!isAnswered && <Countdown timeLeft={timeLeft} timeLimit={timeLimit} hurry={hurry} />}
+    >
+      <div className={`mt-6 grid gap-4 transition-opacity duration-300 sm:grid-cols-2 ${stage === 'waiting' ? 'opacity-0' : ''}`}>
+        {shown.map(i => (
+          <button key={i} onClick={() => answer(i)} disabled={stage !== 'asking'} className={`button answer ${getOptionStyle(i)}`}>
+            <span className="opacity-60">{LETTERS[order.indexOf(i)]}</span>
+            <span>{options[i]}</span>
+          </button>
+        ))}
       </div>
-    </div>
+
+      <div aria-live="polite">
+        {isAnswered && (
+          <p className="mt-6 text-lg leading-snug">
+            <strong>{isCorrect ? 'Correct!' : selectedIndex === null ? "Time's up." : 'Not quite.'}</strong> {fact}
+          </p>
+        )}
+      </div>
+      {isAnswered && (
+        <button ref={continueButton} onClick={() => onContinue(isCorrect)} className="button button-primary mt-6 w-full">
+          {isCorrect ? 'Continue' : 'Have another go'}
+        </button>
+      )}
+    </Sign>
   )
+}
+
+/** Which answer goes in each place: as written, or moved round by one to three places. */
+function inOrder(count: number, mixed: boolean): number[] {
+  const order = Array.from({ length: count }, (_, i) => i)
+  if (!mixed) return order
+  const by = 1 + Math.floor(Math.random() * (count - 1))
+  return order.map(i => (i + by) % count)
 }
 
 function Countdown({ timeLeft, timeLimit, hurry }: { timeLeft: number; timeLimit: number; hurry: boolean }) {
@@ -91,10 +120,10 @@ function Countdown({ timeLeft, timeLimit, hurry }: { timeLeft: number; timeLimit
     <div
       role="timer"
       aria-label={`${timeLeft} seconds left`}
-      className={`relative flex h-14 w-14 shrink-0 items-center justify-center text-lg font-semibold tabular-nums ${hurry ? 'text-hydrant' : 'text-water'}`}
+      className={`relative flex h-14 w-14 shrink-0 items-center justify-center text-lg font-semibold tabular-nums ${hurry ? 'text-brass' : 'text-white'}`}
     >
       <svg viewBox="0 0 56 56" aria-hidden="true" className="absolute inset-0 -rotate-90" fill="none" strokeWidth="4">
-        <circle cx="28" cy="28" r="25" className="stroke-mist" />
+        <circle cx="28" cy="28" r="25" className="stroke-white/20" />
         <circle
           cx="28" cy="28" r="25" pathLength="1" stroke="currentColor"
           strokeDasharray={`${timeLeft / timeLimit} 1`}

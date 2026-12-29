@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import { Obstacle } from './Obstacle'
-import { toReferenceFrames } from '../timing'
+import { clampFrameDelta, toReferenceFrames } from '../timing'
 import type { LevelConfig } from '../../types'
 
 const ANIMATED_OBSTACLES: Record<string, { animKey: string }> = {
@@ -21,6 +21,8 @@ export class ObstacleSpawner {
     private scene: Phaser.Scene,
     config: LevelConfig,
     public group: Phaser.Physics.Arcade.Group,
+    /** Milliseconds to run before anything can appear. */
+    private headStart = 0,
   ) {
     this.config = config
 
@@ -32,19 +34,24 @@ export class ObstacleSpawner {
   }
 
   update(gameSpeed: number, delta: number) {
-    const distance = gameSpeed * toReferenceFrames(delta)
+    const dt = clampFrameDelta(delta)
+    const distance = gameSpeed * toReferenceFrames(dt)
     this.pool.forEach(obstacle => {
       if (!obstacle.active) return
-      if (this.isStopped) obstacle.setAlpha(Math.max(0, obstacle.alpha - delta / FADE_MS))
+      if (this.isStopped) obstacle.setAlpha(Math.max(0, obstacle.alpha - dt / FADE_MS))
       obstacle.moveLeft(distance)
       if (obstacle.isOffScreen()) { obstacle.recycle() }
     })
 
     if (this.isStopped) return
+    if (this.headStart > 0) {
+      this.headStart -= dt
+      return
+    }
 
     // Delta-based spawn timer matching original:
-    // respawnTime += delta * gameSpeed * spawnRateMultiplier; spawn when >= 1500
-    this.respawnTime += delta * gameSpeed * this.config.spawnRateMultiplier
+    // respawnTime += dt * gameSpeed * spawnRateMultiplier; spawn when >= 1500
+    this.respawnTime += dt * gameSpeed * this.config.spawnRateMultiplier
     if (this.respawnTime >= 1500) {
       if (this.config.obstaclePattern === 'grouped') {
         this.spawnGrouped()
@@ -62,7 +69,7 @@ export class ObstacleSpawner {
     const animated = ANIMATED_OBSTACLES[type]
 
     const [width, height] = this.config.canvasSize
-    const distance = Phaser.Math.Between(600, 900)
+    const distance = Phaser.Math.Between(...this.config.spawnRange)
 
     // Obstacles stand on the path, at the bottom of the play area
     let y = height
@@ -83,12 +90,13 @@ export class ObstacleSpawner {
   }
 
   private spawnGrouped() {
-    // Day 4 grouped pattern: matching original exactly
+    // One meter on the ground and one up high, in either order, or two in the middle.
+    // Those two are far enough apart to land in between.
     const pattern = Math.floor(Math.random() * 3)
     const heights1 = [250, 250, 50]
     const distances1 = [600, 100, 100]
     const heights2 = [0, 0, 50]
-    const distances2 = [100, 600, 400]
+    const distances2 = [100, 600, 600]
 
     const [width, height] = this.config.canvasSize
 

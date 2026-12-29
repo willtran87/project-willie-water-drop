@@ -1,0 +1,95 @@
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { Link, useLocation, useNavigate, type LinkProps } from 'react-router'
+import { play } from '../../audio/effects'
+import { useUnderwater } from '../../audio/music'
+import { isScreenDrawn } from './whenDrawn'
+
+// These match the animations in index.css
+const RISE_MS = 420
+export const DRAIN_MS = 650
+// The longest to keep the next screen under water while it is drawn
+const DRAW_MS = 2500
+
+export const prefersStillness = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+
+/** A screenful of water, with waves along the top while it moves. */
+export function Water({ state, children }: { state: 'rising' | 'full' | 'draining'; children?: ReactNode }) {
+  useUnderwater(state !== 'draining')
+  useEffect(() => {
+    if (state === 'rising') play('fill')
+    else if (state === 'draining') play('drain')
+  }, [state])
+  return <div className={`water water-${state}`}>{children}</div>
+}
+
+const GoContext = createContext<((to: string) => void) | null>(null)
+
+/** Changes screens by filling the old one with water and draining it from the new one. */
+export function WaterTransitions({ children }: { children: ReactNode }) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [state, setState] = useState<'idle' | 'rising' | 'full' | 'draining'>('idle')
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  const go = useCallback((to: string) => {
+    if (prefersStillness()) {
+      navigate(to)
+      return
+    }
+    setState('rising')
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => navigate(to), RISE_MS)
+  }, [navigate])
+
+  // Levels open full of water themselves, and drain it when they are ready to play
+  useLayoutEffect(() => {
+    setState(state => state === 'rising' && !location.pathname.startsWith('/game/') ? 'full' : 'idle')
+  }, [location])
+
+  useEffect(() => {
+    if (state !== 'full') return
+    const since = performance.now()
+    const waiting = setInterval(() => {
+      if (isScreenDrawn() || performance.now() - since > DRAW_MS) setState('draining')
+    }, 40)
+    return () => clearInterval(waiting)
+  }, [state])
+
+  useEffect(() => {
+    if (state !== 'draining') return
+    const finished = setTimeout(() => setState('idle'), DRAIN_MS)
+    return () => clearTimeout(finished)
+  }, [state])
+
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  return (
+    <GoContext value={go}>
+      {children}
+      {state !== 'idle' && <div className="fixed inset-0 z-50 overflow-hidden"><Water state={state} /></div>}
+    </GoContext>
+  )
+}
+
+/** Goes to another screen, by way of the water when there is any. */
+export function useGo(): (to: string) => void {
+  const navigate = useNavigate()
+  return useContext(GoContext) ?? navigate
+}
+
+export function GoLink({ to, onClick, ...props }: LinkProps & { to: string; ref?: Ref<HTMLAnchorElement> }) {
+  const go = useGo()
+  return (
+    <Link
+      {...props}
+      to={to}
+      onClick={event => {
+        onClick?.(event)
+        // Leave opening in a new tab to the browser
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey) return
+        event.preventDefault()
+        go(to)
+      }}
+    />
+  )
+}

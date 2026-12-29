@@ -1,43 +1,87 @@
+import { useEffect } from 'react'
+import { play } from '../../audio/effects'
+import { DAY_INFO } from '../../data/days'
+import { getCheckpoint, getCheckpoints } from '../../data/levels'
+import { howToJump } from '../../hooks/useMenuKeys'
 import type { LevelConfig } from '../../types'
+import { Gauge } from '../ui/Gauge'
+import { PauseIcon } from '../ui/icons'
 import { hasDarkSky } from '../ui/Scene'
+
+// How far into a day's first level its new move stays on screen
+const HINT_UNTIL = 70
+// How far past a checkpoint its name stays up
+const CHECKPOINT_SHOWN_FOR = 18
 
 interface HudOverlayProps {
   level: LevelConfig
   score: number
-  jumps: number
   /** The best score before this run, which is what bonus runs try to beat. */
   best: number
-  onExit: () => void
+  /** Missing when there is nothing to pause. */
+  onPause?: () => void
 }
 
-/** Sits above the picture, or on its sky when the picture fills the screen. */
-export function HudOverlay({ level: { day, levelInDay, objective, isBonus }, score, jumps, best, onExit }: HudOverlayProps) {
+/** Lies over the sky while a level is played. */
+export function HudOverlay({ level, score, best, onPause }: HudOverlayProps) {
+  const { day, levelInDay, objective, isBonus } = level
   const goal = objective ?? best
   const isRecord = isBonus && best > 0 && score > best
+  const checkpoint = getCheckpoint(level, score)
+  useEffect(() => { if (isRecord) play('checkpoint') }, [isRecord])
+  const ink = hasDarkSky(day) ? 'text-white' : 'text-ink'
 
   return (
-    <div className={`relative z-10 pb-3 immersive:pointer-events-none immersive:absolute immersive:inset-x-0 immersive:top-0 immersive:px-4 immersive:pt-2.5 ${hasDarkSky(day) ? 'immersive:text-white' : ''}`}>
-      <div className="flex items-end justify-between gap-4">
-        <div className="flex flex-col items-start landscape:flex-row landscape:items-baseline landscape:gap-5">
-          <button onClick={onExit} className="pointer-events-auto cursor-pointer py-1 font-medium opacity-80 transition-opacity hover:opacity-100">
-            &larr; Level Select
-          </button>
-          <span className="text-lg font-semibold">Day {day}{isBonus ? ' bonus run' : `, level ${levelInDay}`}</span>
+    <>
+      <div className={`hud pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-3 sm:gap-5 ${ink}`}>
+        <button
+          onClick={event => {
+            // Otherwise the next Space would press this again instead of jumping
+            event.currentTarget.blur()
+            onPause?.()
+          }}
+          disabled={!onPause}
+          data-back
+          aria-label="Pause"
+          className="icon-button pointer-events-auto"
+        >
+          <PauseIcon />
+        </button>
+        <div className="relative min-w-0 max-w-xl flex-1">
+          <div className="mb-1.5 flex justify-between gap-3 text-[0.95rem] font-semibold leading-tight sm:text-lg">
+            <span className="truncate">Day {day}{isBonus ? ' bonus run' : `, level ${levelInDay}`}</span>
+            <span className="shrink-0 tabular-nums">{objective ?? (isRecord ? 'New best' : best > 0 && `Best ${best}`)}</span>
+          </div>
+          <Gauge level={goal ? score / goal : 0} valves={getCheckpoints(level).map(valve => valve / goal)} golden={isRecord} />
+          <p aria-live="polite" className="absolute left-0 top-full mt-2.5 font-semibold sm:text-lg">
+            {checkpoint > 0 && score - checkpoint < CHECKPOINT_SHOWN_FOR && <span className="checkpoint">Checkpoint</span>}
+          </p>
         </div>
-        <div className="flex items-baseline gap-5 tabular-nums">
-          <span className="opacity-80">{jumps} {jumps === 1 ? 'jump' : 'jumps'}</span>
-          <span>
-            <strong className="text-2xl font-semibold sm:text-3xl">{score}</strong>
-            <span className="opacity-80">{objective ? ` / ${objective}` : isRecord ? ' new best' : best > 0 && ` / best ${best}`}</span>
-          </span>
-        </div>
+        <ScoreMeter score={score} />
       </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-pipe immersive:bg-white/40">
-        <div
-          className={`h-full origin-left rounded-full transition-transform duration-100 ${isRecord ? 'bg-brass' : 'bg-water'}`}
-          style={{ transform: `scaleX(${goal ? Math.min(score / goal, 1) : 0})` }}
-        />
-      </div>
+      {levelInDay === 1 && <Hint shown={score < HINT_UNTIL}>{DAY_INFO[day].tip ?? howToJump()}</Hint>}
+    </>
+  )
+}
+
+/** The score on the number wheels of a water meter. */
+function ScoreMeter({ score }: { score: number }) {
+  const digits = String(score).padStart(4, '0')
+  const hundreds = Math.floor(score / 100)
+  return (
+    <div role="img" aria-label={`Score ${score}`} key={hundreds} className={`score-meter ml-auto ${hundreds > 0 ? 'score-tick' : ''}`}>
+      {[...digits].map((digit, i) => (
+        <span key={digits.length - i} className={i < digits.length - String(score).length ? 'text-ink/25' : ''}>{digit}</span>
+      ))}
+    </div>
+  )
+}
+
+function Hint({ shown, children }: { shown: boolean; children: string }) {
+  return (
+    <div className={`hint pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center gap-2 px-4 text-center transition-opacity duration-500 ${shown ? '' : 'opacity-0'}`}>
+      <p className="rounded-full bg-ink/80 px-5 py-2 text-lg font-semibold text-balance text-white">{children}</p>
+      <p className="hidden text-sm text-white portrait:block">Turn your phone sideways for a bigger picture</p>
     </div>
   )
 }

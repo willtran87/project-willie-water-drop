@@ -1,26 +1,31 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { DAY_INKS } from '../../art/palette'
 import { PLACES } from '../../art/places'
-import { daySprite, isDaySprite } from '../../art/sprites'
+import { daySprite, isDaySprite, SPRITES } from '../../art/sprites'
 import type { RGB } from '../../art/raster'
 import { FOREGROUND, LANDSCAPE, townLine } from '../../game/layout'
 import { useSpriteImage } from '../../hooks/useSpriteImage'
 
 // Scenes are laid out in the game's own units, measured up from the bottom edge.
 // The --u custom property says how large a unit is, so CSS can resize a whole scene.
-const units = (count: number) => `calc(var(--u) * ${count})`
-const css = ([r, g, b]: RGB, alpha = 1) => `rgb(${r} ${g} ${b} / ${alpha})`
+export const units = (count: number) => `calc(var(--u) * ${count})`
+export const css = ([r, g, b]: RGB, alpha = 1) => `rgb(${r} ${g} ${b} / ${alpha})`
 
-// Pixels drawn per unit. Ordinary screens can't show more than this, and it takes longer to draw.
-const SHARP = window.devicePixelRatio > 1.25 ? 2 : 1.5
+// Pixels drawn per unit. More than the screen can show would only take longer to draw.
+const SHARP = Math.max(window.innerWidth / 1000, window.innerHeight / 640) * window.devicePixelRatio > 1.6 ? 2 : 1.5
+
+// How fast the path goes by in a moving scene, in units per second
+const SPEED = 300
+// Layers repeat after this many units
+const TILE = 1024
 
 const SceneContext = createContext({ day: 1, density: SHARP, waiting: new Set<object>() })
 
 /** Fetches a sprite for a scene, and holds the scene back until it has been drawn. */
-function useSceneImage(name: string) {
+function useSceneImage(name: string, whole = false) {
   const { day, density, waiting } = useContext(SceneContext)
   const colored = daySprite(name, day)
-  const image = useSpriteImage(isDaySprite(colored) ? colored : name, density)
+  const image = useSpriteImage(isDaySprite(colored) ? colored : name, density, whole)
   const isReady = Boolean(image)
   useEffect(() => {
     if (isReady) return
@@ -34,19 +39,56 @@ function useSceneImage(name: string) {
 /** Whether text on this day's sky should be white. */
 export const hasDarkSky = (day: number) => day >= 4
 
-function Layer({ name, bottom }: { name: string; bottom: number }) {
+/** How something goes by in a moving scene: `span` units, then over again. The motion itself is in the CSS. */
+const passing = (span: number, pace: number) => ({ '--span': span, '--time': `${span / (SPEED * pace)}s` }) as CSSProperties
+
+function Layer({ name, bottom, pace }: { name: string; bottom: number; pace: number }) {
   const image = useSceneImage(name)
   if (!image) return null
   return (
     <div
-      className="absolute inset-x-0 bg-repeat-x"
+      className="passing absolute left-0 bg-repeat-x"
       style={{
+        ...passing(TILE, pace),
+        width: `calc(100% + ${units(TILE)})`,
         bottom: units(bottom),
         height: units(image.height),
         backgroundImage: `url(${image.url})`,
         backgroundSize: `${units(image.width)} 100%`,
       }}
     />
+  )
+}
+
+/** Things that go by together in a moving scene. They come round every `span` units, which must be wider than the screen. */
+export function Strip({ span, pace = 1, children }: { span: number; pace?: number; children: ReactNode }) {
+  return (
+    <div className="passing absolute inset-y-0 left-0" style={{ ...passing(span, pace), width: units(span) }}>
+      {children}
+      <div className="absolute inset-y-0 left-full w-full">{children}</div>
+    </div>
+  )
+}
+
+interface CharacterProps {
+  name: string
+  scale?: number
+  className?: string
+}
+
+/** A sprite with all its frames, untrimmed so that one pose can replace another. It plays inside `.running`. */
+export function Character({ name, scale = 1, className = '' }: CharacterProps) {
+  const image = useSceneImage(name, true)
+  const { frames } = SPRITES[name]
+  if (!image) return null
+  return (
+    <div
+      className={`overflow-hidden ${className}`}
+      // The clip hides the neighbouring frames, which can show through by a hair
+      style={{ width: units((image.width / frames) * scale), height: units(image.height * scale), clipPath: frames > 1 ? 'inset(0 1px)' : undefined }}
+    >
+      <img src={image.url} alt="" className="frames h-full max-w-none" style={{ width: `${frames * 100}%`, '--frames': frames } as CSSProperties} />
+    </div>
   )
 }
 
@@ -126,6 +168,8 @@ interface SceneProps {
   className?: string
   /** Where the day's landmark stands, from the left edge. */
   landmark?: string
+  /** Whether the landscape goes by, as it does in the game. */
+  moving?: boolean
   /** Stands behind the edge of town, like the water towers. */
   distant?: ReactNode
   /** Stands on the lawn. */
@@ -135,7 +179,7 @@ interface SceneProps {
 }
 
 /** A view of Bloomington on one of the game's five days. Decorative, so hidden from screen readers. */
-export function Scene({ day, sunLeft = '24%', density = SHARP, className = '', landmark, distant, lawn, children }: SceneProps) {
+export function Scene({ day, sunLeft = '24%', density = SHARP, className = '', landmark, moving = false, distant, lawn, children }: SceneProps) {
   const waiting = useRef(new Set<object>()).current
   const [isDrawn, setDrawn] = useState(false)
   const context = useMemo(() => ({ day, density, waiting }), [day, density, waiting])
@@ -150,22 +194,23 @@ export function Scene({ day, sunLeft = '24%', density = SHARP, className = '', l
   }, [isDrawn, waiting])
 
   const { river, distantLandmark } = PLACES[day]
-  const building = landmark && <Prop name="landmark" left={landmark} above={LANDSCAPE.landmark} />
+  const standing = landmark && <Prop name="landmark" left={landmark} above={LANDSCAPE.landmark} />
+  const building = moving ? <Strip span={1900} pace={0.05}>{standing}</Strip> : standing
   return (
     <SceneContext value={context}>
       <div aria-hidden="true" className={`absolute inset-0 overflow-hidden ${className}`}>
         <Sky day={day} sunLeft={sunLeft} />
-        <div className={`landscape absolute inset-0 ${isDrawn ? '' : 'opacity-0'}`}>
-          <Layer name="hills" bottom={FOREGROUND + LANDSCAPE.hills} />
+        <div className={`landscape absolute inset-0 ${isDrawn ? moving ? 'moving' : '' : 'opacity-0'}`}>
+          <Layer name="hills" bottom={FOREGROUND + LANDSCAPE.hills} pace={0.01} />
           {distant}
           {distantLandmark && building}
-          <Layer name="town" bottom={FOREGROUND + townLine(day)} />
-          {river && <Layer name="river" bottom={FOREGROUND + LANDSCAPE.river} />}
+          <Layer name="town" bottom={FOREGROUND + townLine(day)} pace={0.05} />
+          {river && <Layer name="river" bottom={FOREGROUND + LANDSCAPE.river} pace={0.1} />}
           {!distantLandmark && building}
-          <Layer name="road" bottom={FOREGROUND + LANDSCAPE.road} />
+          <Layer name="road" bottom={FOREGROUND + LANDSCAPE.road} pace={0.2} />
           {lawn}
-          <Layer name="lawn" bottom={FOREGROUND + LANDSCAPE.lawn} />
-          <Layer name="ground" bottom={0} />
+          <Layer name="lawn" bottom={FOREGROUND + LANDSCAPE.lawn} pace={0.45} />
+          <Layer name="ground" bottom={0} pace={1} />
           {children}
         </div>
       </div>

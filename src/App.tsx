@@ -1,18 +1,32 @@
+import { Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router'
-import { HomePage } from './pages/HomePage'
+import { Water, WaterTransitions } from './components/ui/Water'
+import { useMenuKeys } from './hooks/useMenuKeys'
+import { useMenuSounds } from './hooks/useMenuSounds'
+import { TitlePage } from './pages/TitlePage'
 import { LevelSelectPage } from './pages/LevelSelectPage'
-import { GamePage } from './pages/GamePage'
+import { fetchGameSoon, GamePage } from './pages/lazyGame'
+import { EndingPage } from './pages/EndingPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 
 function App() {
+  useMenuKeys()
+  useMenuSounds()
+  useEffect(fetchGameSoon, [])
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/levels" element={<LevelSelectPage />} />
-        <Route path="/game/:levelId" element={<GamePage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <WaterTransitions>
+        <Routes>
+          <Route path="/" element={<TitlePage />} />
+          <Route path="/levels" element={<LevelSelectPage />} />
+          <Route
+            path="/game/:levelId"
+            element={<Suspense fallback={<div className="screen"><Water state="full" /></div>}><GamePage /></Suspense>}
+          />
+          <Route path="/ending" element={<EndingPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </WaterTransitions>
     </BrowserRouter>
   )
 }

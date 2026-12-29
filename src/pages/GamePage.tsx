@@ -1,22 +1,23 @@
-import { useEffect, useState, useCallback, useRef, type CSSProperties } from 'react'
-import { useParams, useNavigate } from 'react-router'
+import { useEffect, useState, useCallback, useRef } from 'react'
+import { useParams } from 'react-router'
+import { useSong } from '../audio/music'
+import { DAY_SONGS } from '../audio/songs'
 import { PhaserGame } from '../components/game/PhaserGame'
 import { HudOverlay } from '../components/game/HudOverlay'
 import { TriviaModal } from '../components/game/TriviaModal'
 import { GameOverOverlay } from '../components/game/GameOverOverlay'
 import { LevelClearedOverlay } from '../components/game/LevelClearedOverlay'
 import { LevelIntro } from '../components/game/LevelIntro'
+import { PauseMenu } from '../components/game/PauseMenu'
+import { ResumeCountdown } from '../components/game/ResumeCountdown'
+import { useGo } from '../components/ui/Water'
 import { useScores } from '../hooks/useScores'
 import { saveLevelAttemptSnapshot, useGameProgress } from '../hooks/useGameProgress'
 import { gameEventEmitter, GameEvents, setPendingLevel } from '../game/events'
-import { getLevelById } from '../data/levels'
+import { getLevelById, isComplete } from '../data/levels'
 import { trivia } from '../data/trivia'
 import type { LevelConfig } from '../types'
 import { NotFoundPage } from './NotFoundPage'
-
-// How long the answer stays up before the game moves on
-const RIGHT_ANSWER_MS = 1300
-const WRONG_ANSWER_MS = 2000
 
 export function GamePage() {
   const { levelId } = useParams<{ levelId: string }>()
@@ -27,16 +28,19 @@ export function GamePage() {
 }
 
 function LevelView({ level }: { level: LevelConfig }) {
-  const navigate = useNavigate()
-  const { isDead, objectiveReached, score, jumps, isRunning } = useScores()
-  const { completeLevel, recordLevelAttempt, addDeath, getProgress } = useGameProgress()
+  const go = useGo()
+  useSong(DAY_SONGS[level.day])
+  const { isDead, objectiveReached, score, jumps, startedFrom, isRunning } = useScores()
+  const { completeLevel, recordLevelAttempt, addDeath, getProgress, state } = useGameProgress()
 
   const [showTrivia, setShowTrivia] = useState(false)
+  const [hasMissed, setHasMissed] = useState(false)
   const [cleared, setCleared] = useState(false)
+  const [pause, setPause] = useState<'none' | 'paused' | 'counting-in'>('none')
   // Kept from before the run, so a new best can be told apart
   const [best, setBest] = useState(() => getProgress(level.id)?.bestScore ?? 0)
+  const [wasComplete] = useState(() => isComplete(state.progress))
   const attemptRecordedRef = useRef(false)
-  const triviaTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latestAttemptRef = useRef({
     levelId: null as number | null,
     score: 0,
@@ -81,10 +85,6 @@ function LevelView({ level }: { level: LevelConfig }) {
 
   useEffect(() => {
     return () => {
-      if (triviaTimeoutRef.current) {
-        clearTimeout(triviaTimeoutRef.current)
-      }
-
       const { levelId, score: latestScore, jumps: latestJumps, shouldRecord } = latestAttemptRef.current
       if (levelId && shouldRecord) {
         saveLevelAttemptSnapshot(levelId, latestScore, latestJumps)
@@ -116,57 +116,83 @@ function LevelView({ level }: { level: LevelConfig }) {
     attemptRecordedRef.current = true
     latestAttemptRef.current.shouldRecord = false
     completeLevel(level.id, score, correct, jumps)
-
-    if (triviaTimeoutRef.current) {
-      clearTimeout(triviaTimeoutRef.current)
-    }
-
-    triviaTimeoutRef.current = setTimeout(() => {
-      triviaTimeoutRef.current = null
-      setShowTrivia(false)
-      if (correct) {
-        setCleared(true)
-      } else {
-        gameEventEmitter.emit(GameEvents.RESTART)
-      }
-    }, correct ? RIGHT_ANSWER_MS : WRONG_ANSWER_MS)
   }, [level, score, jumps, completeLevel])
+
+  // After a wrong answer, the last stretch leads back to the question
+  const handleTriviaContinue = useCallback((correct: boolean) => {
+    setShowTrivia(false)
+    if (correct) {
+      setCleared(true)
+      return
+    }
+    setHasMissed(true)
+    gameEventEmitter.emit(GameEvents.RESTART)
+  }, [])
 
   const handleRestart = useCallback(() => {
     setShowTrivia(false)
-    setBest(getProgress(level.id)?.bestScore ?? 0)
-  }, [getProgress, level.id])
+    setBest(best => Math.max(best, score))
+  }, [score])
+
+  const handlePause = useCallback(() => {
+    gameEventEmitter.emit(GameEvents.PAUSE)
+    setPause('paused')
+  }, [])
+
+  const handleResume = useCallback(() => {
+    gameEventEmitter.emit(GameEvents.RESUME)
+    setPause('none')
+  }, [])
+
+  const handleStartOver = useCallback(() => {
+    recordCurrentAttempt()
+    handleRestart()
+    handleResume()
+    gameEventEmitter.emit(GameEvents.RESTART, true)
+    // The new run counts as an attempt of its own
+    attemptRecordedRef.current = false
+  }, [recordCurrentAttempt, handleRestart, handleResume])
+
+  // Don't let Willie run on into a hydrant while nobody is looking
+  useEffect(() => {
+    if (!isRunning) return
+    const onVisibilityChange = () => { if (document.hidden) handlePause() }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange)
+  }, [isRunning, handlePause])
 
   const handleExitToLevels = useCallback(() => {
     recordCurrentAttempt()
-    navigate(levelSelectUrl)
-  }, [recordCurrentAttempt, levelSelectUrl, navigate])
+    go(levelSelectUrl)
+  }, [recordCurrentAttempt, levelSelectUrl, go])
 
   return (
-    <div className="flex min-h-dvh flex-col justify-center bg-mist px-4 py-6 text-ink immersive:p-0">
-      <div
-        className="relative mx-auto w-full max-w-(--column) immersive:max-w-none"
-        style={{ '--column': `min(${level.canvasSize[0]}px, (100dvh - 10rem) * 2.5)` } as CSSProperties}
-      >
-        <HudOverlay level={level} score={score} jumps={jumps} best={best} onExit={handleExitToLevels} />
-        <div className="relative aspect-5/2 overflow-hidden rounded-[14px] immersive:aspect-auto immersive:h-dvh immersive:rounded-none">
-          <PhaserGame className="h-full w-full" />
-          <p className="pointer-events-none absolute inset-x-0 bottom-0 hidden px-4 pb-3 text-center text-sm text-balance text-white/85 immersive:portrait:block">
-            Tap anywhere to jump. Turn your phone sideways for a bigger picture.
-          </p>
-          <LevelIntro level={level} best={best} started={isRunning} />
-        </div>
-        <p className="mt-3 text-ink/75 immersive:hidden">Press Space or click the picture to jump</p>
-      </div>
+    <main className="screen">
+      <PhaserGame className="h-full w-full" />
+      <HudOverlay level={level} score={score} best={best} onPause={isRunning && pause !== 'paused' ? handlePause : undefined} />
+      <LevelIntro level={level} best={best} started={isRunning} />
+      {pause === 'counting-in' && <ResumeCountdown onDone={handleResume} />}
+      {pause === 'paused' && (
+        <PauseMenu onResume={() => setPause('counting-in')} onRestart={handleStartOver} onExit={handleExitToLevels} />
+      )}
       {showTrivia && triviaQuestion && (
-        <TriviaModal question={triviaQuestion} onAnswer={handleTriviaAnswer} />
+        <TriviaModal question={triviaQuestion} isRepeat={hasMissed} onAnswer={handleTriviaAnswer} onContinue={handleTriviaContinue} />
       )}
       {cleared && (
-        <LevelClearedOverlay level={level} score={score} jumps={jumps} onNext={id => navigate(`/game/${id}`)} onExit={handleExitToLevels} />
+        <LevelClearedOverlay
+          level={level}
+          score={score}
+          jumps={startedFrom ? undefined : jumps}
+          progress={state.progress}
+          isLast={!wasComplete && isComplete(state.progress)}
+          onNext={id => go(`/game/${id}`)}
+          onEnding={() => go('/ending')}
+          onExit={handleExitToLevels}
+        />
       )}
       {isDead && (
-        <GameOverOverlay score={score} target={level.objective} best={best} onRestart={handleRestart} onExit={handleExitToLevels} />
+        <GameOverOverlay level={level} score={score} best={best} onRestart={handleRestart} onExit={handleExitToLevels} />
       )}
-    </div>
+    </main>
   )
 }

@@ -1,37 +1,48 @@
+import { getCheckpoint, getCheckpoints } from '../../data/levels'
 import { gameEventEmitter, GameEvents } from '../../game/events'
-import { Sprite } from '../ui/Sprite'
+import type { LevelConfig } from '../../types'
+import { Gauge } from '../ui/Gauge'
+import { Sign } from '../ui/Sign'
 
 interface GameOverOverlayProps {
+  level: LevelConfig
   score: number
-  target: number | null
   /** The best score before this run. */
   best: number
   onRestart: () => void
   onExit: () => void
 }
 
-export function GameOverOverlay({ score, target, best, onRestart, onExit }: GameOverOverlayProps) {
+export function GameOverOverlay({ level, score, best, onRestart, onExit }: GameOverOverlayProps) {
+  const target = level.objective
+  const checkpoint = getCheckpoint(level, score)
   const handleRestart = () => {
     gameEventEmitter.emit(GameEvents.RESTART)
     onRestart()
   }
+  const goal = target ?? best
+  const isRecord = !target && best > 0 && score > best
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center overflow-y-auto bg-ink/45 p-4">
-      <div role="dialog" aria-labelledby="game-over-title" className="dialog flex w-full max-w-md items-center gap-6 rounded-2xl bg-white p-6 sm:p-8">
-        <Sprite name="willie-hurt" scale={1.1} className="hidden shrink-0 sm:block" />
-        <div>
-          <h2 id="game-over-title" className="text-3xl font-semibold">Game over</h2>
-          <p className="mt-1 text-ink/80">
-            You scored <strong className="font-semibold text-ink">{score}</strong>
-            {target ? ` of the ${target} you need.` : score > best ? ', your best yet.' : `. Your best is ${best}.`}
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <button onClick={handleRestart} className="button button-primary">Try again</button>
-            <button onClick={onExit} className="button button-secondary">Level select</button>
-          </div>
+    <Sign title={isRecord ? 'New best!' : checkpoint ? 'Bump!' : 'Game over'} delayMs={550}>
+      <p className="mt-2 text-lg">
+        You scored <strong>{score}</strong>
+        {target ? ` of the ${target} you need.` : best === 0 ? '.' : isRecord ? `. Your best was ${best}.` : `. Your best is ${best}.`}
+      </p>
+      {goal > 0 && (
+        <div className="mt-5">
+          <Gauge
+            level={score / goal}
+            mark={target ? best / target : 0}
+            valves={getCheckpoints(level).map(valve => valve / goal)}
+            golden={isRecord}
+          />
         </div>
+      )}
+      <div className="mt-8 flex flex-wrap gap-4">
+        <button data-first onClick={handleRestart} className="button button-primary flex-1">{checkpoint ? `Carry on from ${checkpoint}` : 'Try again'}</button>
+        <button data-back onClick={onExit} className="button flex-1">Level map</button>
       </div>
-    </div>
+    </Sign>
   )
 }

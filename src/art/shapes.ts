@@ -40,7 +40,7 @@ export function rect(left: number, top: number, right: number, bottom: number, r
     d: (x, y) => {
       const dx = Math.abs(x - cx) - hw
       const dy = Math.abs(y - cy) - hh
-      return length(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - radius
+      return (dx > 0 && dy > 0 ? length(dx, dy) : Math.max(dx, dy)) - radius
     },
     box: [left, top, right, bottom],
   }
@@ -70,14 +70,16 @@ export function polyline(points: readonly Point[], r: number, r2 = r): Shape {
 export function polygon(points: readonly Point[], radius = 0): Shape {
   const xs = points.map(p => p[0])
   const ys = points.map(p => p[1])
+  const corners = points.length
   return {
     d: (x, y) => {
       let best = Infinity
       let inside = false
-      for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-        const [ax, ay] = points[i]
-        const [bx, by] = points[j]
-        const ex = bx - ax
+      for (let i = 0, j = corners - 1; i < corners; j = i++) {
+        const ax = xs[i]
+        const ay = ys[i]
+        const by = ys[j]
+        const ex = xs[j] - ax
         const ey = by - ay
         const t = clamp(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey))
         const dx = x - ax - ex * t
@@ -116,7 +118,12 @@ export function union(...shapes: Shape[]): Shape {
   return {
     d: (x, y) => {
       let best = Infinity
-      for (const s of shapes) best = Math.min(best, s.d(x, y))
+      for (let i = 0; i < shapes.length; i++) {
+        const { box, d } = shapes[i]
+        // Inside one shape already, so those that don't reach this far make no difference
+        if (best <= 0 && (x < box[0] || x > box[2] || y < box[1] || y > box[3])) continue
+        best = Math.min(best, d(x, y))
+      }
       return best
     },
     box: [
@@ -130,10 +137,15 @@ export function union(...shapes: Shape[]): Shape {
 export function meld(k: number, ...shapes: Shape[]): Shape {
   const whole = union(...shapes)
   return {
-    d: (x, y) => shapes.map(s => s.d(x, y)).reduce((a, b) => {
-      const h = Math.max(k - Math.abs(a - b), 0) / k
-      return Math.min(a, b) - h * h * k * 0.25
-    }),
+    d: (x, y) => {
+      let a = shapes[0].d(x, y)
+      for (let i = 1; i < shapes.length; i++) {
+        const b = shapes[i].d(x, y)
+        const h = Math.max(k - Math.abs(a - b), 0) / k
+        a = Math.min(a, b) - h * h * k * 0.25
+      }
+      return a
+    },
     box: [whole.box[0] - k / 4, whole.box[1] - k / 4, whole.box[2] + k / 4, whole.box[3] + k / 4],
   }
 }

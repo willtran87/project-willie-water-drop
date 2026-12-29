@@ -1,0 +1,61 @@
+import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useUnderwater } from '../../audio/music'
+import { Sprite } from './Sprite'
+
+interface SignProps {
+  title: string
+  /** A sprite that stands on top of the sign, when there is room. */
+  perch?: string
+  /** A picture across the top. */
+  picture?: ReactNode
+  /** Wait a moment before appearing, so the player sees what just happened. */
+  delayMs?: number
+  /** Space to leave at the right of the title. */
+  aside?: ReactNode
+  wide?: boolean
+  children: ReactNode
+}
+
+/** A panel over the game, like the blue signs in the park. */
+export function Sign({ title, perch, picture, delayMs = 0, aside, wide = false, children }: SignProps) {
+  const id = useId()
+  const ref = useRef<HTMLDivElement>(null)
+  useUnderwater()
+
+  // Afterwards, carry on from whatever opened the sign
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null
+    return () => opener?.focus({ preventScroll: true })
+  }, [])
+
+  // Put the first choice under the player's thumb, but not so soon that a last jump would press it
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      ref.current?.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true })
+    }, delayMs + 250)
+    return () => clearTimeout(timer)
+  }, [delayMs])
+
+  return (
+    <div className="scrim fixed inset-0 z-20 flex overflow-y-auto p-4" style={{ animationDelay: `${delayMs}ms` }}>
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={id}
+        className={`sign relative m-auto w-full ${wide ? 'max-w-2xl' : 'max-w-md'} ${perch ? 'sm:mt-auto sm:[@media(height>=640px)]:translate-y-10' : ''}`}
+        style={{ animationDelay: `${delayMs}ms` }}
+      >
+        {perch && <Sprite name={perch} scale={1.15} className="absolute bottom-full left-10 -mb-1 hidden sm:[@media(height>=640px)]:block" />}
+        {picture}
+        <div className="p-6 sm:p-9 [@media(height<520px)]:p-6">
+          <div className="flex items-start justify-between gap-5">
+            <h2 id={id} className={`font-semibold ${wide ? 'text-xl leading-snug sm:text-[1.7rem]' : 'text-3xl sm:text-4xl'}`}>{title}</h2>
+            {aside}
+          </div>
+          {children}
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { existsSync } from 'node:fs'
 import Phaser from 'phaser'
 import { PlayScene } from '../../src/game/scenes/PlayScene'
 import { PreloadScene } from '../../src/game/scenes/PreloadScene'
+import { play } from '../../src/audio/effects'
 import { gameEventEmitter, GameEvents } from '../../src/game/events'
 import { addSpriteTexture } from '../../src/game/textures'
 import { getLevelById } from '../../src/data/levels'
+import { pixelsPerUnit, resetWebGLSupportCache } from '../../src/game/layout'
+import { isOff } from '../../src/audio/settings'
+import { clampFrameDelta, MAX_FRAME_DELTA_MS, toReferenceFrames } from '../../src/game/timing'
 
 // These tests run the real Phaser engine in headless mode, stepping it by hand.
 // jsdom has no canvas or image loading, so stub just enough for Phaser to boot.
@@ -28,6 +31,8 @@ vi.hoisted(() => {
 
 // Phaser's source entry point needs an optional debugging package; the bundle doesn't.
 vi.mock('phaser', () => import('phaser/dist/phaser.js' as string))
+
+vi.mock('../../src/audio/effects', () => ({ play: vi.fn() }))
 
 // Tests reach into private scene state
 type Internals = any
@@ -166,8 +171,10 @@ describe('PlayScene', () => {
     expect(far.bottom).toBeCloseTo(near.bottom)
   })
 
-  it('sends vehicles along the road one at a time', () => {
+  it('sends vehicles along the road one at a time', async () => {
     startLevel(11)
+    step(60, 60) // a level doesn't wait for them
+    await vi.waitFor(() => expect(scene.traffic).not.toHaveLength(0), 15000)
     scene.obstacleSpawner.update = () => {}
     const seen = new Set<Internals>()
     for (let i = 0; i < 60 * 38; i++) {
@@ -181,7 +188,7 @@ describe('PlayScene', () => {
     startLevel(51) // the truck has the road to itself on Day 5
     step(60, 120)
     expect(scene.traffic.some((t: Internals) => t.vehicle.visible)).toBe(false)
-  })
+  }, 20000)
 
   it.each([11, 51])('moves everything on a strip of ground together in level %i', levelId => {
     startLevel(levelId)
@@ -245,12 +252,107 @@ describe('PlayScene', () => {
     expect(level()).toEqual(before)
   })
 
+  it('carries on from the last checkpoint after a bump, at the speed it had there', () => {
+    const started = vi.fn()
+    gameEventEmitter.on(GameEvents.GAME_STARTED, started)
+    startLevel(15)
+    scene.score = 949
+    scene.incrementScore()
+    scene.onPlayerHit()
+    restart()
+    expect(started).toHaveBeenLastCalledWith({ levelId: 15, from: 800 })
+    expect(scene.score).toBe(800)
+    expect(scene.gameSpeed).toBeCloseTo(18)
+
+    gameEventEmitter.emit(GameEvents.RESTART, true)
+    expect(started).toHaveBeenLastCalledWith({ levelId: 15, from: 0 })
+    expect(scene.gameSpeed).toBe(10)
+    gameEventEmitter.off(GameEvents.GAME_STARTED, started)
+  })
+
+  it.each([[11, 20], [31, 29], [41, 10], [51, 18]])('keeps level %i busy, with at least %i obstacles', (levelId, least) => {
+    startLevel(levelId)
+    const spawn = vi.spyOn(scene.obstacleSpawner, levelId === 41 ? 'spawnGrouped' : 'spawnSingle')
+    step(60, 60 * 40)
+    expect(spawn.mock.calls.length).toBeGreaterThanOrEqual(least)
+  })
+
+  it('remembers a jump asked for just before landing, but not one from long before', () => {
+    startLevel(11)
+    scene.obstacleSpawner.update = () => {}
+    step(60, 30)
+    const jumps = () => scene.player.getJumpCount()
+    const untilLanding = () => { for (let i = 0; i < 90 && !scene.player.onGround(); i++) step(60, 1) }
+    scene.handleJump()
+    step(60, 10)
+    scene.handleJump() // far too early
+    untilLanding()
+    step(60, 3)
+    expect(jumps()).toBe(1)
+
+    scene.handleJump()
+    step(60, 1)
+    while (scene.player.body.velocity.y < 0 || scene.player.y < 325) step(60, 1)
+    scene.handleJump()
+    expect(jumps()).toBe(2)
+    step(60, 8)
+    expect(jumps()).toBe(3)
+    expect(scene.player.onGround()).toBe(false)
+  })
+
+  it.each([['ArrowUp', 38], ['w', 87], [' ', 32]])('jumps with the "%s" key', (key, keyCode) => {
+    startLevel(11)
+    step(60, 30)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode }))
+    step(60, 2)
+    window.dispatchEvent(new KeyboardEvent('keyup', { key, keyCode }))
+    expect(scene.player.getJumpCount()).toBe(1)
+  })
+
   it('does not accumulate obstacles across restarts', () => {
     startLevel(11)
     const group = scene.data.get('obstacleGroup')
     const initial = group.getLength()
     for (let i = 0; i < 5; i++) restart()
     expect(group.getLength()).toBe(initial)
+  })
+
+  it('has a sound for everything Willie does', () => {
+    const heard = () => vi.mocked(play).mock.calls.splice(0).map(([effect]) => effect).filter(effect => effect !== 'pass')
+    startLevel(21) // Day 2 has double jump, and a target of 400
+    step(60, 30)
+    heard()
+
+    scene.handleJump()
+    step(60, 5)
+    scene.handleJump()
+    expect(heard()).toEqual(['jump', 'jumpAgain'])
+    step(60, 90)
+    expect(heard()).toEqual(['land'])
+
+    scene.score = 99
+    scene.incrementScore()
+    scene.score = 399
+    scene.incrementScore()
+    expect(heard()).toEqual(['milestone', 'goal'])
+
+    restart()
+    scene.onPlayerHit()
+    expect(heard()).toEqual(['hit'])
+    gameEventEmitter.emit(GameEvents.TRIVIA_ANSWERED, true)
+    gameEventEmitter.emit(GameEvents.TRIVIA_ANSWERED, false)
+    expect(heard()).toEqual(['right', 'wrong'])
+
+    startLevel(51)
+    step(60, 30)
+    scene.handleJump()
+    expect(heard()).toEqual(['changeLane'])
+
+    startLevel(12) // A target of 800, so 400 is a checkpoint
+    heard()
+    scene.score = 399
+    scene.incrementScore()
+    expect(heard()).toEqual(['checkpoint'])
   })
 
   it('shows Willie jumping in the air and running on the ground', () => {
@@ -276,13 +378,88 @@ describe('PlayScene', () => {
     expect(setTexture).toHaveBeenLastCalledWith('willie-hurt')
     expect(play).not.toHaveBeenCalled()
   })
+
+  it('clamps large frame delta spikes so obstacles cannot tunnel past Willie', () => {
+    expect(clampFrameDelta(1000)).toBe(MAX_FRAME_DELTA_MS)
+    expect(clampFrameDelta(-10)).toBe(0)
+    expect(clampFrameDelta(Number.NaN)).toBe(0)
+    expect(toReferenceFrames(1000)).toBeCloseTo(MAX_FRAME_DELTA_MS / (1000 / 60), 5)
+
+    startLevel(11)
+    const obstacle = scene.obstacleSpawner.getInactive()
+    obstacle.spawn(50000, 340, 'obsticle-1')
+    const startX = obstacle.x
+    const groundStart = scene.ground.tilePositionX
+
+    // Simulate a 1-second tab-switch stall in a single update tick
+    scene.update(1000, 1000)
+
+    const expectedDistance = scene.gameSpeed * (MAX_FRAME_DELTA_MS / (1000 / 60))
+    expect(startX - obstacle.x).toBeCloseTo(expectedDistance, 2)
+    expect(scene.ground.tilePositionX - groundStart).toBeCloseTo(expectedDistance, 2)
+  })
+
+  it('handles unavailable audio settings storage safely without crashing gameplay', () => {
+    const getItemSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('SecurityError: storage unavailable')
+    })
+    try {
+      expect(isOff('sound')).toBe(false)
+      expect(isOff('music')).toBe(false)
+    } finally {
+      getItemSpy.mockRestore()
+    }
+
+    // Verify full gameplay actions work safely when audio playback is mocked/silent
+    startLevel(11)
+    step(60, 10)
+    expect(() => scene.handleJump()).not.toThrow()
+    scene.score = 99
+    expect(() => scene.incrementScore()).not.toThrow()
+    expect(() => scene.onPlayerHit()).not.toThrow()
+  })
+
+  it('releases the probe WebGL context via WEBGL_lose_context and caches detection', () => {
+    resetWebGLSupportCache()
+    const loseContext = vi.fn()
+    const getExtension = vi.fn(() => ({ loseContext }))
+    const originalGetContext = HTMLCanvasElement.prototype.getContext
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((contextId: string) => {
+      if (contextId === 'webgl') {
+        return { getExtension } as unknown as WebGLRenderingContext
+      }
+      return null
+    })
+    const originalInnerWidth = window.innerWidth
+    const originalDpr = window.devicePixelRatio
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1200 })
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 })
+
+    try {
+      expect(pixelsPerUnit(1000)).toBe(2)
+      expect(pixelsPerUnit(1000)).toBe(2)
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(getExtension).toHaveBeenCalledWith('WEBGL_lose_context')
+      expect(loseContext).toHaveBeenCalledTimes(1)
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalInnerWidth })
+      Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: originalDpr })
+      HTMLCanvasElement.prototype.getContext = originalGetContext
+      resetWebGLSupportCache()
+    }
+  })
 })
 
 describe('sprites', () => {
   it('draws every texture and animation the game uses', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     await boot([PreloadScene, PlayScene])
-    for (let i = 0; i < 500 && !scene.sys.isActive(); i++) step(60, 1)
+    await vi.waitFor(() => {
+      step(60, 1)
+      expect(scene.sys.isActive()).toBe(true)
+    }, { timeout: 25000, interval: 5 })
+    startLevel(11)
+    await vi.waitFor(() => expect(scene.traffic).not.toHaveLength(0), 15000)
 
     for (const levelId of [11, 21, 31, 41, 51]) {
       // Match the level's canvas up front: headless mode has no renderer to resize
@@ -306,12 +483,13 @@ describe('sprites', () => {
       expect(textures).not.toContain('__DEFAULT')
     }
     expect(warn.mock.calls.filter(([message]) => /animation|texture|frame/i.test(String(message)))).toEqual([])
-  }, 30000)
+  }, 45000)
 
-  it.each([1, 2])('keeps hitbox sizes the same when drawn at %ix resolution', async density => {
+  it.each([1, 2])('keeps sizes the same when drawn at %ix resolution', async density => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     await boot([PlayScene])
     const sizes = {
+      'sky-1': [1200, 480], 'headlights': [300, 130],
       'willie': [88, 94], 'willie-jump': [88, 94], 'jet-willie': [400, 250], 'water-meter': [90, 90],
       'obsticle-1': [34, 70], 'obsticle-2': [68, 70], 'obsticle-3': [102, 70],
       'obsticle-4': [50, 96], 'obsticle-5': [100, 96], 'obsticle-6': [150, 98],
@@ -322,14 +500,5 @@ describe('sprites', () => {
       const frame = game!.textures.getFrame(name, 0)
       expect([name, frame.width, frame.height]).toEqual([name, ...size])
     }
-  })
-
-  it('has a file for every sound', () => {
-    const paths: string[] = []
-    PreloadScene.prototype.preload.call({
-      load: { audio: (_key: string, path: string) => paths.push(path) },
-    } as unknown as PreloadScene)
-    expect(paths).not.toHaveLength(0)
-    expect(paths.filter(path => !existsSync(`public/${path}`))).toEqual([])
   })
 })
