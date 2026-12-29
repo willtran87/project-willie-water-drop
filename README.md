@@ -176,9 +176,11 @@ src/
     useMeetings.ts         # Adds whoever turns up in a level to the cast
     useSpriteImage.ts      # Loads generated sprites for the menus
     useMenuKeys.ts         # Arrow keys, Space and Escape in the menus
+    useAwake.ts            # Keeps the screen on during the films
     useScreenName.ts       # Names the browser tab after the screen
     useMenuSounds.ts       # Clicks for buttons and links
   settings.ts              # Whether sound and music are on
+  storage.ts               # What the browser keeps, or this visit if it won't
   latestVersion.ts         # Loads a new version of the game on the title screen
   types/
     index.ts               # TypeScript interfaces

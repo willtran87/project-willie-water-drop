@@ -6,11 +6,11 @@ import { css } from './Scene'
 
 /** Every stop on the town map is a square of its own sky. */
 const look = (day: number) => {
-  const { sky } = DAY_INKS[day]
-  return {
-    className: `stop-tile ${hasDarkSky(day) ? 'text-white' : 'text-ink'}`,
-    style: { background: `linear-gradient(${css(sky[0])}, ${css(sky[1])} 60%, ${css(sky[2])})` },
-  }
+  const [top, middle, low] = DAY_INKS[day].sky.map(color => css(color))
+  // Cream letters need a dark sky all the way down, even at sunset
+  return hasDarkSky(day)
+    ? { className: 'stop-tile text-white', style: { background: `linear-gradient(${top} 20%, ${middle} 120%)` } }
+    : { className: 'stop-tile text-ink', style: { background: `linear-gradient(${top}, ${middle} 60%, ${low})` } }
 }
 
 interface StopNavProps {

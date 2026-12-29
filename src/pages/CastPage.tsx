@@ -32,7 +32,7 @@ export function CastPage() {
           <h1 className="text-[2.6rem] leading-none sm:text-[4rem]">The cast</h1>
         </div>
       </section>
-      <section data-scrolls tabIndex={0} aria-label="Characters" className="map-ground facts-ground" style={{ borderColor: css(DAY_INKS[day].verge[0]) }}>
+      <section data-scrolls tabIndex={0} aria-label="Characters" className="map-ground facts-ground cast-table" style={{ borderColor: css(DAY_INKS[day].verge[0]) }}>
         <p className="facts-count">
           <strong>{known} of {cast.length} met.</strong> {known < cast.length ? 'The rest turn up as you play.' : "That's everybody."}
         </p>

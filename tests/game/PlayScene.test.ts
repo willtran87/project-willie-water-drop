@@ -986,6 +986,26 @@ describe('PlayScene', () => {
     expect(scene.traffic.some((t: Internals) => t.vehicle.visible)).toBe(false)
   }, 20000)
 
+  it('sends no big truck past when what comes along the path could stay hidden behind it', () => {
+    startLevel(16)
+    scene.obstacleSpawner.update = () => {}
+    for (const name of ['vroom-vroom_small', 'vroom-vroom_big', 'meter-van', 'jet-small', 'jet-big', 'utility-truck']) prepareSprite(scene, name)
+    scene.traffic = scene.createTraffic()
+    const hasPassed = (speed: number) => {
+      scene.trafficTurn = 0
+      scene.plowTurn = null
+      const { vehicle, passing } = scene.traffic[0]
+      passing.setVisible(false)
+      vehicle.setPosition(1200, 300).setVisible(true)
+      scene.gameSpeed = speed
+      step(60, 1)
+      return passing.visible
+    }
+    step(60, 60)
+    expect(hasPassed(15)).toBe(true)
+    expect(hasPassed(20)).toBe(false)
+  })
+
   it.each([11, 51])('moves everything on a strip of ground together in level %i', levelId => {
     startLevel(levelId)
     scene.obstacleSpawner.update = () => {}
@@ -1048,6 +1068,34 @@ describe('PlayScene', () => {
     expect(scene.cameras.main.scrollY).toBeLessThan(-600)
     step(60, 30)
     expect(level()).toEqual(before)
+  })
+
+  it('keeps the face on the water tower, and the tower in the picture', () => {
+    const { matchMedia } = window
+    const isInPlace = () => {
+      const { waterTower: { x, y, displayHeight }, towerFace } = scene
+      expect(towerFace.x).toBeCloseTo(x)
+      expect(towerFace.y).toBeGreaterThan(y - displayHeight)
+      expect(towerFace.y).toBeLessThan(y - displayHeight / 2)
+      expect(x).toBeLessThan(scene.view)
+    }
+    window.matchMedia = ((query: string) => ({ matches: query.includes('reduced-motion'), addEventListener() {}, removeEventListener() {} })) as unknown as typeof matchMedia
+    try {
+      startLevel(11)
+      scene.obstacleSpawner.update = () => {}
+      step(60, 240)
+      isInPlace()
+      // Turned while a sign is up, when nothing moves
+      const places = [844 / 390, 390 / 844, 844 / 390].map(aspect => {
+        game!.registry.set('aspect', aspect)
+        isInPlace()
+        return scene.waterTower.x
+      })
+      expect(places[1]).toBeLessThan(places[0])
+      expect(places[2]).toBeCloseTo(places[0])
+    } finally {
+      window.matchMedia = matchMedia
+    }
   })
 
   it.each([0.42, 0.46, 0.56])('keeps the sun between the score and the water tower on a phone of shape %s', aspect => {
@@ -1219,6 +1267,18 @@ describe('PlayScene', () => {
     step(60, 8)
     expect(jumps()).toBe(3)
     expect(scene.player.onGround()).toBe(false)
+  })
+
+  it.each([11, 51])('takes two fingers at the same moment for one jump in level %i', levelId => {
+    startLevel(levelId)
+    scene.obstacleSpawner.update = () => {}
+    step(60, 30)
+    const [jumps, lane] = [scene.player.getJumpCount(), scene.player.isInBackground()]
+    scene.handleJump()
+    scene.handleJump()
+    step(60, 5)
+    expect(scene.player.getJumpCount()).toBe(jumps + 1)
+    expect(scene.player.isInBackground()).toBe(levelId === 51 ? !lane : lane)
   })
 
   it.each([['ArrowUp', 38], ['w', 87], [' ', 32]])('jumps with the "%s" key', (key, keyCode) => {

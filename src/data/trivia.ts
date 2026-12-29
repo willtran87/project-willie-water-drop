@@ -27,7 +27,7 @@ const trivia: Record<number, readonly TriviaQuestion[]> = {
     { id: '13-3', question: 'Why is water called the universal solvent?', options: ['It covers the whole universe', 'It never freezes', 'It has no weight', 'It dissolves so many things'], correctIndex: 3, fact: 'Water cannot dissolve everything, but it dissolves more substances than any other liquid.' },
   ],
   14: [
-    { id: '14-1', question: 'About how long can a person survive without water?', options: ['1 day', '3 days', '7 days', '14 days'], correctIndex: 1, fact: 'People can go weeks without food, but only about 3 days without water.' },
+    { id: '14-1', question: 'About how long can a person survive without water?', options: ['3 hours', '3 days', '3 weeks', '3 months'], correctIndex: 1, fact: 'People can go weeks without food, but only about 3 days without water.' },
     // https://www.usgs.gov/water-science-school/science/capillary-action-and-water
     { id: '14-2', question: 'How do most plants take in water from the soil?', options: ['Through their flowers', 'Through their seeds', 'Through their roots', 'Through their fruit'], correctIndex: 2, fact: 'Nutrients dissolve in the water in soil, so roots bring in water and nutrients together.' },
     // https://www.usgs.gov/water-science-school/science/dissolved-oxygen-and-water
@@ -40,7 +40,7 @@ const trivia: Record<number, readonly TriviaQuestion[]> = {
     // https://www.epa.gov/watersense/start-saving
     { id: '15-3', question: 'What is a good way to get cold water without wasting any?', options: ['Chill a pitcher of water', 'Run the tap longer', 'Leave the hose running', 'Flush the toilet first'], correctIndex: 0, fact: 'With a pitcher in the refrigerator, nobody has to run the tap until the water gets cold.' },
     // https://www.epa.gov/watersense/fix-leak-week
-    { id: '15-4', isAboutBoss: true, question: 'What often makes a faucet like Drippy leak?', options: ['Too much rain', 'A worn washer', 'A full water tower', 'Soapy hands'], correctIndex: 1, fact: 'Old, worn washers often make faucets leak. One drip a second wastes more than 3,000 gallons a year.' },
+    { id: '15-4', isAboutBoss: true, question: 'What often makes a faucet like Drippy leak?', options: ['Too much rain', 'A worn washer', 'A full water tower', 'Soapy hands'], correctIndex: 1, fact: 'Old, worn washers often make faucets leak. It takes only a few tools to put in a new one.' },
   ],
 
   // Day 2
@@ -91,7 +91,7 @@ const trivia: Record<number, readonly TriviaQuestion[]> = {
     { id: '31-3', question: 'Where does the Mississippi River begin?', options: ['Lake Superior', 'Mille Lacs Lake', 'Lake Itasca', 'Lake Minnetonka'], correctIndex: 2, fact: 'The Mississippi is only 20 to 30 feet wide at Lake Itasca. Near Bena, Minnesota, it spreads wider than 11 miles.' },
   ],
   32: [
-    { id: '32-1', question: 'What is an aquifer?', options: ['A type of water filter', 'An underground layer of water-bearing rock', 'A water treatment plant', 'A type of reservoir'], correctIndex: 1, fact: 'Aquifers are layers of rock and sand that hold water. Bloomington\'s wells reach down into them.' },
+    { id: '32-1', question: 'What is an aquifer?', options: ['A type of water filter', 'Underground rock that holds water', 'A water treatment plant', 'A kind of water tower'], correctIndex: 1, fact: 'Aquifers are layers of rock and sand with water in the gaps. Bloomington\'s wells reach down into them.' },
     // https://www.nps.gov/miss/learn/historyculture/confluence.htm
     { id: '32-2', question: 'Which river joins the Mississippi near Fort Snelling?', options: ['Red River', 'Minnesota River', 'Ohio River', 'Missouri River'], correctIndex: 1, fact: 'Dakota people call the place where the Minnesota and Mississippi rivers meet Bdote.' },
     // https://www.dnr.state.mn.us/faq/mnfacts/index.html
@@ -203,7 +203,9 @@ const trivia: Record<number, readonly TriviaQuestion[]> = {
 /** A level's questions. Bonus runs have none. */
 export const getQuestions = (levelId: number): readonly TriviaQuestion[] => trivia[levelId] ?? []
 
-export const QUESTION_COUNT = Object.values(trivia).flat().length
+const IDS = new Set(Object.values(trivia).flat().map(({ id }) => id))
+export const QUESTION_COUNT = IDS.size
+export const isQuestion = (id: unknown): id is string => typeof id === 'string' && IDS.has(id)
 
 /** One the player hasn't answered yet, starting with what they have just been through, or once they know them all, each in turn. */
 export function pickQuestion(levelId: number, answered: readonly string[], turn: number): TriviaQuestion | undefined {

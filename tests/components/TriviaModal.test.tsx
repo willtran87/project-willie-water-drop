@@ -98,6 +98,20 @@ describe('TriviaModal', () => {
     expect(answer(/About 10%/)).not.toHaveFocus()
   })
 
+  it('tells a screen reader about every wrong guess, and keeps its place when an answer is picked by its letter', async () => {
+    ask()
+    await wait(1000)
+    const said = () => document.querySelector('[aria-live]')!.textContent
+    screen.getByRole('button', { name: /About 3%/ }).focus()
+    fireEvent.keyDown(window, { key: 'b' })
+    expect(said()).toContain('About 3%')
+    expect(screen.getByRole('button', { name: /About 10%/ })).toHaveFocus()
+    fireEvent.keyDown(window, { key: 'd' })
+    expect(said()).toContain('About 25%')
+    expect(said()).not.toContain('About 3%')
+    expect(screen.getByRole('button', { name: /About 10%/ })).toHaveFocus()
+  })
+
   it('takes as long as it takes', async () => {
     const { onAnswer } = ask()
     await wait(600000)

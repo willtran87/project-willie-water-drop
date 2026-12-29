@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Phaser from 'phaser'
 import { PlayScene } from '../../src/game/scenes/PlayScene'
 import { play } from '../../src/audio/effects'
+import { setMusicProgress } from '../../src/audio/music'
 import { gameEventEmitter, GameEvents } from '../../src/game/events'
 import { ROUNDS as AL_ROUNDS, WANTED } from '../../src/game/objects/AlGBloom'
 import { FROM_EDGE } from '../../src/game/objects/BossFight'
@@ -33,7 +34,7 @@ vi.hoisted(() => {
 
 vi.mock('phaser', () => import('phaser/dist/phaser.js' as string))
 vi.mock('../../src/audio/effects', () => ({ play: vi.fn() }))
-vi.mock('../../src/audio/music', async original => ({ ...await original<object>(), isOnBeat: vi.fn(() => false) }))
+vi.mock('../../src/audio/music', async original => ({ ...await original<object>(), isOnBeat: vi.fn(() => false), setMusicProgress: vi.fn() }))
 // Only where things are matters here, and drawing them takes a while
 vi.mock('../../src/art/canvas', async original => {
   const { SPRITES } = await import('../../src/art/sprites')
@@ -143,6 +144,12 @@ describe.each(BOSSES)('the fight with %s', boss => {
     step(60)
     expect(scene.fight).toBeUndefined()
     expect(scene.score).toBe(400)
+    // Jumps count while he keeps them waiting
+    const onScore = vi.fn()
+    gameEventEmitter.on(GameEvents.SCORE_CHANGED, onScore)
+    scene.handleJump()
+    gameEventEmitter.off(GameEvents.SCORE_CHANGED, onScore)
+    expect(onScore).toHaveBeenCalledExactlyOnceWith({ score: 400, jumps: 1 })
     draw(boss)
     step(1)
     expect(scene.fight).toBeDefined()
@@ -268,6 +275,15 @@ describe.each(BOSSES)('the fight with %s', boss => {
     expect(onBump).toHaveBeenCalledTimes(played('bump'))
     gameEventEmitter.off(GameEvents.SCORE_CHANGED, onScore)
     gameEventEmitter.off(GameEvents.BUMPED, onBump)
+  })
+
+  it('leaves the music alone if the level is started over right after a round', () => {
+    meet(boss)
+    playOn(() => scene.fight.turns === 1, boss)
+    gameEventEmitter.emit(GameEvents.RESTART, true)
+    vi.mocked(setMusicProgress).mockClear()
+    step(40)
+    vi.mocked(setMusicProgress).mock.calls.forEach(([progress]) => expect(progress).toBeLessThan(0.1))
   })
 
   it('stays in view when a phone is turned, and leaves the view as it was', () => {

@@ -89,7 +89,7 @@ export const trafficSprites = ({ playerType }: LevelConfig): string[] => playerT
  * drawn, nothing happens where it would have been.
  */
 export function extraSprites(config: LevelConfig): string[][] {
-  const { day, playerType, obstacleTypes, weather, isBonus, boss } = config
+  const { day, playerType, obstacleTypes, weather, isBonus } = config
   const isOnFoot = playerType === 'willie'
   const hydrants = !isOnFoot ? [] : [...new Set(obstacleTypes)].filter(name => name in HYDRANTS)
   const rhyme = rhymeOf(config)
@@ -97,7 +97,6 @@ export function extraSprites(config: LevelConfig): string[][] {
     // The first level is over in ten seconds, so there is no time to lose. The ones already caught come along everywhere.
     ['rubber-duck'],
     ...isBonus ? [] : [['rubber-duck', 'runaway-duck']],
-    ...boss ? [Object.keys(BOSS_SPRITES[boss])] : [],
     RHYMES[day][rhyme].map((_, sign) => signName(day, rhyme, sign)),
     ...hydrants.map(name => ['hydrant-lid', `startled-${name}`]),
     ...isOnFoot ? [['leaky-tap', 'leaky-tap-shut'], BLOOMING, ['snowplow']] : [],
@@ -109,6 +108,9 @@ export function extraSprites(config: LevelConfig): string[][] {
 /** How Willie takes the end of a run. There is time to draw these while he is still running. */
 export const finaleSprites = ({ day, playerType, state }: LevelConfig): string[] =>
   [...SUN_MOODS.map(name => daySprite(name, day)), ...playerType === 'jet-willie' || state ? [] : FINALE]
+
+/** The boss of a level, if it has one. The score waits for him, so nothing else that comes later is as urgent. */
+export const bossSprites = ({ boss }: LevelConfig): string[] => boss ? Object.keys(BOSS_SPRITES[boss]) : []
 
 /** Makes a sprite and its animation ready to use in a scene, if they aren't already. */
 export function prepareSprite({ textures, anims, registry }: Phaser.Scene, name: string) {

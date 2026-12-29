@@ -225,6 +225,21 @@ describe('useGameProgress', () => {
     expect(renderHook(() => useGameProgress()).result.current.state.facts).toEqual(['11-1', '12-3'])
   })
 
+  it('counts only the questions that have been answered', () => {
+    const { result } = renderHook(() => useGameProgress())
+    // A boss is asked about before anything else
+    act(() => { result.current.completeLevel(15, 500, true, 3, '15-4') })
+    act(() => { result.current.completeLevel(21, 100, true, 3, '21-1') })
+    expect(result.current.state.facts).toEqual(['15-4', '21-1'])
+    act(() => { result.current.completeLevel(15, 500, true, 3, '15-1') })
+    expect(result.current.state.facts.toSorted()).toEqual(['15-1', '15-4', '21-1'])
+  })
+
+  it('leaves out questions that do not exist', () => {
+    localStorage.setItem('willie-water-drop', JSON.stringify({ progress: {}, facts: ['11-9', 'nonsense', '11-2'] }))
+    expect(renderHook(() => useGameProgress()).result.current.state.facts).toEqual(['11-2'])
+  })
+
   it('persists to localStorage', () => {
     const { result } = renderHook(() => useGameProgress())
     act(() => { result.current.completeLevel(11, 500, true) })

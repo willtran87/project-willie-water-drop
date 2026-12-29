@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, type MouseEvent } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { play } from '../../audio/effects'
 import type { TriviaQuestion } from '../../types'
 import { Sign } from '../ui/Sign'
@@ -20,6 +20,7 @@ export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps
   const { options, correctIndex, fact } = question
   const [stage, setStage] = useState<'waiting' | 'asking' | 'answered'>('waiting')
   const [misses, setMisses] = useState<readonly number[]>([])
+  const answers = useRef<HTMLDivElement>(null)
   const continueButton = useRef<HTMLButtonElement>(null)
 
   useEffect(() => play('question'), [])
@@ -29,22 +30,18 @@ export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps
     return () => clearTimeout(timer)
   }, [])
 
-  const guess = useCallback((index: number) => {
+  const guess = useCallback((index: number, isFromKeyboard: boolean) => {
     const isCorrect = index === correctIndex
+    const button = answers.current?.children[index]
+    // An answer that is crossed off can't be chosen anymore, so the next one that is left is
+    if (isFromKeyboard && !isCorrect && button === document.activeElement) {
+      const left = [...answers.current!.querySelectorAll<HTMLElement>('button:enabled')]
+      left[(left.indexOf(button as HTMLElement) + 1) % left.length].focus({ preventScroll: true })
+    }
     if (isCorrect) setStage('answered')
     else setMisses(misses => [...misses, index])
     onAnswer(isCorrect)
   }, [correctIndex, onAnswer])
-
-  /** A guess made with the keyboard moves on to the next answer that is left, because one that is crossed off can't be chosen. */
-  const press = ({ detail, currentTarget }: MouseEvent<HTMLButtonElement>, index: number) => {
-    const isFromKeyboard = detail === 0
-    if (isFromKeyboard && index !== correctIndex) {
-      const left = [...currentTarget.parentElement!.querySelectorAll<HTMLElement>('button:enabled')]
-      left[(left.indexOf(currentTarget) + 1) % left.length].focus({ preventScroll: true })
-    }
-    guess(index)
-  }
 
   // The letter beside an answer picks it, and so does its number
   useEffect(() => {
@@ -52,7 +49,7 @@ export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps
     const onKeyDown = ({ key, altKey, ctrlKey, metaKey }: KeyboardEvent) => {
       if (altKey || ctrlKey || metaKey || key.length !== 1) return
       const index = Math.max(LETTERS.indexOf(key.toUpperCase()), '1234'.indexOf(key))
-      if (index in options && !misses.includes(index)) guess(index)
+      if (index in options && !misses.includes(index)) guess(index, true)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -65,7 +62,7 @@ export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps
 
   return (
     <Sign title={question.question} perch="willie-professor" wide>
-      <div className={`mt-6 grid gap-4 transition-opacity duration-300 sm:grid-cols-2 [@media(height<520px)]:grid-cols-2 ${stage === 'waiting' ? 'opacity-0' : ''}`}>
+      <div ref={answers} className={`mt-6 grid gap-4 transition-opacity duration-300 sm:grid-cols-2 [@media(height<520px)]:grid-cols-2 ${stage === 'waiting' ? 'opacity-0' : ''}`}>
         {options.map((option, i) => {
           // Once answered, only the right answer matters
           if (isAnswered && i !== correctIndex) return null
@@ -73,7 +70,7 @@ export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps
           return (
             <button
               key={i}
-              onClick={event => press(event, i)}
+              onClick={({ detail }) => guess(i, detail === 0)}
               disabled={stage !== 'asking' || missed}
               className={`button answer ${isAnswered ? 'answer-right col-span-full' : missed ? 'answer-wrong' : ''}`}
             >
@@ -84,11 +81,11 @@ export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps
         })}
       </div>
 
-      <p aria-live="polite" className="mt-6 text-lg leading-snug">
+      <p aria-live="polite" aria-atomic="true" className="mt-6 text-lg leading-snug">
         {isAnswered
           ? <><strong>Correct!</strong> {fact}</>
           // Always there, so that the answers don't move under the player's thumb
-          : misses.length > 0 ? <><strong>Not quite.</strong> Have another guess.</> : 'Take as many guesses as you like.'}
+          : misses.length > 0 ? <><strong>Not quite.</strong><span className="sr-only"> It isn't: {options[misses[misses.length - 1]]}.</span> Have another guess.</> : 'Take as many guesses as you like.'}
       </p>
       {isAnswered && (
         <button ref={continueButton} onClick={onContinue} className="button button-primary mt-6 w-full">Continue</button>

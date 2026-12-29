@@ -3,7 +3,7 @@ import { getSpriteImage, type SpriteImage } from '../art/canvas'
 import { orderSpriteImage } from '../art/studio'
 import { whenDrawn } from '../components/ui/whenDrawn'
 import { levelDensity } from '../game/layout'
-import { extraSprites, finaleSprites, levelSprites, orderGameSheet, trafficSprites } from '../game/textures'
+import { bossSprites, extraSprites, finaleSprites, levelSprites, orderGameSheet, trafficSprites } from '../game/textures'
 import type { LevelConfig } from '../types'
 
 /** `density` is how many pixels to draw per unit of size, and `whole` asks for every frame side by side. */
@@ -33,7 +33,7 @@ export function useDrawAhead(level: LevelConfig) {
     let orders: ReturnType<typeof orderGameSheet>[] = []
     const callOff = whenDrawn(() => {
       const density = levelDensity(level)
-      orders = [...levelSprites(level), ...trafficSprites(level), ...finaleSprites(level), ...extraSprites(level).flat()].map(name => orderGameSheet(name, density, false))
+      orders = [...levelSprites(level), ...bossSprites(level), ...trafficSprites(level), ...finaleSprites(level), ...extraSprites(level).flat()].map(name => orderGameSheet(name, density, false))
     })
     return () => {
       callOff()

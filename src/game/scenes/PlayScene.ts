@@ -9,7 +9,7 @@ import { RoadSigns } from '../objects/RoadSigns'
 import { RunawayDuck } from '../objects/RunawayDuck'
 import { DuckParade } from '../objects/DuckParade'
 import { LeakyTap } from '../objects/LeakyTap'
-import { extraSprites, finaleSprites, grudge, levelSprites, orderGameSheet, prepareSprite, trafficSprites } from '../textures'
+import { bossSprites, extraSprites, finaleSprites, grudge, levelSprites, orderGameSheet, prepareSprite, trafficSprites } from '../textures'
 import { clampFrameDelta, toReferenceFrames } from '../timing'
 import { FOREGROUND, LANDSCAPE, pictureSize, sharpness, sunPlace, TOWER, townLine, viewWidth } from '../layout'
 import { play } from '../../audio/effects'
@@ -63,6 +63,8 @@ const STEP_BACK_EVERY = 200
 const TRAFFIC_GAP = 2.5
 const TRAFFIC_SPEED = 190
 const PASSING_SPEED = 1600
+// Any faster, and what comes along the path stays hidden behind it. Only bonus runs get there.
+const PASSING_TOP_SPEED = 18
 // How long the sun cheers when Willie passes a checkpoint
 const CHEER_MS = 1800
 // Seconds between one bird and the next
@@ -464,6 +466,7 @@ export class PlayScene extends Phaser.Scene {
     // Whoever it is may turn up at any moment
     const rival = rivalAt(levelId)
     if (rival) void this.bringGrudge(rival)
+    void this.bring(bossSprites(config).filter(name => !this.textures.exists(name)))
     // Vehicles take on the colour of the day's light; obstacles stay bright so they stand out
     void this.bringTraffic(config)
     for (const names of [finaleSprites(config), ...extraSprites(config)]) void this.bring(names.filter(name => !this.textures.exists(name)))
@@ -562,6 +565,8 @@ export class PlayScene extends Phaser.Scene {
     const { density } = this
     const { canvasSize: [, canvasH], day, weather } = this.config
     const { width, height, headroom, apron, grandeur } = pictureSize(this.config, this.registry.get('aspect'))
+    // Turning a phone moves the edge the tower set out from, but not how far it has come
+    const towerDrift = this.waterTowerX - this.waterTower.x
     // Only a level speeding up is shown as moving back
     this.view = 0
     this.fitView()
@@ -588,6 +593,8 @@ export class PlayScene extends Phaser.Scene {
     // Leave out the first row, or the last one shows through above it when the hills are enlarged
     this.hills.setTileScale(grandeur / density).setTilePosition(this.hills.tilePositionX, density).height = 127 * grandeur
     this.waterTower.setScale(grandeur).y = canvasH + TOWER.sunk
+    this.waterTower.x = this.waterTowerX - towerDrift
+    this.placeTowerFace()
   }
 
   /** Shows as much of the picture as the level's speed calls for, from the bottom left corner. */
@@ -623,7 +630,7 @@ export class PlayScene extends Phaser.Scene {
 
   /** Far enough in that the whole tank is in view, however large it is drawn. */
   private get waterTowerX(): number {
-    const size = this.waterTower.scaleX
+    const size = this.grandeur
     // A boss stands at the far end, so there it keeps out from behind him
     const furthest = this.config.boss ? this.config.canvasSize[0] - 380 : 850
     return Math.min(furthest - (size - 1) * 150, this.view - (TOWER.width / 2) * size)
@@ -783,7 +790,7 @@ export class PlayScene extends Phaser.Scene {
       else this.jumpParticles.emitParticleAt(px, py)
       this.obstacleSpawner.startleNext(this.player.x + 21, this.player.airTime * 60 * this.gameSpeed)
       // The score stands still for a boss, but the jumps go on
-      if (this.fight) gameEventEmitter.emit(GameEvents.SCORE_CHANGED, { score: this.score, jumps: this.player.getJumpCount() })
+      if (this.fight || this.score >= this.bossDue) gameEventEmitter.emit(GameEvents.SCORE_CHANGED, { score: this.score, jumps: this.player.getJumpCount() })
     }
   }
 
@@ -872,7 +879,8 @@ export class PlayScene extends Phaser.Scene {
     if (!prefersStillness()) this.cameras.main.shake(120, 0.003)
   }
 
-  private finishRound({ turns, of }: BossFight) {
+  private finishRound(fight: BossFight) {
+    const { turns, of } = fight
     const { objective } = this.config
     const from = getBossScore(this.config)
     this.splash(9)
@@ -882,7 +890,7 @@ export class PlayScene extends Phaser.Scene {
     gameEventEmitter.emit(GameEvents.SCORE_CHANGED, { score: this.score, jumps: this.player.getJumpCount() })
     gameEventEmitter.emit(GameEvents.BOSS_CHANGED, { turns, of })
     // After the last one the level's own song is back, and it has to be told how far along it is
-    this.time.delayedCall(300, () => setMusicProgress(turns / of))
+    this.time.delayedCall(300, () => { if (this.fight === fight) setMusicProgress(turns / of) })
   }
 
   /** Willie slows to a stop on the path before his question appears. */
@@ -1010,6 +1018,7 @@ export class PlayScene extends Phaser.Scene {
     this.scroll(this.town, distance * PACE.town)
     this.scroll(this.hills, DRIFT * seconds)
     this.waterTower.x -= DRIFT * seconds
+    this.placeTowerFace()
 
     for (const strip of this.strips) {
       strip.travelled += distance * strip.pace
@@ -1220,7 +1229,7 @@ export class PlayScene extends Phaser.Scene {
 
     vehicle.setVisible(false)
     // Close to the camera, so its wheels are just out of the picture
-    if (passing && speed > 0 && !this.fight) {
+    if (passing && speed > 0 && this.gameSpeed < PASSING_TOP_SPEED && !this.fight) {
       passing.setPosition(canvasW + 400, canvasH + FOREGROUND + 25).setVisible(true)
       play('pass')
     }
