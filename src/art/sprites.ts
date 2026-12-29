@@ -1,6 +1,7 @@
 import type { Raster } from './raster'
 import { renderFringe, renderGround, renderHills, renderGrain, renderLawn, renderMeadow, renderPaper, renderPuddle, renderRain, renderRiver, renderRoad, renderSky, renderStars, renderTown } from './backdrop'
 import { BIRD_FRAMES, BLOOM_FRAMES, BLOOMS, DUCK_FRAMES, GOOSE_FRAMES, PERISCOPE_FRAMES, RUNAWAY_FRAMES, renderBird, renderBloom, renderDucks, renderFirefly, renderGoose, renderPeriscope, renderPuff, renderRubberDuck, renderRunawayDuck } from './critters'
+import { DRIPPY_FRAMES, HANDLE_FRAMES, PLOP_FRAMES, renderCue, renderDribble, renderDrippy, renderHandle, renderHole, renderPlop, renderPortrait, renderStandpipe, type DrippyMood } from './drippy'
 import { DRIP_FRAMES, LAST_DROP_FRAMES, renderDrip, renderEarth, renderGate, renderHousing, renderLastDrop, renderMain, renderScaredDrip, renderTap, renderWheel } from './film'
 import { renderHeadlights, renderLandmark, renderStreetLamp } from './landmarks'
 import { renderFlag, renderMap } from './maps'
@@ -70,6 +71,23 @@ const MOVING_DAY_SPRITES: Record<string, (day: number) => Sprite> = {
   'sun-shocked': day => animated(SUN_FRAMES.shocked, 12, frame => renderSunFace(day, 'shocked', frame)),
   'sun-cheering': day => animated(SUN_FRAMES.cheering, 12, frame => renderSunFace(day, 'cheering', frame)),
   'tower-face': day => animated(TOWER_FACE_FRAMES, 6, frame => renderTowerFace(day, frame)),
+}
+
+const drippy = (mood: DrippyMood, fps: number): Sprite => animated(DRIPPY_FRAMES, fps, frame => renderDrippy(mood, frame))
+
+/** Whatever only turns up with Drippy. */
+export const DRIPPY_SPRITES: Record<string, Sprite> = {
+  'drippy-cheeky': drippy('cheeky', 10),
+  'drippy-giggling': drippy('giggling', 16),
+  'drippy-tired': drippy('tired', 12),
+  'drippy-squeezed': drippy('squeezed', 20),
+  'drippy-fixed': drippy('fixed', 8),
+  'drippy-handle': animated(HANDLE_FRAMES, 24, renderHandle),
+  'drippy-pipe': still(renderStandpipe),
+  'drippy-hole': still(renderHole),
+  'drippy-plop': animated(PLOP_FRAMES, 14, renderPlop),
+  'drippy-dribble': still(renderDribble),
+  'drippy-cue': still(renderCue),
 }
 
 /** Whatever only the opening shows. */
@@ -163,6 +181,10 @@ export const SPRITES: Record<string, Sprite> = {
   'street-lamp': still(() => renderStreetLamp()),
   'headlights': still(renderHeadlights),
 
+  ...DRIPPY_SPRITES,
+  // Himself, for the menus
+  'drippy-leaking': still(() => renderPortrait('cheeky')),
+  'drippy-mended': still(() => renderPortrait('fixed')),
   ...FILM_SPRITES,
 
   ...Object.fromEntries([1, 2, 3, 4, 5].flatMap(day => [

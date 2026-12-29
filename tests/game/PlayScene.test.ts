@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Phaser from 'phaser'
+import { ROUNDS } from '../../src/game/objects/Drippy'
 import { ROAD_LIFT } from '../../src/game/objects/Player'
 import { PlayScene } from '../../src/game/scenes/PlayScene'
 import { PreloadScene } from '../../src/game/scenes/PreloadScene'
@@ -8,8 +9,9 @@ import { isOnBeat } from '../../src/audio/music'
 import { gameEventEmitter, GameEvents, pendingScore, setPendingLevel } from '../../src/game/events'
 import { addSpriteTexture, prepareSprite } from '../../src/game/textures'
 import { DAY_INKS } from '../../src/art/palette'
+import { DRIPPY_SPRITES } from '../../src/art/sprites'
 import { WEATHER } from '../../src/art/weather'
-import { getLevelById, getSpeed, levels } from '../../src/data/levels'
+import { getBossScore, getLevelById, getSpeed, levels } from '../../src/data/levels'
 import { FAR_LANE_TINT, pictureSize, pixelsPerUnit, resetWebGLSupportCache, sunPlace, TOWER, viewWidth } from '../../src/game/layout'
 import { isOff } from '../../src/settings'
 import { clampFrameDelta, MAX_FRAME_DELTA_MS, toReferenceFrames } from '../../src/game/timing'
@@ -809,7 +811,7 @@ describe('PlayScene', () => {
     expect(spawn.mock.calls.length).toBeGreaterThanOrEqual(least)
   })
 
-  it.each([[15, false], [15, true], [55, false]])('waits for the water to drain before going back into level %i (from the start: %s)', (levelId, fromStart) => {
+  it.each([[25, false], [15, true], [55, false]])('waits for the water to drain before going back into level %i (from the start: %s)', (levelId, fromStart) => {
     startLevel(levelId)
     step(60, 30)
     scene.score = 430
@@ -1079,6 +1081,190 @@ describe('PlayScene', () => {
       HTMLCanvasElement.prototype.getContext = originalGetContext
       resetWebGLSupportCache()
     }
+  })
+})
+
+describe('Drippy', () => {
+  // Where Willie's feet are, and how far ahead his front is
+  const [MIDDLE, FRONT] = [98, 125]
+  const events = { boss: vi.fn(), died: vi.fn(), reached: vi.fn() }
+
+  beforeEach(async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.mocked(play).mockClear()
+    Object.values(events).forEach(listener => listener.mockClear())
+    gameEventEmitter.on(GameEvents.BOSS_CHANGED, events.boss)
+    gameEventEmitter.on(GameEvents.PLAYER_DIED, events.died)
+    gameEventEmitter.on(GameEvents.OBJECTIVE_REACHED, events.reached)
+    await boot([PlayScene])
+  })
+
+  afterEach(() => {
+    gameEventEmitter.off(GameEvents.BOSS_CHANGED, events.boss)
+    gameEventEmitter.off(GameEvents.PLAYER_DIED, events.died)
+    gameEventEmitter.off(GameEvents.OBJECTIVE_REACHED, events.reached)
+  })
+
+  const draw = () => Object.keys(DRIPPY_SPRITES).forEach(name => prepareSprite(scene, name))
+  const meet = () => {
+    scene.startLevel(15, 400)
+    draw()
+    step(60, 2)
+  }
+  /** Seconds until the path has brought something to Willie. */
+  const until = (x: number, to = FRONT) => (x - to) / (scene.pathSpeed * 60)
+  const onPath = () => scene.drippy.drips.filter((drip: Internals) => drip.fall === undefined && drip.hop === undefined && drip.sprite.x > MIDDLE)
+  const hopOver = () => { if (onPath().some(({ sprite }: Internals) => until(sprite.x) < 0.16)) scene.handleJump() }
+  const landOnHandle = () => { if (scene.drippy.phase === 'waiting' && until(scene.drippy.x, MIDDLE) < 0.5) scene.handleJump() }
+  /** Plays on, doing as told in every frame, until something is true. Says how many seconds that took. */
+  const playOn = (isDone: () => boolean, ...moves: (() => void)[]) => {
+    for (let frame = 0; frame < 60 * 60; frame++) {
+      if (isDone()) return frame / 60
+      if (scene.player.onGround()) moves.forEach(move => move())
+      step(60, 1)
+    }
+    throw new Error('It took more than a minute.')
+  }
+
+  it('waits at the last checkpoint of the first stop, and nowhere else so far', () => {
+    expect(levels.filter(({ boss }) => boss).map(({ id }) => id)).toEqual([15])
+    expect(getBossScore(getLevelById(15)!)).toBe(400)
+    expect(getBossScore(getLevelById(25)!)).toBe(Infinity)
+
+    scene.startLevel(15, 400)
+    // Not before he has been drawn. The score waits for him.
+    step(60, 60)
+    expect(scene.drippy).toBeUndefined()
+    expect(scene.score).toBe(400)
+    draw()
+    step(60, 1)
+    expect(scene.drippy).toBeDefined()
+    expect(events.boss).toHaveBeenCalledExactlyOnceWith({ turns: 0, of: 3 })
+  })
+
+  it('is fixed in under a minute by hopping and landing, and then comes the question', () => {
+    meet()
+    const scores: number[] = []
+    let turns = 0
+    const seconds = playOn(() => events.reached.mock.calls.length > 0, hopOver, landOnHandle, () => {
+      if (scene.drippy.turns > turns) { turns++; scores.push(scene.score) }
+    })
+    expect(seconds).toBeGreaterThan(30)
+    expect(seconds).toBeLessThan(60)
+    expect(scores).toEqual([433, 467, 500])
+    expect(events.boss.mock.calls.map(([{ turns }]) => turns)).toEqual([0, 1, 2, 3])
+    expect(events.reached).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ score: 500, levelId: 15 }))
+    expect(events.died).not.toHaveBeenCalled()
+    expect([played('bump'), played('tighten'), played('relief')]).toEqual([0, 4, 1])
+    expect(scene.drippy.body.texture.key).toBe('drippy-fixed')
+  })
+
+  it('shows how it is done before it counts', () => {
+    meet()
+    playOn(() => scene.drippy.phase === 'teaching')
+    playOn(() => played('tighten') === 1)
+    expect(scene.drippy.body.texture.key).toBe('drippy-squeezed')
+    expect(scene.drippy.turns).toBe(0)
+    playOn(() => scene.drippy.phase === 'dripping')
+    expect(scene.score).toBe(400)
+    expect(scene.drippy.body.texture.key).toBe('drippy-cheeky')
+  })
+
+  it('only laughs at a bump, and starts the round again a little easier', () => {
+    meet()
+    playOn(() => scene.drippy.turns === 1, hopOver, landOnHandle)
+    playOn(() => scene.drippy.phase === 'dripping', hopOver)
+    step(60, 90)
+    const speed = scene.drippy.speed
+    playOn(() => scene.drippy.isLaughing)
+    expect(played('bump')).toBe(1)
+    // He can't jump until he is back on his feet
+    const jumps = scene.player.getJumpCount()
+    scene.handleJump()
+    expect(scene.player.getJumpCount()).toBe(jumps)
+    step(60, 3)
+    expect(scene.pathSpeed).toBe(0)
+
+    playOn(() => !scene.drippy.isLaughing)
+    expect(scene.drippy).toMatchObject({ phase: 'dripping', dripped: 1, turns: 1 })
+    step(60, 60)
+    expect(scene.pathSpeed).toBeGreaterThan(0)
+    expect(scene.drippy.speed).toBeLessThan(speed)
+    expect(scene.isGameRunning).toBe(true)
+    expect(events.died).not.toHaveBeenCalled()
+    expect(scene.score).toBe(433)
+  })
+
+  it('can be bumped into for as long as anyone likes, without the run ever ending', () => {
+    meet()
+    playOn(() => played('bump') === 3)
+    playOn(() => played('bump') === 8, hopOver)
+    expect(scene.drippy.turns).toBe(0)
+    // Slower still would only make the drips harder to hop over
+    expect(scene.drippy.speed).toBeGreaterThan(ROUNDS[0].speed * 0.74)
+    expect(events.died).not.toHaveBeenCalled()
+    expect(scene.isGameRunning).toBe(true)
+    // And he is still there to be fixed
+    playOn(() => scene.drippy.turns === 1, hopOver, landOnHandle)
+  })
+
+  it.each([0, 1, 2])('leaves plenty of room to land on his handle, and to hop over a drip, in round %i', round => {
+    meet()
+    const { drippy } = scene
+    playOn(() => drippy.phase === 'dripping')
+    Object.assign(drippy, { turns: round, speed: ROUNDS[round].speed, drips: [] })
+    const distance = ROUNDS[round].speed
+    // His feet, one frame at a time, from the moment he jumps
+    const feet = (frame: number) => Math.min(340, 340 - 1600 * (frame / 60) + 2500 * (frame / 60) ** 2)
+    const runner = (frame: number) => ({ left: 71, right: 125, feet: feet(frame), isFalling: frame / 60 > 0.32 && feet(frame) < 340 })
+    const timings = Array.from({ length: 60 }, (_, i) => i)
+    const lands = timings.filter(ahead => {
+      Object.assign(drippy, { turns: round, height: 114, x: MIDDLE + ahead * distance })
+      for (let frame = 0; frame < 60; frame++) {
+        const outcome = drippy.meet(runner(frame))
+        if (outcome) return outcome === 'tightened'
+        drippy.x -= distance
+      }
+      return false
+    })
+    expect(lands.length / 60).toBeGreaterThan(0.4)
+    const clears = timings.filter(ahead => {
+      const drip = { sprite: { x: FRONT + 20 + ahead * distance, width: 72, destroy: () => {} } }
+      drippy.drips = [drip]
+      for (let frame = 0; frame < 39; frame++) if (drippy.moveDrips(1 / 60, distance, runner(frame))) return false
+      return drip.sprite.x + 20 < 71
+    })
+    expect(clears.length / 60).toBeGreaterThan(0.3)
+    drippy.drips = []
+  })
+
+  it('keeps still for players who have asked for less motion, and can be fixed all the same', () => {
+    const { matchMedia } = window
+    window.matchMedia = ((query: string) => ({ matches: query.includes('reduced-motion'), addEventListener() {}, removeEventListener() {} })) as unknown as typeof matchMedia
+    try {
+      meet()
+      let moved = 0
+      playOn(() => events.reached.mock.calls.length > 0, hopOver, landOnHandle, () => { if (scene.drippy.body.anims.isPlaying) moved++ })
+      expect(moved).toBe(0)
+      expect(scene.drippy.turns).toBe(3)
+    } finally {
+      window.matchMedia = matchMedia
+    }
+  })
+
+  it('is not in the way of a question that is still to be answered, or of a fresh start', () => {
+    scene.startLevel(15, 480)
+    draw()
+    step(60, 30)
+    expect(scene.drippy).toBeUndefined()
+
+    meet()
+    playOn(() => scene.drippy.phase === 'dripping')
+    const { body } = scene.drippy
+    gameEventEmitter.emit(GameEvents.RESTART, true)
+    expect(scene.drippy).toBeUndefined()
+    expect(body.active).toBe(false)
+    expect(scene.score).toBe(0)
   })
 })
 

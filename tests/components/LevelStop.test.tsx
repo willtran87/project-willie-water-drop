@@ -50,4 +50,16 @@ describe('LevelStop', () => {
     render(<MemoryRouter><LevelStop level={levels[1]} progress={progress} unlocked /></MemoryRouter>)
     expect(screen.getByRole('link')).toHaveTextContent('Question to answer')
   })
+
+  it('says who is waiting at the end of a stop, until he has been dealt with', () => {
+    const boss = levels.find(level => level.boss)!
+    const stop = (unlocked: boolean, progress?: LevelProgress) => render(<MemoryRouter><LevelStop level={boss} progress={progress} unlocked={unlocked} place={{}} /></MemoryRouter>)
+    const { unmount } = stop(true)
+    expect(screen.getByRole('link')).toHaveTextContent('Fix Drippy')
+    unmount()
+    stop(true, { completed: true, bestScore: 500, triviaCorrect: true, attempts: 1 })
+    expect(screen.getByRole('link')).toHaveTextContent('Best: 500')
+    stop(false)
+    expect(document.querySelectorAll('.stop-boss')).toHaveLength(1)
+  })
 })

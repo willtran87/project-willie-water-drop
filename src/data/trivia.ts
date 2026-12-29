@@ -39,6 +39,8 @@ const trivia: Record<number, readonly TriviaQuestion[]> = {
     { id: '15-2', question: 'When should you run the dishwasher to save water?', options: ['After every cup', 'When it is half empty', 'Every hour', 'When it is full'], correctIndex: 3, fact: 'A dishwasher usually uses less water than washing dishes by hand. Fill it up before you start it.' },
     // https://www.epa.gov/watersense/start-saving
     { id: '15-3', question: 'What is a good way to get cold water without wasting any?', options: ['Chill a pitcher of water', 'Run the tap longer', 'Leave the hose running', 'Flush the toilet first'], correctIndex: 0, fact: 'With a pitcher in the refrigerator, nobody has to run the tap until the water gets cold.' },
+    // https://www.epa.gov/watersense/fix-leak-week
+    { id: '15-4', isAboutBoss: true, question: 'What often makes a faucet like Drippy leak?', options: ['Too much rain', 'A worn washer', 'A full water tower', 'Soapy hands'], correctIndex: 1, fact: 'Old, worn washers often make faucets leak. One drip a second wastes more than 3,000 gallons a year.' },
   ],
 
   // Day 2
@@ -195,8 +197,9 @@ export const getQuestions = (levelId: number): readonly TriviaQuestion[] => triv
 
 export const QUESTION_COUNT = Object.values(trivia).flat().length
 
-/** One the player hasn't answered yet, or once they know them all, each in turn. */
+/** One the player hasn't answered yet, starting with what they have just been through, or once they know them all, each in turn. */
 export function pickQuestion(levelId: number, answered: readonly string[], turn: number): TriviaQuestion | undefined {
   const questions = getQuestions(levelId)
-  return questions.find(({ id }) => !answered.includes(id)) ?? questions[turn % questions.length]
+  const left = questions.filter(({ id }) => !answered.includes(id))
+  return left.find(({ isAboutBoss }) => isAboutBoss) ?? left[0] ?? questions[turn % questions.length]
 }

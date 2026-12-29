@@ -4,6 +4,9 @@ export type Weather = 'clear' | 'puddles' | 'breezy' | 'cloudy' | 'rain'
 /** What Willie is when he isn't liquid. */
 export type State = 'ice' | 'steam'
 
+/** Who is waiting at the end of a stop. */
+export type Boss = 'drippy'
+
 export interface LevelConfig {
   id: number
   day: number
@@ -28,6 +31,8 @@ export interface LevelConfig {
   isBonus: boolean
   /** Set on the bonus runs that Willie spends frozen or boiled. */
   state?: State
+  /** Set on the levels that end with a boss. */
+  boss?: Boss
   weather: Weather
 }
 
@@ -42,6 +47,8 @@ export interface TriviaQuestion {
   correctIndex: number
   /** Explains the answer, whichever one was picked. */
   fact: string
+  /** Asked before the others, while the boss is still in view. */
+  isAboutBoss?: true
 }
 
 export interface LevelProgress {

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { play } from '../../audio/effects'
 import { DAY_INFO } from '../../data/days'
-import { getNextLevel, isComplete, LEVEL_NAMES } from '../../data/levels'
+import { BOSS_NAMES, getNextLevel, isComplete, LEVEL_NAMES } from '../../data/levels'
 import type { GameState, LevelConfig } from '../../types'
 import { HydrantSpray } from '../ui/HydrantSpray'
 import { useMapAhead } from '../ui/MapSheet'
@@ -57,6 +57,7 @@ export function LevelClearedOverlay({ level, score, jumps, progress, isStopDone,
     : next ? describeNext(level, next) : []
 
   const inTruck = level.playerType === 'jet-willie'
+  const mended = level.boss && <Prop name="drippy-mended" left={fromMiddle(isStopDone ? 62 : 70)} scale={0.62} shadow />
   const picture = isStopDone ? (
     // The hydrants he has been jumping over are opened for him
     <div className="stop-picture framed">
@@ -66,6 +67,7 @@ export function LevelClearedOverlay({ level, score, jumps, progress, isStopDone,
         {inTruck
           ? <Prop name="jet-willie-cool" left={fromMiddle(-140)} scale={0.7} shadow />
           : <Prop name="willie-cool" left={fromMiddle(-60)} scale={1.35} shadow />}
+        {mended}
         <HydrantSpray />
       </Scene>
     </div>
@@ -75,6 +77,7 @@ export function LevelClearedOverlay({ level, score, jumps, progress, isStopDone,
         {inTruck
           ? <Prop name="jet-willie-cool" left="8%" scale={0.72} shadow />
           : <Prop name="willie-cool" left="14%" scale={1.35} shadow />}
+        {mended}
       </Scene>
     </div>
   )
@@ -85,7 +88,8 @@ export function LevelClearedOverlay({ level, score, jumps, progress, isStopDone,
       <p className={`text-lg leading-snug ${isStopDone ? 'mt-4' : 'mt-2'}`}>
         {isStopDone
           ? "That's all five levels."
-          : <>You reached {score}{jumps !== undefined && ` in ${jumps} ${jumps === 1 ? 'jump' : 'jumps'}`}.</>} {about}
+          : <>You reached {score}{jumps !== undefined && ` in ${jumps} ${jumps === 1 ? 'jump' : 'jumps'}`}.</>}
+        {level.boss && ` ${BOSS_NAMES[level.boss]} doesn't leak anymore.`} {about}
       </p>
       <div className="mt-7 flex flex-wrap gap-4 [@media(height<520px)]:mt-4">
         {(isLast || next) && (

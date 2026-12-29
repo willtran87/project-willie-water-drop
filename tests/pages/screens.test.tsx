@@ -127,7 +127,7 @@ describe('title screen and maps', () => {
     open('/facts')
     expect(screen.getByRole('button', { name: /^Double Splash/ })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { name: 'Double Splash' })).toBeInTheDocument()
-    expect(screen.getByText(/^5 of 75 found/)).toBeInTheDocument()
+    expect(screen.getByText(/^5 of 76 found/)).toBeInTheDocument()
     expect(screen.getByText('Evaporation')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Drip Start.*1 of 3 found/ })).toHaveAttribute('href', '/game/21')
     expect(screen.getByRole('link', { name: /Stream Run.*0 of 3 found/ })).toHaveAttribute('href', '/game/23')

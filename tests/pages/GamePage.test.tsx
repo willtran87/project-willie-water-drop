@@ -371,6 +371,20 @@ describe('GamePage', () => {
     expect(mocks.completeLevel).toHaveBeenCalledExactlyOnceWith(51, 100, true, 4, '51-2')
   })
 
+  it('says that Drippy has been mended, each time he is', () => {
+    const done = { completed: true, triviaCorrect: true, bestScore: 500, attempts: 1 }
+    for (const progress of [{}, { 11: done, 12: done, 13: done, 14: done, 15: done }]) {
+      mocks.gameState = { progress, facts: [] }
+      mocks.scoreState = { ...mocks.scoreState, objectiveReached: true, score: 500, isRunning: false }
+      renderGame(15)
+      fireEvent.click(screen.getByText('Answer Correct'))
+      expect(mocks.completeLevel).toHaveBeenLastCalledWith(15, 500, true, 4, '15-4')
+      fireEvent.click(screen.getByText('Go on'))
+      expect(screen.getByRole('dialog')).toHaveTextContent("Drippy doesn't leak anymore.")
+      cleanup()
+    }
+  })
+
   it('makes something of finishing a stop, but only the first time', () => {
     const done = { completed: true, triviaCorrect: true, bestScore: 400, attempts: 1 }
     const day2 = { 21: done, 22: done, 23: done, 24: done }

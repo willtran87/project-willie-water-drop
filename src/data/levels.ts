@@ -1,4 +1,4 @@
-import type { GameState, LevelConfig, LevelProgress, PairPattern, State, Weather } from '../types'
+import type { Boss, GameState, LevelConfig, LevelProgress, PairPattern, State, Weather } from '../types'
 import { DAY_INFO } from './days'
 
 // Day-specific settings. Each day was tuned so that it can always be cleared with some room for error.
@@ -42,6 +42,11 @@ const CHARACTERS: Record<number, Character> = {
 // Bonus runs are only for fun, so on some of them Willie goes through a change. Their stops have questions about it.
 const BONUS_STATES: Record<number, State> = { 1: 'ice', 2: 'steam' }
 
+// Whoever has been keeping a stop's valve shut is waiting at the end of its last level
+const BOSSES: Record<number, Boss> = { 1: 'drippy' }
+
+export const BOSS_NAMES: Record<Boss, string> = { drippy: 'Drippy' }
+
 const OBJECTIVES = [100, 200, 300, 400, 500]
 const CHECKPOINT_EVERY = 100
 
@@ -70,6 +75,7 @@ function makeLevels(): LevelConfig[] {
         spawnRange: [600, 900],
         isBonus,
         state: isBonus ? BONUS_STATES[day] : undefined,
+        boss: lvl === 5 ? BOSSES[day] : undefined,
         weather,
         ...DAY_DEFAULTS[day],
       } as LevelConfig
@@ -104,6 +110,10 @@ export function getCheckpoints({ objective }: LevelConfig): number[] {
 export function getCheckpoint({ objective }: LevelConfig, score: number): number {
   return objective ? Math.floor(Math.min(score, objective - 1) / CHECKPOINT_EVERY) * CHECKPOINT_EVERY : 0
 }
+
+/** The score at which the boss turns up, if there is one. The rest of the way to the target is for dealing with him. */
+export const getBossScore = ({ boss, objective }: LevelConfig): number =>
+  boss && objective ? objective - CHECKPOINT_EVERY : Infinity
 
 export const isCleared = (progress?: LevelProgress) => Boolean(progress?.completed && progress?.triviaCorrect)
 

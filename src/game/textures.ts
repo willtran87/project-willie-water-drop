@@ -3,7 +3,7 @@ import { spriteSheet } from '../art/canvas'
 import { HYDRANTS, LAUGHING } from '../art/obstacles'
 import { orderSheet } from '../art/studio'
 import { PLACES } from '../art/places'
-import { daySprite, FILM_SPRITES, isDaySprite, SPRITES } from '../art/sprites'
+import { daySprite, DRIPPY_SPRITES, FILM_SPRITES, isDaySprite, SPRITES } from '../art/sprites'
 import { WEATHER } from '../art/weather'
 import { rhymeOf, RHYMES, signName } from '../data/rhymes'
 import type { LevelConfig } from '../types'
@@ -33,6 +33,7 @@ const ANIMATIONS: Animation[] = [
   ...BLOOMING.map(name => ({ key: name, sprite: name, repeat: 0 })),
   { key: 'periscope', sprite: 'periscope', repeat: 0 },
   { key: 'anim-snowplow', sprite: 'snowplow' },
+  ...Object.keys(DRIPPY_SPRITES).filter(name => SPRITES[name].frames > 1).map(name => ({ key: name, sprite: name })),
   { key: 'vroom-vroom', sprite: 'vroom-vroom_small' },
   { key: 'anim-vroom-big', sprite: 'vroom-vroom_big' },
   { key: 'anim-jet-small', sprite: 'jet-small' },
@@ -44,7 +45,7 @@ const ANIMATIONS: Animation[] = [
 const DAYLIGHT_ONLY = ['water-fountain', 'traffic-cone', 'bird']
 const MENUS_ONLY = ['logo', 'town-wide', 'town-tall', 'flag', 'paper', 'grain', 'stars', 'hydrant-open', ...Object.keys(LAUGHING), ...Object.keys(FILM_SPRITES)]
 // What may turn up once a level is under way
-const EXTRAS = /^(startled-|rhyme-|bloom-|(hydrant-lid|r(unaway|ubber)-duck|goose|periscope|snowplow)$)/
+const EXTRAS = /^(startled-|rhyme-|bloom-|drippy-|(hydrant-lid|r(unaway|ubber)-duck|goose|periscope|snowplow)$)/
 const NIGHT_ONLY = ['street-lamp', 'headlights', 'firefly']
 const LANDSCAPE = ['sky', 'sun', 'sun-face', 'tower-face', 'hills', 'town', 'landmark', 'road', 'lawn', 'ground', 'meadow', 'fringe', 'cloud-a', 'cloud-b', 'cloud-c']
 // What Willie does once a run is over, and how he waits for the next one
@@ -83,13 +84,14 @@ export const trafficSprites = ({ playerType }: LevelConfig): string[] => playerT
  * drawn, nothing happens where it would have been.
  */
 export function extraSprites(config: LevelConfig): string[][] {
-  const { day, playerType, obstacleTypes, weather, isBonus } = config
+  const { day, playerType, obstacleTypes, weather, isBonus, boss } = config
   const isOnFoot = playerType === 'willie'
   const hydrants = !isOnFoot ? [] : [...new Set(obstacleTypes)].filter(name => name in HYDRANTS)
   const rhyme = rhymeOf(config)
   return [
     // The first level is over in ten seconds, so there is no time to lose
     ...isBonus ? [] : [['rubber-duck', 'runaway-duck']],
+    ...boss ? [Object.keys(DRIPPY_SPRITES)] : [],
     RHYMES[day][rhyme].map((_, sign) => signName(day, rhyme, sign)),
     ...hydrants.map(name => ['hydrant-lid', `startled-${name}`]),
     ...isOnFoot ? [BLOOMING, ['snowplow']] : [],

@@ -67,6 +67,7 @@ src/
     maps.ts                # The map of the town, one of each stop, and the way through them
     backdrop.ts            # Sky, hills, town, river, road, ground, puddles and rain for each stop
     weather.ts             # How each kind of weather changes the light
+    drippy.ts              # Drippy the leaky faucet, his moods, and everything that comes out of him
     film.ts                # What only the opening needs: the main from the inside, valves, a tap and the other drops
     sprites.ts             # List of sprites by name
     sheet.ts               # Draws one sprite, with all its frames, as plain pixels
@@ -104,6 +105,7 @@ src/
       ObstacleSpawner.ts   # Spawn timing and placement logic
       RoadSigns.ts         # A rhyme beside the road, one sign at a time
       RunawayDuck.ts       # The rubber duck hidden in every level with a target
+      Drippy.ts            # The boss at the end of the first stop, and his three rounds
   components/
     game/
       PhaserGame.tsx       # Phaser lifecycle wrapper
@@ -144,7 +146,7 @@ src/
   data/
     days.ts                # Name, story and tips for each stop
     levels.ts              # 30 level configurations
-    trivia.ts              # Three trivia questions per level
+    trivia.ts              # Three trivia questions per level, and one for each boss
     rhymes.ts              # The rhymes on the road signs, each with the fact it goes by
     states.ts              # What the bonus runs say about ice and steam
   hooks/
@@ -230,6 +232,17 @@ Two of the bonus runs change what Willie is made of. None of this happens on lev
 
 `STATES` in `src/game/objects/Player.ts` sets how he moves. A single jump still has to clear the widest row of hydrants, so run the tests after changing it.
 
+### Drippy
+
+A giant leaky faucet waits at the end of the first stop, at 400 points in level 5. The score stops there, and the last 100 points come from tightening his handle three times.
+
+1. He shakes drips out of his spout, and Willie hops over them.
+2. He runs dry and sinks into his hole. An arrow points at his handle, and Willie lands on it.
+
+The first time round, one of his own drips shows how by landing on the handle. Nobody can lose: after a bump he giggles, and the round starts again a little slower and with a drip less. He is mended in the end, not beaten, and the question afterwards is about leaks. Anyone with only the question left doesn't meet him again.
+
+`ROUNDS` in `src/game/objects/Drippy.ts` sets the speed and the drips of each round. The tests check that every jump in them leaves plenty of room, so run them after changing it. `BOSSES` in `src/data/levels.ts` says which level has a boss.
+
 ### Runaway Rubber Ducks
 
 Every level with a target hides one rubber duck in a soap bubble, 25 in all. Willie catches it by jumping at it, or by driving into it in the right lane at Jet-Willie. It is saved at once, whatever becomes of the run, and never comes back to that level. A duck he misses tries again 100 points later. A caught duck sits beside its level's valve on the map, and the town map shows one at every stop whose five have all been caught. They line up at the ending.
@@ -256,7 +269,7 @@ Levels with a target above 100 have a checkpoint every 100 points, shown as valv
 
 When Willie reaches a level's score target he runs to a stop and asks a water trivia question. Players can take as long and guess as often as they like. A wrong guess is crossed off, and the right one clears the level, unlocks the next one and comes with a short explanation. Anyone who leaves before answering comes back to the question, not to the start of the level. `src/data/trivia.ts` lists where the answers were checked.
 
-Every level has three questions, 75 in all. Playing a cleared level again asks one the player hasn't answered yet. The answers collect on the **Water facts** page, which opens from the title screen once there is one to show.
+Every level has three questions, and Drippy's level has a fourth about him that comes first, which makes 76 in all. Playing a cleared level again asks one the player hasn't answered yet. The answers collect on the **Water facts** page, which opens from the title screen once there is one to show.
 
 ### Playing Offline
 

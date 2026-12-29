@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams } from 'react-router'
 import { whoLaughs } from '../art/obstacles'
 import { useRain, useSong } from '../audio/music'
-import { DAY_SONGS } from '../audio/songs'
+import { BOSS_SONG, DAY_SONGS } from '../audio/songs'
 import { PhaserGame } from '../components/game/PhaserGame'
 import { HudOverlay } from '../components/game/HudOverlay'
 import { TriviaModal } from '../components/game/TriviaModal'
@@ -56,10 +56,10 @@ function LevelGate({ level }: { level: LevelConfig }) {
 function LevelView({ level }: { level: LevelConfig }) {
   const go = useGo()
   const wash = useWash()
-  useSong(DAY_SONGS[level.day])
   useScreenName(`${DAY_INFO[level.day].title}: ${LEVEL_NAMES[level.levelInDay]}`)
   useRain(level.weather === 'rain')
-  const { isDead, hitBy, objectiveReached, score, jumps, startedFrom, isRunning, duckAt } = useScores()
+  const { isDead, hitBy, objectiveReached, score, jumps, startedFrom, isRunning, duckAt, boss } = useScores()
+  useSong(boss && boss.turns < boss.of ? BOSS_SONG : DAY_SONGS[level.day])
   const { completeLevel, recordLevelAttempt, keepScore, catchDuck, addDeath, getProgress, state } = useGameProgress()
 
   // Whoever may turn up on a sign during the level
@@ -209,7 +209,7 @@ function LevelView({ level }: { level: LevelConfig }) {
   return (
     <main className="screen">
       <PhaserGame className="h-full w-full" />
-      <HudOverlay level={level} score={score} startedFrom={startedFrom} duckAt={duckAt} best={best} onPause={isRunning && pause !== 'paused' ? handlePause : undefined} />
+      <HudOverlay level={level} score={score} startedFrom={startedFrom} duckAt={duckAt} boss={boss} best={best} onPause={isRunning && pause !== 'paused' ? handlePause : undefined} />
       <LevelIntro level={level} best={best} onlyQuestionLeft={onlyQuestionLeft} started={isRunning} />
       {pause === 'counting-in' && <ResumeCountdown onDone={handleResume} />}
       {/* A run can end in the same moment as it is paused */}

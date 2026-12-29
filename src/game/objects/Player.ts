@@ -25,6 +25,8 @@ const STATES: Record<State, { gravity: number; jump: number; airJump: number; ai
   steam: { gravity: 2500, jump: -930, airJump: -750, airJumps: 3, height: 74 },
 }
 const DROP_SPEED = 2400
+// How much of a jump it is to be thrown back up
+const BOUNCE = 0.72
 // Pressed this many seconds before he lands, it is the next jump that is wanted
 const TOO_LATE_TO_DROP = 0.13
 // His own height, and how far the bottom of his frame is below his feet
@@ -122,6 +124,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     return false
+  }
+
+  /** Whatever he has landed on throws him back up. */
+  bounce() {
+    ;(this.body as Phaser.Physics.Arcade.Body).setVelocityY(this.jumpVelocity * BOUNCE)
+    this.jumpsInAir = this.maxAirJumps
   }
 
   /** A block of ice can't jump in mid-air, but it can stop pretending to fly. Says whether it did. */

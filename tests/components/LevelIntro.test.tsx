@@ -18,6 +18,14 @@ describe('LevelIntro', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
+  it('says who is waiting at the end, unless only his question is left', () => {
+    const boss = (isLeft: boolean) => <LevelIntro level={getLevelById(15)!} best={0} onlyQuestionLeft={isLeft} started={false} />
+    const { rerender } = render(boss(false))
+    expect(screen.getByText('Drippy is waiting at 400')).toBeInTheDocument()
+    rerender(boss(true))
+    expect(screen.getByText('One question to go')).toBeInTheDocument()
+  })
+
   it('opens the level once, and stays away when Willie sets off again after a bump', async () => {
     const { rerender } = render(intro(false))
     await wait(3000)

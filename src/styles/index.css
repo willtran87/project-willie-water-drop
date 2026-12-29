@@ -1282,6 +1282,15 @@ a.icon-button:active {
   pointer-events: none;
 }
 
+/* Whoever is waiting there, beside its name */
+.map-stop .stop-boss {
+  position: absolute;
+  left: calc(100% - 0.35rem);
+  bottom: -0.5rem;
+  width: max-content;
+  pointer-events: none;
+}
+
 .map-tag {
   display: block;
   position: relative;

@@ -31,6 +31,17 @@ describe('HudOverlay', () => {
     expect(screen.getByText('Rubber duck caught')).toBeInTheDocument()
   })
 
+  it('counts turns of the handle once Drippy is there', () => {
+    const { rerender } = render(hud(15, 399))
+    expect(screen.getByText('Waterfall')).toBeInTheDocument()
+    expect(screen.getByText('500')).toBeInTheDocument()
+    rerender(<HudOverlay level={getLevelById(15)!} score={433} best={0} boss={{ turns: 1, of: 3 }} />)
+    expect(screen.queryByText('Waterfall')).not.toBeInTheDocument()
+    expect(screen.getByText('Drippy')).toBeInTheDocument()
+    expect(screen.getByText('1 of 3')).toBeInTheDocument()
+    expect(screen.queryByText('Checkpoint')).not.toBeInTheDocument()
+  })
+
   it.each([[16, STATE_INFO.ice.tip], [26, STATE_INFO.steam.tip]])('explains what is different on bonus run %i', (levelId, tip) => {
     render(hud(levelId, 0))
     expect(screen.getByText(tip)).toBeInTheDocument()

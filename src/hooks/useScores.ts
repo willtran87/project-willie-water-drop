@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { gameEventEmitter, GameEvents } from '../game/events'
 
+export interface BossState { turns: number; of: number }
+
 interface ScoreState {
   score: number
   jumps: number
@@ -13,6 +15,8 @@ interface ScoreState {
   objectiveReached: boolean
   /** The score at which this run caught the level's rubber duck. */
   duckAt?: number
+  /** How far along the player is with the boss, once he has turned up. */
+  boss?: BossState
 }
 
 export function useScores() {
@@ -66,6 +70,7 @@ export function useScores() {
       }))
     }
 
+    const onBossChanged = (boss: BossState) => setState(prev => ({ ...prev, boss }))
     const onDuckCaught = () => setState(prev => ({ ...prev, duckAt: prev.score }))
 
     gameEventEmitter.on(GameEvents.SCORE_CHANGED, onScoreChanged)
@@ -73,6 +78,7 @@ export function useScores() {
     gameEventEmitter.on(GameEvents.PLAYER_DIED, onPlayerDied)
     gameEventEmitter.on(GameEvents.OBJECTIVE_REACHED, onObjectiveReached)
     gameEventEmitter.on(GameEvents.DUCK_CAUGHT, onDuckCaught)
+    gameEventEmitter.on(GameEvents.BOSS_CHANGED, onBossChanged)
 
     return () => {
       gameEventEmitter.off(GameEvents.SCORE_CHANGED, onScoreChanged)
@@ -80,6 +86,7 @@ export function useScores() {
       gameEventEmitter.off(GameEvents.PLAYER_DIED, onPlayerDied)
       gameEventEmitter.off(GameEvents.OBJECTIVE_REACHED, onObjectiveReached)
       gameEventEmitter.off(GameEvents.DUCK_CAUGHT, onDuckCaught)
+      gameEventEmitter.off(GameEvents.BOSS_CHANGED, onBossChanged)
     }
   }, [])
 

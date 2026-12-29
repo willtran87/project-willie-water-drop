@@ -150,6 +150,58 @@ const EFFECTS = {
     noise(out, at, { filter: 'bandpass', pitch: 700, to: 3000, focus: 1.1, attack: 0.05, decay: 0.4, level: 0.24 })
     tone(out, at, { pitch: 110, to: 210, glide: 0.18, attack: 0.02, decay: 0.3, level: 0.26 })
   },
+  /** Something large on its way up through the path. */
+  rumble(out, at) {
+    for (let i = 0; i < 7; i++) {
+      noise(out, at + i * 0.085, { filter: 'lowpass', pitch: 260 + 40 * (i % 3), attack: 0.02, decay: 0.12, level: 0.2 + i * 0.02 })
+      tone(out, at + i * 0.085, { pitch: 62 + 9 * (i % 2), to: 48, glide: 0.07, attack: 0.01, decay: 0.1, level: 0.24 })
+    }
+    tone(out, at + 0.62, { wave: 'triangle', pitch: 150, to: 620, glide: 0.2, attack: 0.01, decay: 0.24, level: 0.2 })
+  },
+  /** Hee hee hee, with a mouth full of water. */
+  giggle(out, at) {
+    for (const [i, pitch] of [620, 700, 590, 680, 560, 640].entries()) {
+      tone(out, at + 0.1 + i * 0.125, { wave: 'triangle', pitch: pitch * 1.25, to: pitch * 0.86, glide: 0.08, attack: 0.008, hold: 0.015, decay: 0.07, level: 0.15 })
+      drop(out, at + 0.14 + i * 0.125, pitch * 0.7, 0.09, 0.05)
+    }
+  },
+  /** A drop letting go of the tap, and then reaching the path. */
+  drip: (out, at) => drop(out, at, 700, 0.2, 0.07),
+  plop(out, at) {
+    drop(out, at, 260, 0.32, 0.12)
+    noise(out, at, { filter: 'bandpass', pitch: 1500, to: 3000, focus: 0.7, attack: 0.004, decay: 0.12, level: 0.07 })
+  },
+  /** Out of breath. */
+  pant(out, at) {
+    for (let i = 0; i < 4; i++) noise(out, at + i * 0.2, { filter: 'bandpass', pitch: i % 2 ? 900 : 1500, to: i % 2 ? 700 : 1900, focus: 1.4, attack: 0.04, decay: 0.12, level: 0.12 })
+  },
+  /** A stiff handle going round, and a note to say that it helped. */
+  tighten(out, at) {
+    for (const [after, pitch] of [[0, 520], [0.11, 690]]) {
+      tone(out, at + after, { wave: 'sawtooth', pitch, to: pitch * 1.6, glide: 0.09, attack: 0.008, hold: 0.03, decay: 0.05, level: 0.05 })
+      noise(out, at + after, { filter: 'bandpass', pitch: 2600, to: 3400, focus: 4, attack: 0.008, decay: 0.09, level: 0.09 })
+    }
+    INSTRUMENTS.woodblock(out, at, 440, 0, 0.3)
+    chordNow('c5').slice(0, 3).forEach((pitch, i) => INSTRUMENTS.marimba(out, at + 0.2 + i * 0.07, frequency(pitch), 0.2, 0.14))
+  },
+  /** And coming loose again. */
+  unscrew(out, at) {
+    for (const [after, pitch] of [[0, 900], [0.1, 680]]) {
+      tone(out, at + after, { wave: 'sawtooth', pitch, to: pitch * 0.6, glide: 0.08, attack: 0.008, hold: 0.02, decay: 0.05, level: 0.045 })
+    }
+  },
+  /** Willie sitting down hard, but none the worse for it. */
+  bump(out, at) {
+    tone(out, at, { pitch: 190, to: 70, glide: 0.12, decay: 0.2, level: 0.4 })
+    noise(out, at, { filter: 'lowpass', pitch: 3200, to: 400, attack: 0.004, decay: 0.3, level: 0.2 })
+    for (let i = 0; i < 3; i++) drop(out, at + 0.1 + i * 0.07, 500 + Math.random() * 500, 0.11, 0.06)
+  },
+  /** Not dripping, for the first time in years. */
+  relief(out, at) {
+    noise(out, at, { filter: 'bandpass', pitch: 1700, to: 500, focus: 0.8, attack: 0.12, hold: 0.1, decay: 0.6, level: 0.14 })
+    tone(out, at, { wave: 'triangle', pitch: 520, to: 260, glide: 0.6, attack: 0.08, hold: 0.2, decay: 0.4, level: 0.1 })
+    chordNow('c6').concat(chordNow('c7')[0]).forEach((pitch, i) => INSTRUMENTS.marimba(out, at + 0.75 + i * 0.08, frequency(pitch), 0.2, 0.11))
+  },
   hit(out, at, key) {
     tone(out, at, { pitch: 170, to: 45, glide: 0.16, decay: 0.32, level: 0.5 })
     noise(out, at, { filter: 'lowpass', pitch: 5000, to: 350, attack: 0.004, decay: 0.55, level: 0.32 })

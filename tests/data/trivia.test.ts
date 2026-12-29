@@ -5,9 +5,9 @@ import { levels } from '../../src/data/levels'
 const questions = levels.flatMap(level => getQuestions(level.id))
 
 describe('trivia', () => {
-  it('has three questions for every level, and none for bonus runs', () => {
-    for (const level of levels) expect(getQuestions(level.id)).toHaveLength(level.isBonus ? 0 : 3)
-    expect(QUESTION_COUNT).toBe(75)
+  it('has three questions for every level, another after a boss, and none for bonus runs', () => {
+    for (const level of levels) expect(getQuestions(level.id)).toHaveLength(level.isBonus ? 0 : level.boss ? 4 : 3)
+    expect(QUESTION_COUNT).toBe(76)
   })
 
   it('has ids that say which level they are from, and never asks the same thing twice', () => {
@@ -32,5 +32,12 @@ describe('trivia', () => {
     const all = ['11-1', '11-2', '11-3']
     expect([4, 5, 6].map(turn => ask(all, turn)).sort()).toEqual(all)
     expect(pickQuestion(16, [], 0)).toBeUndefined()
+  })
+
+  it('asks about a boss first, while he is still in view', () => {
+    expect(pickQuestion(15, [], 0)?.question).toContain('Drippy')
+    expect(pickQuestion(15, ['15-1'], 3)?.id).toBe('15-4')
+    expect(pickQuestion(15, ['15-4'], 0)?.id).toBe('15-1')
+    expect(pickQuestion(15, ['15-1', '15-4'], 0)?.id).toBe('15-2')
   })
 })
