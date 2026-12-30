@@ -1,6 +1,6 @@
 // Keeps a copy of the whole game, so that it opens without a connection. plugin.ts fills in the two lists below.
-const VERSION = '45ba2efc9c72'
-const FILES = ["apple-touch-icon.png","assets/GamePage-D7qHooNK.js","assets/film-BUeFhR9D.js","assets/film-OC-E_SQQ.js","assets/index-22BE4sZb.js","assets/index-D5F5hGDp.css","assets/lettering-DqvR7xwo.woff","assets/orchestra-D4xNMTaD.js","assets/phaser-Czz4FBZH.js","assets/worker-CuawRerZ.js","favicon.svg","icon-192.png","icon-512.png","index.html","manifest.webmanifest"]
+const VERSION = '4492a20b2b6f'
+const FILES = ["apple-touch-icon.png","assets/GamePage-BNzgacr3.js","assets/film-BXrvNO2T.js","assets/film-Ccg8PLax.js","assets/index-Cx_8J0l4.css","assets/index-DMwlXbLj.js","assets/lettering-DqvR7xwo.woff","assets/orchestra-vYKJ9cGE.js","assets/phaser-Czz4FBZH.js","assets/worker-CuawRerZ.js","favicon.svg","icon-192.png","icon-512.png","index.html","manifest.webmanifest"]
 
 // Other projects on the same address keep caches too, so only touch the ones that start like this
 const PREFIX = 'willie-water-drop-'
