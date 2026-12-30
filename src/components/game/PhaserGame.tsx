@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
-import Phaser from 'phaser'
+import type Phaser from 'phaser'
 import { createGameConfig } from '../../game/config'
+import { SteadyGame } from '../../game/SteadyGame'
 
 interface PhaserGameProps {
   className?: string
@@ -25,7 +26,7 @@ export function PhaserGame({ className }: PhaserGameProps) {
         gameRef.current = null
       }
       const config = createGameConfig(containerId)
-      gameRef.current = new Phaser.Game(config)
+      gameRef.current = new SteadyGame(config)
     }, 0)
 
     // Turning a phone changes the shape of the picture

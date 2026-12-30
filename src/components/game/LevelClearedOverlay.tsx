@@ -81,7 +81,7 @@ export function LevelClearedOverlay({ level, score, jumps, progress, beaten, bum
       </Scene>
     </div>
   ) : (
-    <div className="stop-picture level-picture framed">
+    <div className={`stop-picture level-picture framed ${level.boss ? 'boss-picture' : ''}`}>
       <Scene day={day} weather={level.weather} density={1} sunLeft="74%" landmark="40%" cheering>
         {inTruck
           ? <Prop name="jet-willie-cool" left="8%" scale={0.72} shadow />
@@ -96,15 +96,15 @@ export function LevelClearedOverlay({ level, score, jumps, progress, beaten, bum
   return (
     <Sign title={isStopDone ? `${DAY_INFO[day].title} complete` : 'Level cleared'} picture={picture}>
       {isStopDone && <StopsSoFar latest={day} isDone={day => isComplete(progress, day)} />}
-      <p className={`text-lg leading-snug ${isStopDone ? 'mt-4 [@media(height<520px)]:mt-2' : 'mt-2'}`}>
+      <p className={`text-lg leading-snug ${isStopDone ? 'mt-4 low:mt-2' : 'mt-2'}`}>
         {isStopDone
           ? "That's all five levels."
           : <>You reached {score}{jumps !== undefined && ` in ${jumps} ${jumps === 1 ? 'jump' : 'jumps'}`}.</>}
         {level.boss && ` ${BOSS_INFO[level.boss].name} ${BOSS_INFO[level.boss].since}.`} {about}
       </p>
-      {/* The card for a stop is full already, as is one with a boss on a low screen, and the buttons matter more */}
-      {loser && <p className={`tally ${isStopDone ? '[@media(height<840px)]:hidden' : level.boss ? '[@media(height<520px)]:hidden' : ''}`}>{loser.name} {loser.isSeveral ? 'are' : 'is'} sulking. {scoreline(loser, bumps[beaten!] ?? NO_BUMPS)}.</p>}
-      <div className="mt-7 flex flex-wrap gap-4 [@media(height<520px)]:mt-4">
+      {/* There is a lot to say about a stop or a boss, and on a low screen the buttons matter more */}
+      {loser && <p className={`tally ${isStopDone || level.boss ? '[@media(height<46.25em)]:hidden' : ''}`}>{loser.name} {loser.isSeveral ? 'are' : 'is'} sulking. {scoreline(loser, bumps[beaten!] ?? NO_BUMPS)}.</p>}
+      <div className="mt-7 flex flex-wrap gap-4 low:mt-4">
         {(isLast || next) && (
           <button data-first onClick={() => isLast ? onEnding() : onNext(next!)} className="button button-primary flex-1">{action}</button>
         )}

@@ -50,26 +50,26 @@ export function Sign({ title, perch, picture, delayMs = 0, wide = false, spread 
 
   if (!isUp) return null
   return (
-    <div className="scrim fixed inset-0 z-20 flex overflow-y-auto p-4">
+    <div className="scrim fixed inset-0 z-20 flex overflow-y-auto p-4 [@media(height<22.5em)]:py-2">
       <div
         ref={ref}
         role="dialog"
         tabIndex={-1}
         aria-modal="true"
         aria-labelledby={id}
-        className={`sign relative m-auto w-full ${wide ? 'max-w-2xl' : 'max-w-md'} ${spread ? '[@media(height<520px)]:max-w-2xl' : ''} ${perch ? wide ? 'sm:[@media(height>=640px)]:translate-y-10' : '[@media(height>=640px)]:translate-y-10' : ''}`}
+        className={`sign relative m-auto w-full ${wide ? 'max-w-2xl' : 'max-w-md'} ${spread ? 'low:max-w-2xl' : ''} ${perch ? wide ? 'sm:[@media(height>=40em)]:translate-y-10' : '[@media(height>=40em)]:translate-y-10' : ''}`}
       >
         {perch && (
           <div
             // A question takes up most of an upright phone, but the other signs leave room
-            className={`running absolute bottom-full left-10 hidden [--u:0.0625rem] ${wide ? 'sm:[@media(height>=640px)]:block' : '[@media(height>=640px)]:block'}`}
+            className={`running absolute bottom-full left-10 hidden [--u:0.0625rem] ${wide ? 'sm:[@media(height>=40em)]:block' : '[@media(height>=40em)]:block'}`}
             style={{ margin: perch.startsWith('willie') ? `0 0 calc(var(--u) * ${-WILLIE_BODY.below * 1.15 - 2}) calc(var(--u) * ${-WILLIE_BODY.left * 1.15})` : '0 0 calc(var(--u) * -4)' }}
           >
             <Character name={perch} scale={1.15} />
           </div>
         )}
         {picture}
-        <div className="p-6 sm:p-9 [@media(height<520px)]:p-6">
+        <div className="p-6 sm:p-9 low:p-6 [@media(height<22.5em)]:py-4">
           <h2 id={id} className={wide ? 'question' : 'sign-title'}>{title}</h2>
           {children}
         </div>

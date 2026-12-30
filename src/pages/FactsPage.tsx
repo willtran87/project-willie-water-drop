@@ -24,6 +24,8 @@ export function FactsPage() {
   const day = [requested, latest].find(day => DAYS.includes(day)) ?? 1
   const levels = getLevelsByDay(day).filter(level => !level.isBonus)
   const cleared = levels.map(level => isCleared(getProgress(level.id)))
+  const here = levels.flatMap(level => getQuestions(level.id))
+  const foundHere = here.filter(({ id }) => facts.includes(id)).length
   const { verge } = DAY_INKS[day]
 
   return (
@@ -46,7 +48,8 @@ export function FactsPage() {
       >
         <h2 className="facts-stop">{DAY_INFO[day].title}</h2>
         <p className="facts-count">
-          <strong>{facts.length} of {QUESTION_COUNT} found.</strong>{facts.length < QUESTION_COUNT && ' Every level has a few, so play it again for another.'}
+          <strong>{foundHere === here.length ? 'All' : `${foundHere} of`} {here.length} found here, {facts.length === QUESTION_COUNT ? 'and all' : `${facts.length} of`} {QUESTION_COUNT} in town.</strong>
+          {foundHere < here.length && ' Every level has a few, so play it again for another.'}
         </p>
         <ol className="facts">
           {levels.map((level, i) => {

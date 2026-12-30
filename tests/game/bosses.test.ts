@@ -4,6 +4,7 @@ import { PlayScene } from '../../src/game/scenes/PlayScene'
 import { play } from '../../src/audio/effects'
 import { setMusicProgress } from '../../src/audio/music'
 import { gameEventEmitter, GameEvents } from '../../src/game/events'
+import { SteadyGame } from '../../src/game/SteadyGame'
 import { ROUNDS as AL_ROUNDS, WANTED } from '../../src/game/objects/AlGBloom'
 import { FROM_EDGE } from '../../src/game/objects/BossFight'
 import { ROUNDS as DRIPPY_ROUNDS } from '../../src/game/objects/Drippy'
@@ -66,7 +67,7 @@ beforeEach(async () => {
   gameEventEmitter.on(GameEvents.PLAYER_DIED, events.died)
   gameEventEmitter.on(GameEvents.OBJECTIVE_REACHED, events.reached)
   gameEventEmitter.on(GameEvents.CHARACTER_SEEN, events.seen)
-  const booted = new Phaser.Game({
+  const booted = new SteadyGame({
     type: Phaser.HEADLESS, width: 1000, height: 340, banner: false, audio: { noAudio: true }, physics: { default: 'arcade' }, scene: [PlayScene],
   })
   game = booted

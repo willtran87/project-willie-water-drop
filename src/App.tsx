@@ -2,6 +2,7 @@ import { Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router'
 import { Film } from './components/ui/Film'
 import { Water, WaterTransitions } from './components/ui/Water'
+import { useEveryThumb } from './hooks/useEveryThumb'
 import { useMenuKeys } from './hooks/useMenuKeys'
 import { useMenuSounds } from './hooks/useMenuSounds'
 import { Guard } from './pages/Guard'
@@ -16,6 +17,7 @@ import { FactsPage } from './pages/FactsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 
 function App() {
+  useEveryThumb()
   useMenuKeys()
   useMenuSounds()
   useEffect(fetchGameSoon, [])

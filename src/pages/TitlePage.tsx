@@ -141,15 +141,15 @@ function HowToPlay({ onClose }: { onClose: () => void }) {
   ]
   return (
     <Sign title="How to play" spread>
-      <ol className="mt-5 grid gap-3 [@media(height<520px)]:mt-3 [@media(height<520px)]:sm:grid-cols-3 [@media(height<520px)]:sm:gap-5">
+      <ol className="how-to mt-5 grid gap-3 low:mt-3 low:min-[32.5em]:grid-cols-3 low:min-[32.5em]:gap-5">
         {steps.map(({ sprite, text }) => (
-          <li key={sprite} className="flex items-center gap-4 text-lg leading-snug [@media(height<520px)]:sm:flex-col [@media(height<520px)]:sm:gap-2 [@media(height<520px)]:sm:text-center [@media(height<520px)]:sm:text-base">
+          <li key={sprite} className="flex items-center gap-4 text-lg leading-snug low:min-[32.5em]:flex-col low:min-[32.5em]:gap-2 low:min-[32.5em]:text-center low:min-[32.5em]:text-base">
             <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-[0.16rem] border-ink bg-[#a9d3d4]"><Sprite name={sprite} scale={0.72} /></span>
             {text}
           </li>
         ))}
       </ol>
-      <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full [@media(height<520px)]:mt-4">Got it</button>
+      <button data-first data-back onClick={onClose} className="button button-primary mt-7 w-full low:mt-4">Got it</button>
     </Sign>
   )
 }
@@ -167,16 +167,16 @@ function Settings({ onClose, onReset, hasStarted, hasDucks }: { onClose: () => v
   }
   return (
     <Sign title="Settings" spread>
-      <div className="setting-buttons mt-5 [@media(height<520px)]:mt-3">
+      <div className="setting-buttons mt-5 low:mt-3">
         <SettingButton setting="sound" className="button button-with-icon">Sound</SettingButton>
         <SettingButton setting="music" className="button button-with-icon">Music</SettingButton>
       </div>
-      <p id={words} role="status" className="mt-7 text-lg leading-snug [@media(height<520px)]:mt-4 [@media(height<520px)]:text-base">
+      <p id={words} role="status" className="mt-7 text-lg leading-snug low:mt-4 low:text-base">
         {hasStarted
-          ? <>Resetting erases every level cleared, best score{hasDucks ? ', water fact and rubber duck' : ' and water fact'} on this device, and turns the cast back into silhouettes. This can't be undone.</>
+          ? <>Resetting erases every level cleared, best score{hasDucks ? ', water fact and rubber duck' : ' and water fact'} on this device, and turns the cast back into silhouettes. This can't be undone.{' '}<span className="sr-only">Keep the button or the Enter key held down for two seconds.</span></>
           : isReset ? 'Your progress has been reset.' : 'There is no progress to reset yet.'}
       </p>
-      <div className="mt-3 grid gap-7 [@media(height<520px)]:grid-cols-[3fr_2fr] [@media(height<520px)]:gap-4">
+      <div className="mt-3 grid gap-7 low:grid-cols-[3fr_2fr] low:gap-4">
         <HoldButton onHeld={reset} disabled={!hasStarted} describedBy={words}>Hold to reset progress</HoldButton>
         <button ref={done} data-first data-back onClick={onClose} className="button button-primary">Done</button>
       </div>
@@ -201,21 +201,21 @@ function AddToHomeScreen({ onClose, hasStarted }: { onClose: () => void; hasStar
 function About({ onClose }: { onClose: () => void }) {
   return (
     <Sign title="Drinking Water Week" spread>
-      <p className="mt-3 leading-relaxed [@media(height<520px)]:mt-2 [@media(height<520px)]:leading-snug">
+      <p className="mt-3 leading-relaxed low:mt-2 low:leading-snug">
         Willie Water Drop celebrates the systems, people, and habits that keep safe
         drinking water flowing. The questions cover water conservation, treatment,
         and the journey from source to tap.
       </p>
-      <p className="mt-3 leading-relaxed [@media(height<520px)]:mt-2 [@media(height<520px)]:leading-snug">
+      <p className="mt-3 leading-relaxed low:mt-2 low:leading-snug">
         The City of Bloomington, Minnesota Public Works Department keeps essential
         water, sewer, storm water, streets, and fleet services running for the
         community.
       </p>
-      <p className="mt-2 flex flex-wrap gap-x-6 font-bold [@media(height<520px)]:mt-0.5 underline decoration-ink/40 underline-offset-4">
+      <p className="mt-2 flex flex-wrap gap-x-6 font-bold low:mt-0.5 underline decoration-ink/40 underline-offset-4">
         <a className="py-2.5" href="https://www.awwa.org/communications-and-outreach/drinking-water-week/" target="_blank" rel="noopener noreferrer">Learn more at AWWA.org</a>
         <a className="py-2.5" href="https://www.bloomingtonmn.gov/eng/public-works-department" target="_blank" rel="noopener noreferrer">Visit Bloomington Public Works</a>
       </p>
-      <button data-first data-back onClick={onClose} className="button button-primary mt-4 w-full [@media(height<520px)]:mt-1.5">Got it</button>
+      <button data-first data-back onClick={onClose} className="button button-primary mt-4 w-full low:mt-1.5">Got it</button>
     </Sign>
   )
 }
