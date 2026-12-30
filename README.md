@@ -108,6 +108,7 @@ src/
     config.ts              # Phaser game configuration
     events.ts              # React <-> Phaser event bridge
     timing.ts              # Refresh-rate independent movement
+    SteadyGame.ts          # Slows everything down together on a device that can't keep up
     scenes/
       PreloadScene.ts      # Sprite drawing
       PlayScene.ts         # Main gameplay loop
@@ -177,6 +178,7 @@ src/
     useScores.ts           # Session scoring state
     useMeetings.ts         # Adds whoever turns up in a level to the cast
     useSpriteImage.ts      # Loads generated sprites for the menus
+    useEveryThumb.ts       # Lets a second finger press buttons while the first one rests on the screen
     useMenuKeys.ts         # Arrow keys, Space and Escape in the menus
     useAwake.ts            # Keeps the screen on during the films
     useScreenName.ts       # Names the browser tab after the screen

@@ -61,7 +61,7 @@ export function EndingPage() {
           {taps > 0 && ` He also shut off ${count(taps, 'leaky tap')}. Left to drip, ${taps === 1 ? 'it' : 'they'} would waste more than ${count(taps * GALLONS_A_YEAR, 'gallon')} a year.`}
         </p>
         <p className="ending-tip">Here is one to try today: turn off the tap while you brush your teeth. It saves up to 8 gallons a day.</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-4 [@media(height<520px)]:mt-3">
+        <div className="mt-6 flex flex-wrap justify-center gap-4 low:mt-3">
           <GoLink ref={first} to={`/game/${getContinueLevel(progress).id}`} className="button button-primary">Play a bonus run</GoLink>
           <GoLink data-back to="/" className="button">Title screen</GoLink>
         </div>

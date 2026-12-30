@@ -62,7 +62,7 @@ export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps
 
   return (
     <Sign title={question.question} perch="willie-professor" wide>
-      <div ref={answers} className={`mt-6 grid gap-4 transition-opacity duration-300 sm:grid-cols-2 [@media(height<520px)]:grid-cols-2 ${stage === 'waiting' ? 'opacity-0' : ''}`}>
+      <div ref={answers} className={`mt-6 grid gap-4 [@media(height<22.5em)]:mt-3 [@media(height<22.5em)]:gap-3 transition-opacity duration-300 sm:grid-cols-2 low:grid-cols-2 ${stage === 'waiting' ? 'opacity-0' : ''}`}>
         {options.map((option, i) => {
           // Once answered, only the right answer matters
           if (isAnswered && i !== correctIndex) return null
@@ -81,14 +81,14 @@ export function TriviaModal({ question, onAnswer, onContinue }: TriviaModalProps
         })}
       </div>
 
-      <p aria-live="polite" aria-atomic="true" className="mt-6 text-lg leading-snug">
+      <p aria-live="polite" aria-atomic="true" className="mt-6 text-lg leading-snug [@media(height<22.5em)]:mt-3">
         {isAnswered
           ? <><strong>Correct!</strong> {fact}</>
           // Always there, so that the answers don't move under the player's thumb
           : misses.length > 0 ? <><strong>Not quite.</strong><span className="sr-only"> It isn't: {options[misses[misses.length - 1]]}.</span> Have another guess.</> : 'Take as many guesses as you like.'}
       </p>
       {isAnswered && (
-        <button ref={continueButton} onClick={onContinue} className="button button-primary mt-6 w-full">Continue</button>
+        <button ref={continueButton} onClick={onContinue} className="button button-primary mt-6 w-full [@media(height<22.5em)]:mt-3">Continue</button>
       )}
     </Sign>
   )

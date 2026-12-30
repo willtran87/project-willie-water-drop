@@ -66,6 +66,8 @@ export function viewWidth({ canvasSize: [width], playerType }: Moving, aspect: n
 // How much of an upright phone's width the row with the score is high, with some room under it, and how much with the notices
 const SCORE_ROW = 0.2
 const NOTICES = 0.26
+// How far the sun stays below the top of a phone held sideways, so that the progress bar isn't in its face
+const BELOW_BAR = 130
 // The size of the water towers, and how far their feet are below the path
 export const TOWER = { height: 400, width: 210, sunk: 90 }
 
@@ -74,7 +76,8 @@ export function sunPlace(level: Pick<LevelConfig, 'canvasSize'>, aspect: number 
   const { width, height, headroom, grandeur } = pictureSize(level, aspect)
   // The higher the sun already is, the more it makes of a taller sky
   const y = sun.y - headroom * Math.max(0, 1 - sun.y / 200)
-  if (!aspect || aspect >= 1) return { x: sun.x, y }
+  if (!aspect) return { x: sun.x, y }
+  if (aspect >= 1) return { x: sun.x, y: Math.max(y, BELOW_BAR - headroom) }
   // An upright phone only shows part of the level, so there it keeps between the score and the top of the water tower, or beside the tower
   const reach = sun.r * 1.7 * grandeur
   const top = height - headroom - (height * view) / width

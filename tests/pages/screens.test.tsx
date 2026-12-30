@@ -6,6 +6,7 @@ import { HOLD_MS } from '../../src/components/ui/HoldButton'
 import { GoLink, WaterTransitions } from '../../src/components/ui/Water'
 import { levels } from '../../src/data/levels'
 import { CAST } from '../../src/data/cast'
+import { getQuestions } from '../../src/data/trivia'
 import { CastPage } from '../../src/pages/CastPage'
 import { EndingPage } from '../../src/pages/EndingPage'
 import { FactsPage } from '../../src/pages/FactsPage'
@@ -141,7 +142,7 @@ describe('title screen and maps', () => {
     open('/facts')
     expect(screen.getByRole('button', { name: /^Double Splash/ })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('heading', { name: 'Double Splash' })).toBeInTheDocument()
-    expect(screen.getByText(/^5 of 80 found/)).toBeInTheDocument()
+    expect(screen.getByText('4 of 16 found here, 5 of 80 in town.')).toBeInTheDocument()
     expect(screen.getByText('Evaporation')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Drip Start.*1 of 3 found/ })).toHaveAttribute('href', '/game/21')
     expect(screen.getByRole('link', { name: /Stream Run.*0 of 3 found/ })).toHaveAttribute('href', '/game/23')
@@ -155,6 +156,17 @@ describe('title screen and maps', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Drip Training/ }))
     expect(screen.getByText('Less than 1%')).toBeInTheDocument()
     expect(screen.queryByText('Evaporation')).not.toBeInTheDocument()
+  })
+
+  it('only sends players back for facts to a stop that still has some', () => {
+    const facts = levels.filter(({ day }) => day === 1).flatMap(({ id }) => getQuestions(id)).map(({ id }) => id)
+    localStorage.setItem('willie-water-drop', JSON.stringify({ progress: {}, facts }))
+    open('/facts?stop=1')
+    expect(screen.getByText('All 16 found here, 16 of 80 in town.')).toBeInTheDocument()
+    expect(screen.queryByText(/play it again/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Double Splash/ }))
+    expect(screen.getByText('0 of 16 found here, 16 of 80 in town.')).toBeInTheDocument()
+    expect(screen.getByText(/play it again/)).toBeInTheDocument()
   })
 
   describe('the cast', () => {
@@ -233,7 +245,7 @@ describe('title screen and maps', () => {
     it('says what a reset erases', () => {
       localStorage.setItem('willie-water-drop', JSON.stringify(saved))
       openSettings()
-      expect(resetButton()).toHaveAccessibleDescription(/best score and water fact on this device, and turns the cast back into silhouettes\. This can't be undone\.$/)
+      expect(resetButton()).toHaveAccessibleDescription(/best score and water fact on this device, and turns the cast back into silhouettes\. This can't be undone\. Keep the button or the Enter key held down for two seconds\.$/)
       cleanup()
 
       // Nobody has to give up a duck without being told

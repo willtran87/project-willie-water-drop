@@ -37,16 +37,23 @@
   --beat: 0.435s;
 }
 
+/* Sizes in @media are in ems, which follow the font size set in the browser. Whoever needs large letters gets the layouts for small screens. */
+
+/* A phone on its side, or a window as low as one */
+@custom-variant low (@media (height < 32.5em) and (orientation: landscape));
+
 @layer base {
   /* Everything over the pictures is sized in rems, so it grows with the window like the pictures do */
   html {
-    font-size: clamp(100%, min(1.3vw, 2.25vh), 220%);
+    /* No screen has less than 20 rems across, however large the letters are set to be */
+    font-size: min(5vw, clamp(100%, min(1.3vw, 2.25vh), 220%));
+    /* Pulling down would load the page again, in the middle of a level. Only here does every browser take notice. */
+    overscroll-behavior: none;
   }
 
   body {
     background: var(--color-water);
     font-variant-numeric: lining-nums;
-    overscroll-behavior: none;
     user-select: none;
     -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
@@ -206,7 +213,7 @@
 .setting-buttons .button { gap: 0.4rem; padding-inline: 0.4rem; }
 
 /* Too narrow for the icon and the word side by side */
-@media (width < 480px) {
+@media (width < 30em) {
   .setting-buttons .button { flex-direction: column; gap: 0.1rem; padding-block: 0.5rem 0.4rem; }
 }
 
@@ -252,12 +259,12 @@ a.icon-button:active {
 }
 
 /* Only the arrow, where the words would be in the way */
-@media (width < 640px), (height < 520px) {
+@media (width < 40em), (height < 32.5em) and (orientation: landscape) {
   .corner .back-link { width: 3.1rem; justify-content: center; padding: 0; }
   .corner .back-link span { display: none; }
 }
 
-@media (height < 520px) and (min-aspect-ratio: 1) {
+@media (height < 32.5em) and (min-aspect-ratio: 1) {
   .map-head .back-link { width: 3.1rem; justify-content: center; padding: 0; }
   .map-head .back-link span { display: none; }
 }
@@ -266,6 +273,7 @@ a.icon-button:active {
 
 .scrim {
   background: rgb(26 18 30 / 0.55);
+  overscroll-behavior: none;
   animation: appear 0.2s ease-out backwards;
 }
 
@@ -302,7 +310,7 @@ a.icon-button:active {
   line-height: 1.3;
 }
 
-@media (width >= 640px) {
+@media (width >= 40em) {
   .sign-title { font-size: 3.2rem; }
   .question { font-size: 1.65rem; }
 }
@@ -316,7 +324,7 @@ a.icon-button:active {
   text-wrap: balance;
 }
 
-@media (height < 520px) {
+@media (height < 32.5em) and (orientation: landscape) {
   .tally { margin-top: 0.4rem; }
 }
 
@@ -366,7 +374,7 @@ a.icon-button:active {
 }
 
 /* On a phone on its side, a sign covers half of the score, so all of it makes way */
-@media (height < 520px) {
+@media (height < 32.5em) and (orientation: landscape) {
   .hud { transition: opacity 0.2s; }
   .screen:has([role="dialog"]) .hud { opacity: 0; }
 }
@@ -376,7 +384,7 @@ a.icon-button:active {
 }
 
 /* There is little ground to write on below the path on a phone */
-@media (width < 640px) or (height < 520px) {
+@media (width < 40em) or ((height < 32.5em) and (orientation: landscape)) {
   .hint { bottom: max(0.4rem, env(safe-area-inset-bottom)); gap: 0.2rem; }
   .hint p:first-child { padding-block: 0.15rem; font-size: 1rem; }
 }
@@ -384,7 +392,7 @@ a.icon-button:active {
 /* Only worth saying on a phone held upright */
 .turn-hint { display: none; }
 
-@media (width < 640px) and (orientation: portrait) and (pointer: coarse) {
+@media (width < 40em) and (orientation: portrait) and (pointer: coarse) {
   .turn-hint { display: block; }
 }
 
@@ -403,16 +411,16 @@ a.icon-button:active {
 }
 
 /* No phone held upright has room for the whole of a long name */
-@media (width < 480px) {
+@media (width < 30em) {
   .hud-middle { display: none; }
 }
 
 /* Small phones only have room for the name and the number */
-@media (width < 400px) {
+@media (width < 25em) {
   .hud-extra { display: none; }
 }
 
-@media (width < 340px) {
+@media (width < 21.25em) {
   .hud .truncate, .hud .truncate + span { font-size: 0.8rem; }
 }
 
@@ -466,7 +474,7 @@ a.icon-button:active {
 .score-meter span:first-child { border-radius: 0.3rem 0 0 0.3rem; }
 .score-meter span:last-child { border-radius: 0 0.3rem 0.3rem 0; }
 
-@media (width >= 640px) and (height >= 520px) {
+@media (width >= 40em) and (height >= 32.5em) {
   .score-meter { font-size: 2.35rem; }
   .score-meter span { width: 1.8rem; height: 2.9rem; }
 }
@@ -558,11 +566,11 @@ a.icon-button:active {
 .title-row .button { flex: 1 1 0; padding-inline: 0.6rem; }
 
 /* Both films in one row need more room, or a second line */
-@media (height >= 520px) {
+@media (height >= 32.5em) or (orientation: portrait) {
   .title-menu:has(.title-row-full) { width: min(100%, 36rem); }
 }
 
-@media (width < 640px) and (height >= 520px) {
+@media (width < 40em) and ((height >= 32.5em) or (orientation: portrait)) {
   .title-menu:has(.title-row-full) { width: min(100%, 25rem); }
   .title-row-full .button { line-height: 1; white-space: normal; }
 }
@@ -579,12 +587,12 @@ a.icon-button:active {
 
 .credit:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-@media (width < 640px) {
+@media (width < 40em) {
   .title-menu { --gap: 0.7rem; }
   .title-menu .button:not(.button-large) { padding-inline: 0.4rem; font-size: 1.35rem; }
 }
 
-@media (width < 380px) {
+@media (width < 23.75em) {
   .title-menu { --gap: 0.6rem; gap: 1rem; }
   .title-menu .button:not(.button-large) { padding-inline: 0.2rem; font-size: 1.2rem; }
   .sign-title { font-size: 2.1rem; }
@@ -593,20 +601,21 @@ a.icon-button:active {
   .title-screen .corner .button { padding-inline: 0.7rem; font-size: 1.2rem; }
 }
 
-@media (width < 340px) {
+@media (width < 21.25em) {
   .title-menu .button:not(.button-large) { font-size: 1.1rem; }
 }
 
-@media (width < 640px) {
+@media (width < 40em) {
   .logo { margin-top: max(11dvh, 6rem); }
   .credit { bottom: max(0.45rem, env(safe-area-inset-bottom)); padding-inline: 0.6rem; font-size: min(0.8rem, 3.4vw); white-space: nowrap; }
 }
 
 /* Low, wide windows, such as a phone on its side */
-@media (height < 520px) {
+@media (height < 32.5em) and (orientation: landscape) {
   .map-stop .stop-boss { scale: 0.85; transform-origin: 0 100%; }
   .credit { bottom: 0.1rem; font-size: 0.8rem; }
-  .logo { margin-top: 7dvh; font-size: 17dvh; }
+  /* No wider than the gap between the buttons in the corners */
+  .logo { margin-top: 7dvh; font-size: clamp(11dvh, 33vw - 8.2rem, 17dvh); }
   /* Two rows, which are narrow enough to leave Willie room beside them */
   .title-menu { display: flex; flex-wrap: wrap; gap: 0.5rem 0.6rem; width: 26rem; align-items: center; justify-content: center; margin-top: 3dvh; }
   .title-menu:has(.title-row-full) { width: 30rem; }
@@ -617,19 +626,19 @@ a.icon-button:active {
 }
 
 /* The longer menu leaves Willie less room */
-@media (height < 520px) and (width < 760px) {
+@media (height < 32.5em) and (orientation: landscape) and (width < 47.5em) {
   .title-menu:has(.title-row-full) { width: 26rem; }
   .title-menu:has(.title-row-full) .button:not(.button-large) { padding-inline: 0.4rem; font-size: 1.03rem; }
 }
 
-@media (height < 520px) and (width < 640px) {
+@media (height < 32.5em) and (orientation: landscape) and (width < 40em) {
   .title-menu { gap: 0.4rem 0.45rem; width: 21rem; }
   .title-menu:has(.title-row-full) { width: 25rem; }
   .title-menu .button:not(.button-large) { padding-inline: 0.4rem; font-size: 1rem; }
   .title-menu .button-large { padding-inline: 0.8rem; font-size: 1.3rem; }
 }
 
-@media (width < 640px) and (520px <= height < 700px) {
+@media (width < 40em) and (height < 43.75em) and ((height >= 32.5em) or (orientation: portrait)) {
   .title-menu { gap: 0.6rem; margin-top: 3.5dvh; }
   .title-menu .button { min-height: 2.75rem; padding-block: 0.35rem 0.3rem; }
 }
@@ -1077,11 +1086,11 @@ a.icon-button:active {
 /* The sun keeps clear of the words and the tree */
 .lost { --sun: 85%; }
 
-@media (width < 640px) {
+@media (width < 40em) {
   .lost { --sun: 60%; }
 }
 
-@media (width < 640px) and (height < 700px) {
+@media (width < 40em) and (height < 43.75em) {
   .lost { --sun: -50%; }
 }
 
@@ -1098,7 +1107,7 @@ a.icon-button:active {
 
 .lost-words h1 { max-width: 42rem; }
 
-@media (height < 520px) {
+@media (height < 32.5em) and (orientation: landscape) {
   .lost-words { gap: 1.1rem; padding-top: 2.2rem; }
   .lost-words h1 { max-width: none; font-size: 2.6rem; }
 }
@@ -1139,7 +1148,7 @@ a.icon-button:active {
 .ending-tip { margin-top: 0.7rem; }
 
 /* Words and buttons take up most of an upright phone, so the sun and the tower are lower, out from behind them */
-@media (width < 640px) {
+@media (width < 40em) {
   /* Only just over the hydrant, or his face would end up behind the menu */
   .title-screen { --tower: -3%; --sun-drop: 92; --hop: 112; }
   .title-tower { translate: 0 max(0px, 28.6rem - 46dvh); }
@@ -1152,37 +1161,37 @@ a.icon-button:active {
 }
 
 /* On a short one there is only room for the sun to come up over the hills */
-@media (width < 640px) and (520px <= height < 700px) {
+@media (width < 40em) and (height < 43.75em) and ((height >= 32.5em) or (orientation: portrait)) {
   .title-screen { --sun-drop: 98; }
   .title-tower { display: none; }
 }
 
 /* A smaller menu leaves Willie and the tower room beside it */
-@media (640px <= width < 1180px) and (height >= 520px) and (orientation: landscape) {
+@media (40em <= width < 73.75em) and (height >= 32.5em) and (orientation: landscape) {
   .title-menu:has(.title-row-full) { --gap: 0.7rem; width: min(100%, 30rem); }
   .title-menu:has(.title-row-full) .button:not(.button-large) { padding-inline: 0.4rem; font-size: 1.35rem; }
 }
 
 /* On an upright tablet they only need to come down as far as the menu does */
-@media (width >= 640px) and (orientation: portrait) {
+@media (width >= 40em) and (orientation: portrait) {
   .title-screen { --sun-drop: 52; }
   .title-tower { translate: 0 max(0px, 43vw + 14.5rem - 47dvh); }
 }
 
-@media (width < 380px) {
+@media (width < 23.75em) {
   .ending-words .button { padding-inline: 0.5rem; font-size: 1.1rem; }
 }
 
-@media (width < 640px) and (height < 800px) {
+@media (width < 40em) and (height < 50em) {
   .ending-words { padding-top: 1rem; font-size: 1.05rem; }
 }
 
 /* The smallest only have room for the news */
-@media (width < 640px) and (height < 600px) {
+@media (width < 40em) and (height < 37.5em) {
   .ending-tip { display: none; }
 }
 
-@media (height < 520px) {
+@media (height < 32.5em) and (orientation: landscape) {
   .ending-cast { --u: min(var(--scene-u), 100vw / 560); }
   .ending-words { padding-top: 0.8rem; font-size: 0.95rem; }
   .ending-words p { max-width: none; }
@@ -1445,18 +1454,18 @@ a.icon-button:active {
 
 .map-stop a:hover .map-tag, .map-stop a:focus-visible .map-tag { background: #ffe39c; }
 
-@media (width < 720px) {
+@media (width < 45em) {
   .map-head { flex-wrap: wrap; padding-inline: 0.8rem; }
   .map-head h1 { font-size: 2.1rem; }
 }
 
 /* Below the button whether or not a short name would fit beside it */
-@media (width < 720px) and (max-aspect-ratio: 1) {
+@media (width < 45em) and (max-aspect-ratio: 1) {
   .map-head h1 { flex-basis: 100%; }
 }
 
 /* A phone on its side has room to spare beside the map, but not above it */
-@media (height < 520px) and (min-aspect-ratio: 1) {
+@media (height < 32.5em) and (min-aspect-ratio: 1) {
   .map-screen { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
   .map-head {
     position: absolute;
@@ -1679,20 +1688,20 @@ a:active > .valve { transform: scale(0.95); }
 /* The names only fit side by side on a wide screen. The one that is open is also written below. */
 .stop-tile-name { display: none; }
 
-@media (width >= 1180px) {
+@media (width >= 73.75em) {
   .stop-tile-name { display: inline; }
   .stop-tile { gap: 0.5rem; padding: 0 0.8rem; }
   .stops-so-far .stop-tile { padding: 0; }
 }
 
-@media (width < 640px) {
+@media (width < 40em) {
   .map-town { --tower: -30%; --sun: 78%; --landmark: 34%; --u: min(100cqh / 400, 100cqw / 400); }
   .map-ground ol { --columns: 3; }
   .stop { --valve: 3.75rem; }
   .stop:nth-child(3n + 1) .main-in, .stop:nth-child(3n) .main-out { width: calc(50% + 50vw); }
 }
 
-@media (height < 520px) {
+@media (height < 32.5em) and (orientation: landscape) {
   .map-title h1 { font-size: 2.3rem; line-height: 3rem; }
   .map-title { padding-top: 0.9rem; padding-left: calc(max(var(--margin), env(safe-area-inset-left)) + 4.2rem); }
   .map-ground { border-top-width: 8px; padding: 0.8rem 0; }
@@ -1803,7 +1812,7 @@ a:active > .valve { transform: scale(0.95); }
 }
 
 /* Every level beside the next, along a single length of pipe */
-@media (width >= 1100px) {
+@media (width >= 68.75em) {
   .map-ground .facts { --columns: 5; }
   .facts .stop:not(:first-child) .main-in, .facts .stop:not(:last-child) .main-out { width: calc(50% + 1px); }
   .facts-of-level { grid-template-columns: 1fr; padding: 1.6rem 0.7rem 0; }
@@ -1876,7 +1885,7 @@ a:active > .valve { transform: scale(0.95); }
 }
 
 /* The picture beside the words */
-@media (width < 640px) {
+@media (width < 40em) {
   .cast { --columns: 1; gap: 1.5rem; }
   .cast-member { display: grid; grid-template: auto 1fr / 7.8rem 1fr; gap: 0.2rem 0.9rem; padding-block: 1rem; rotate: none; }
   .cast-member:nth-child(even) { rotate: none; }
@@ -1884,40 +1893,49 @@ a:active > .valve { transform: scale(0.95); }
   .cast-name { margin: 0; }
 }
 
-@media (width < 380px) {
+@media (width < 23.75em) {
   .cast-member { grid-template-columns: 6.3rem 1fr; padding-inline: 0.75rem; }
   .portrait { --portrait: 0.58; height: 6.4rem; }
   .cast-name { font-size: 1.45rem; }
 }
 
 /* The stops fill the sky on a phone, so the sun is left out */
-@media (width < 640px) {
+@media (width < 40em) {
   .fact-missing { display: none; }
   .facts-town { --teacher: 4%; --sun: 130%; flex-basis: min(34dvh, 15rem); }
 }
 
 /* Between the title and the stops */
-@media (height < 520px) and (width >= 640px) {
+@media (height < 32.5em) and (orientation: landscape) and (width >= 40em) {
   .facts-town { --sun: 48%; --sun-up: 300; --teacher: 34%; }
 }
 
-@media (height < 520px) {
+@media (height < 32.5em) and (orientation: landscape) {
   .facts-town { flex-basis: 7rem; }
   .facts-stop { font-size: 1.6rem; }
   .facts-count { margin-bottom: 0.9rem; }
 }
 
 /* On its side, a phone has room for the words or the chase, so both are smaller */
-@media (height < 520px) {
+@media (height < 32.5em) and (orientation: landscape) {
   .intro-valve { --valve: 3.6rem; margin-bottom: 0.6rem; }
   .intro-goal { margin-top: 0.5rem; font-size: 1.1rem; }
   .approach { --u: 0.05rem; margin-top: calc(var(--u) * 100 + 0.5rem); }
 }
 
-@media (width < 640px) {
+@media (width < 40em) {
   .approach { --u: 0.06rem; }
   /* The truck, whoever is waiting for it, and some road in between */
   .approach:has(.approach-truck) { --u: min(0.06rem, 0.195vw); }
+}
+
+/* The lowest phones on their side have just enough room for the pictures, the words and the button */
+@media (height < 22.5em) and (width >= 32.5em) {
+  .how-to { margin-top: 0.4rem; }
+  .how-to li { font-size: 0.95rem; line-height: 1.25; }
+  .how-to li > span { width: 3.4rem; height: 3.4rem; }
+  .how-to img { scale: 0.75; }
+  .how-to + .button { margin-top: 0.6rem; }
 }
 
 /* ---- Finishing a stop ---- */
@@ -1940,29 +1958,38 @@ a:active > .valve { transform: scale(0.95); }
 
 .level-picture { --u: 0.035rem; height: 13rem; }
 
-@media (width >= 640px) {
-  .stop-picture { --u: 0.042rem; --sun-up: 252; height: 14rem; }
-  .level-picture { --u: 0.0375rem; --sun-up: 280; }
+/* The buttons have to fit as well, so the picture takes what the rest leaves */
+@media (width >= 40em) {
+  .stop-picture { --high: clamp(7rem, 100dvh - 25.5rem, 14rem); --u: calc(var(--high) * 0.003); --sun-up: 252; height: var(--high); }
+  .level-picture { --high: clamp(9rem, 100dvh - 27.5rem, 13rem); --u: calc(var(--high) * 0.0029); --sun-up: 280; }
   .stops-so-far { gap: 0.75rem; }
+  /* Wide enough for its title on one line, and both buttons on another */
+  .sign:has(.stop-picture:not(.level-picture), .boss-picture) { max-width: 37rem; }
+  .sign:has(.stop-picture:not(.level-picture)) h2 { font-size: 2.6rem; }
 }
 
 /* Leave room for both buttons on a short phone */
-@media (width < 640px) and (height < 640px) {
+@media (width < 40em) and (height < 40em) {
   .stop-picture { --u: 0.023rem; --sun-up: 232; height: 7rem; }
 }
 
+@media (width < 40em) and (height < 37.5em) and ((height >= 32.5em) or (orientation: portrait)) {
+  .stop-picture { --u: 0.019rem; --sun-up: 212; height: 5.75rem; }
+  .stops-so-far { display: none; }
+}
+
 /* On a phone on its side, everything has to be smaller */
-@media (height < 520px) {
+@media (height < 32.5em) and (orientation: landscape) {
   .stop-picture { --u: 0.018rem; --sun-up: 212; height: 5.5rem; }
   .level-picture { --u: 0.023rem; height: 7rem; }
   .sign:has(.stop-picture) { max-width: 36rem; }
-  .sign:has(.stop-picture) h2 { font-size: 2.1rem; line-height: 2.6rem; }
+  .sign:has(.stop-picture) h2, .sign:has(.stop-picture:not(.level-picture)) h2 { font-size: 2.1rem; line-height: 2.6rem; }
   .stop-picture + div { padding-block: 0.8rem 1.2rem; }
   .stops-so-far { margin-top: 0.5rem; }
 }
 
 /* The toolbar of a browser can leave even less, with no room for the sun. The map shows how far along the stops are as well. */
-@media (height < 360px) {
+@media (height < 22.5em) {
   .stop-picture { --sun-up: 500; height: 4.6rem; }
   .stops-so-far { display: none; }
 }
@@ -2091,4 +2118,11 @@ a:active > .valve { transform: scale(0.95); }
   .water-draining { opacity: 0; transition: opacity 0.4s !important; }
   /* It says how much longer to hold */
   .hold-button[data-down]::before { transition: scale var(--hold) linear !important; }
+}
+
+/* Windows can put the player's own colours over everything. The line around large lettering would be as light as the letters, and
+   the light on the pictures as dark as night. */
+@media (forced-colors: active) {
+  .logo, .headline, .map-title h1, .map-head h1, .sign-title, .hud-words, .count-in, .opening-caption { -webkit-text-stroke: 0; filter: none; }
+  .light, .gauge, .gauge * { forced-color-adjust: none; }
 }

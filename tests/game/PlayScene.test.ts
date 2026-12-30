@@ -10,6 +10,7 @@ import { gameEventEmitter, GameEvents, pendingScore, setPendingLevel } from '../
 import { addSpriteTexture, prepareSprite } from '../../src/game/textures'
 import { DAY_INKS } from '../../src/art/palette'
 import { WEATHER } from '../../src/art/weather'
+import { SteadyGame } from '../../src/game/SteadyGame'
 import { getLevelById, getSpeed, levels } from '../../src/data/levels'
 import { FAR_LANE_TINT, pictureSize, pixelsPerUnit, resetWebGLSupportCache, sunPlace, TOWER, viewWidth, wouldHide } from '../../src/game/layout'
 import { isOff } from '../../src/settings'
@@ -72,7 +73,7 @@ function sendSpace(type: 'keydown' | 'keyup', repeat = false) {
 }
 
 async function boot(scenes: Phaser.Types.Scenes.SceneType[]) {
-  const booted = new Phaser.Game({
+  const booted = new SteadyGame({
     type: Phaser.HEADLESS,
     width: 1000,
     height: 340,
@@ -1258,6 +1259,16 @@ describe('PlayScene', () => {
     expect(waterTower.x).toBeCloseTo(scene.waterTowerX, 0)
   })
 
+  it.each([[568, 320], [667, 375], [740, 360], [844, 390], [932, 430]])('keeps the face of the sun clear of the progress bar on a phone of %i by %i', (across, down) => {
+    for (const level of levels) {
+      const { sun } = DAY_INKS[level.day]
+      const { width, headroom } = pictureSize(level, across / down)
+      const { y } = sunPlace(level, across / down, width, sun)
+      // The bar ends 65 pixels from the top
+      expect((y + headroom - sun.r) * (across / width), `level ${level.id}`).toBeGreaterThan(58)
+    }
+  })
+
   it('leaves the sun where it was on a wide screen', () => {
     const { sun } = DAY_INKS[1]
     expect(sunPlace(levels[0], undefined, 1000, sun)).toEqual({ x: sun.x, y: sun.y })
@@ -1599,6 +1610,29 @@ describe('PlayScene', () => {
     // The first few are an average with what came before
     expect(frames.length).toBeGreaterThan(50)
     frames.slice(12).forEach(delta => expect(delta).toBeCloseTo(1000 / 30, 1))
+  })
+
+  it('gets as far with a jump, and with a score, on a device that can hardly keep up', () => {
+    startLevel(12)
+    scene.obstacleSpawner.update = () => {}
+    step(60, 90)
+    const run = (hz: number) => {
+      scene.score = 20
+      const [from, score] = [scene.ground.tilePositionX, scene.score]
+      scene.handleJump()
+      do step(hz, 1)
+      while (!scene.player.onGround())
+      const jump = scene.ground.tilePositionX - from
+      while (scene.score < score + 20) step(hz, 1)
+      return [jump, scene.ground.tilePositionX - from]
+    }
+    const [jump, far] = run(60)
+    for (const hz of [20, 12, 8]) {
+      const [slowJump, slowFar] = run(hz)
+      // A frame more or less
+      expect(Math.abs(slowJump - jump), `a jump at ${hz}`).toBeLessThan(4 * scene.gameSpeed)
+      expect(Math.abs(slowFar - far), `20 points at ${hz}`).toBeLessThan(4 * scene.gameSpeed)
+    }
   })
 
   it('clamps large frame delta spikes so obstacles cannot tunnel past Willie', () => {
